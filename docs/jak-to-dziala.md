@@ -2,7 +2,7 @@
 
 Propozycja do wspólnego przemyślenia. 18 grudnia 2026, Europe/Warsaw.
 
-To nie jest opis zbudowanego produktu. Landing i magazyny plików już stoją. API, worker i klient gry są jeszcze kontraktem. Research podobnych platform jest w `docs/research-similar.md`. Ten dokument mówi, jak te części mają się ze sobą łączyć.
+To nie jest opis zbudowanego produktu. Landing i magazyny plików już stoją. API, worker i klient gry są jeszcze kontraktem. Research podobnych platform jest w `docs/research-similar.md`. Logowanie jest w `docs/logowanie.md`. Ten dokument mówi, jak paczka, lobby i Tripo mają się ze sobą łączyć.
 
 ## Jedno zdanie
 
@@ -204,3 +204,6 @@ API i worker stoją osobno od statycznego landingu. Klucz Tripo jest sekretem wo
 3. Limit startowy: 32 MB na paczkę i 20 000 tris na model.
 4. Podgląd wchodzi do hasha. Zmiana obrazka to nowa paczka.
 5. W strategii jednostka korzysta z animacji wbudowanych w grę. Plik autora nie przynosi własnych klipów. To nie jest wyłączenie animacji na ekranie. Jednostka nadal stoi, idzie i atakuje.
+6. Znak towarowy, ochrona nazwy i rozmowa o patencie formatu są na później. Nie blokują paczki ani logowania.
+
+Logowanie: Cognito User Pool w `eu-central-1`, przycisk na stronie, authorization code z PKCE. Szczegóły w `docs/logowanie.md`. Puli jeszcze nie ma.

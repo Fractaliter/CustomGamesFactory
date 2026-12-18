@@ -21,6 +21,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/architecture.md` | File-hosting architecture |
 | `docs/jak-to-dziala.md` | How a pack, lobby, and Tripo job fit together |
+| `docs/logowanie.md` | Cognito sign-in for the site and the future game |
 | `docs/research-similar.md` | Research of similar platforms |
 | `docs/publish-domena-pl.md` | Temporary hosting notes until the domain moves to AWS |
 
