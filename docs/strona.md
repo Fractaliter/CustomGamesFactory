@@ -1,0 +1,101 @@
+# Strona: interfejs i serwer przeglądania
+
+Ustalone 18 grudnia 2026, Europe/Warsaw.
+
+`customgamesfactory.com` jest miejscem, w którym człowiek przegląda mapy i otwarte gry, loguje się i zakłada pokój. Nie liczy tu tury, strzału ani ruchu jednostki. To robi klient gry w osobnym repozytorium, prawdopodobnie Unity.
+
+Dwa produkty, jeden kontrakt:
+
+| | To repo, strona | Osobne repo, gra |
+|--|-----------------|------------------|
+| Co robi | Katalog, konto, lista gier, założenie pokoju | Odpalenie mapy i multiplayer meczu |
+| Gdzie żyje | `customgamesfactory.com` | Klient na komputerze gracza |
+| Czego nie robi | Nie symuluje meczu i nie przenosi pakietów rozgrywki | Nie jest katalogiem i nie trzyma haseł |
+| Wspólne | Pula Cognito, hash paczki, id pokoju | To samo |
+
+## Co już jest
+
+Landing na CloudFront `E3J785N4DLVDWF`: jedna grafika. Paczki mają osobną dystrybucję `EZTTEB8J8AFUI`. API jeszcze nie ma. Pula logowania jest opisana w `docs/logowanie.md` i też jeszcze nie istnieje.
+
+## Części strony
+
+```text
+przeglądarka
+  aplikacja na CloudFront (S3 landingu)
+        |
+        +-- odczyt paczki i podglądu --> CloudFront paczek, po hashu
+        |
+        +-- konto --> Cognito, eu-central-1
+        |
+        +-- katalog i pokoje --> API
+                DynamoDB: mapy, pokoje
+                Lambda za API Gateway
+```
+
+Aplikacja i API wiszą na tej samej domenie. CloudFront rozdziela ścieżki: pliki strony z S3, `/api/*` do API Gateway. Przeglądarka nie woła bucketa paczek przez API. Podgląd i manifest bierze wprost z dystrybucji paczek.
+
+Region API i tabel: `eu-central-1`, to samo konto `000475613569`.
+
+## Ekrany
+
+Kolejność, w jakiej mają zacząć działać:
+
+1. **Start.** Znak i wejście do katalogu. Logowanie nie jest bramką.
+2. **Mapy.** Lista oficjalnych map strategii: nazwa, rodzaj gry, rozmiar, hash, podgląd. Na start dwie, złożone przez nas.
+3. **Mapa.** Jedna karta. Przycisk „Hostuj” dla zalogowanego. Niezalogowany widzi „Zaloguj, żeby hostować”.
+4. **Otwarte gry.** Nazwa pokoju, mapa, miejsca, gospodarz. Wejście w pokój.
+5. **Pokój.** Kto siedzi, jaka mapa, hash. Przycisk „Graj” otwiera klienta albo mówi, że klient jeszcze nie jest podłączony.
+6. **Konto.** E-mail z Cognito i wylogowanie.
+
+Edytora mapy na tych ekranach nie ma. To ustalenie: najpierw oficjalne mapy.
+
+## Serwer przeglądania
+
+API nie serwuje bajtów mapy. Serwuje fakty o mapach i o pokojach.
+
+| Wywołanie | Kto | Co zwraca |
+|-----------|-----|-----------|
+| `GET /api/maps` | każdy | oficjalne mapy: id, nazwa, `view`, hash, bajty, adres podglądu |
+| `GET /api/maps/{id}` | każdy | jedna mapa |
+| `GET /api/lobbies` | każdy | otwarte pokoje: id, nazwa, mapa, hash, miejsca, zajęte |
+| `POST /api/lobbies` | zalogowany | zakładka pokój na wybranej mapie |
+| `GET /api/lobbies/{id}` | każdy | stan pokoju |
+| `DELETE /api/lobbies/{id}` | gospodarz | zamyka pokój |
+
+`POST` wymaga access tokenu Cognito. API Gateway sprawdza JWT tej puli. `GET` listy są publiczne: gracz ma widzieć, w co ludzie grają, zanim założy konto.
+
+Rekord mapy w DynamoDB powstaje dopiero, gdy paczka o tym hashu leży na dystrybucji paczek. Lista nie obiecuje pliku, którego nie ma.
+
+Rekord pokoju trzyma hash, nie kopię mapy. Zamknięcie pokoju nie rusza paczki. Paczka jest niezmienna. Pokój jest ulotny.
+
+Odświeżanie listy na start wystarczy odpytywaniem co kilka sekund. Gniazdo WebSocket dochodzi, gdy czekanie w pokoju ma być natychmiastowe. Pakiety meczu tym gniazdem nie pójdą.
+
+## Granica z grą
+
+Przycisk „Graj” buduje adres, który rozumie przyszły klient:
+
+```text
+https://customgamesfactory.com/play/{lobbyId}
+```
+
+Na stronie ten adres pokazuje pokój i, gdy klient jest zainstalowany, prosi system o jego otwarcie. W adresie jest id pokoju. Hash mapa bierze z API. Plik mapy bierze z CloudFront paczek po hashu. Token konta, jeśli gra ma wiedzieć kto gra, pochodzi z tej samej puli Cognito, z osobnego klienta aplikacji `game`. Opis logowania: `docs/logowanie.md`.
+
+Multiplayer meczu — kto jest hostem symulacji, jak idą rozkazy, co się dzieje przy opóźnieniu — zostaje w repo gry. Ta strona pamięta tylko, że pokój istnieje i na jakiej mapie.
+
+Koniec meczu może kiedyś wrócić do API jako wynik. Nie jest potrzebny, żeby katalog i lista gier działały.
+
+## Czego tu nie ma
+
+- Symulacji strategii i netcode Unity.
+- Importera `.w3x`.
+- Edytora i uploadu community, dopóki dwie oficjalne mapy nie chodzą w liście.
+- Przepychania GLB przez Lambda.
+- Drugiego konta, osobnego od Cognito.
+
+## Kolejność na tej stronie
+
+1. Aplikacja zamiast samej grafiki: start, lista map, lista gier, pusty stan.
+2. Cognito i przycisk konta, jak w `docs/logowanie.md`.
+3. Tabela map i dwie oficjalne pozycje, gdy pierwsza paczka ma hash.
+4. Zakładanie i zamykanie pokoju.
+5. Adres `/play/{lobbyId}` gotowy na klienta z drugiego repo.

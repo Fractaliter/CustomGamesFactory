@@ -2,11 +2,11 @@
 
 Propozycja do wspólnego przemyślenia. 18 grudnia 2026, Europe/Warsaw.
 
-To nie jest opis zbudowanego produktu. Landing i magazyny plików już stoją. API, worker i klient gry są jeszcze kontraktem. Research podobnych platform jest w `docs/research-similar.md`. Logowanie jest w `docs/logowanie.md`. Ten dokument mówi, jak paczka, lobby i Tripo mają się ze sobą łączyć.
+To nie jest opis zbudowanego produktu. Landing i magazyny plików już stoją. API, worker i klient gry są jeszcze kontraktem. Research podobnych platform jest w `docs/research-similar.md`. Strona jako katalog i serwer przeglądania jest w `docs/strona.md`. Logowanie jest w `docs/logowanie.md`. Ten dokument mówi, jak paczka, lobby i Tripo mają się ze sobą łączyć.
 
 ## Jedno zdanie
 
-Klient gry już ma runtime. Paczka to dane: mapa, modele i zamknięta logika. Serwer trzyma niezmienną paczkę pod hashem. Lobby niesie hash, nie plik. Gość dociąga paczkę i gra bez przebudowy klienta.
+Strona na `customgamesfactory.com` jest interfejsem i serwerem przeglądania: mapy, otwarte gry, konto, założenie pokoju. Nie liczy meczu. Klient, który odpala mapę i multiplayer, powstanie w osobnym repozytorium, prawdopodobnie w Unity. Paczka to dane. Serwer plików trzyma ją pod hashem. Pokój niesie hash, nie plik.
 
 Pierwszy widok to strategia izometryczna, jak Warcraft III. Akcja 3D jest następnym szablonem, nie tym, od którego zaczynamy. To dwa tryby kamery i sterowania. Nie da się ich przełączać w środku jednego meczu.
 
@@ -22,7 +22,7 @@ Pierwszy widok to strategia izometryczna, jak Warcraft III. Akcja 3D jest nastę
 | API i worker | Tylko README. Nie ma procesu. |
 | HeavenFall | Osobna gra. Paczka `.hfmap.json` bez meshy. Host odrzuca import spoza katalogu. Szkic w sesji ma limit 8 KB. Postać: do 20 000 tris, klucz generatora nie wchodzi do klienta. |
 
-HeavenFall zostaje grą. Custom Games Factory jest fabryką i runtime’em custom games. Wspólny może być język danych i gate mesha, nie scena `GrayboxArena`.
+HeavenFall zostaje grą. To repo jest stroną i serwerem przeglądania. Runtime meczu będzie osobnym repozytorium. Wspólny może być język paczki i gate mesha, nie scena `GrayboxArena`.
 
 ## Pięć ról
 

@@ -20,6 +20,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `infra/aws` | Planned S3 and CloudFront layout |
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/architecture.md` | File-hosting architecture |
+| `docs/strona.md` | Website as the catalog and lobby server; game client is another repo |
 | `docs/jak-to-dziala.md` | How a pack, lobby, and Tripo job fit together |
 | `docs/logowanie.md` | Cognito sign-in for the site and the future game |
 | `docs/research-similar.md` | Research of similar platforms |
