@@ -8,7 +8,7 @@ To nie jest opis zbudowanego produktu. Landing i magazyny plików już stoją. A
 
 Klient gry już ma runtime. Paczka to dane: mapa, modele i zamknięta logika. Serwer trzyma niezmienną paczkę pod hashem. Lobby niesie hash, nie plik. Gość dociąga paczkę i gra bez przebudowy klienta.
 
-Widok główny to akcja 3D. Izometria jest osobnym szablonem trybu, nie przełącznikiem w tym samym meczu.
+Pierwszy widok to strategia izometryczna, jak Warcraft III. Akcja 3D jest następnym szablonem, nie tym, od którego zaczynamy. To dwa tryby kamery i sterowania. Nie da się ich przełączać w środku jednego meczu.
 
 ## Co już stoi
 
@@ -28,8 +28,8 @@ HeavenFall zostaje grą. Custom Games Factory jest fabryką i runtime’em custo
 
 ```text
 autor
-  przeglądarka albo później edytor w kliencie
-  wysyła prompt albo gotowy GLB
+  na start: my, oficjalne mapy strategii
+  później: edytor albo upload paczki — jeszcze otwarte
         |
         v
 API
@@ -53,15 +53,34 @@ klient gry
 
 Przeglądarka i klient gry nie dostają klucza Tripo ani klucza AWS.
 
+## Co znaczy „odtworzyć starą mapę”
+
+Gracz ma dostać tryby, które ludzie już znają ze strategicznych custom gier: potyczka, obrona wież, bohaterowie na linii, wyścig. Układ, jednostki i zasady powstają u nas od nowa, w naszym formacie.
+
+Plik `.w3x` / `.w3m` nie wchodzi do klienta. To archiwum Blizzarda z terenem, danymi obiektów i skryptem JASS albo Lua. Nie mamy prawa wozić ich modeli i nie budujemy importera jako pierwszego kroku. Odtworzenie mapy znaczy: ten sam pomysł gry, nasz teren, nasz katalog jednostek, nasza logika.
+
 ## Pętla autora
 
-1. Autor wybiera szablon trybu (`action3d` na start) i opisuje jednostkę albo wgrywa GLB.
-2. API zapisuje zlecenie i zwraca id joba. Surowy plik ląduje w buckecie uploads, presigned URL, nie przez dysk API.
-3. Worker, jeśli to Tripo, woła API v3: `POST /v3/generation/text-to-model`, dostaje `task_id`, odpytuje `GET /v3/tasks/{task_id}` co 1–2 s, aż `success`, `failed` albo `cancelled`. Typowy czas generacji to 10–120 s. Timeout joba: 5 minut, potem job zostaje do wznowienia, nie kręci się w nieskończoność.
-4. Wynik Tripo to domyślnie GLB pod `output.model_url`. Worker ściąga go od razu do uploads. `quad: true` wymusza FBX — tego nie zamawiamy i takiego pliku nie przyjmujemy.
-5. Gate. Paczka, która nie przejdzie, zostaje w uploads ze statusem odrzucenia. Nie dostaje publicznego URL.
-6. Po gate worker składa `.gpack`, liczy SHA-256 i kopiuje pod `packs/{sha256}/`. Hash jest adresem. Ten sam plik drugi raz nie tworzy drugiej kopii.
-7. API publikuje metadane: nazwa, autor, `view`, rozmiar, hash. Dopiero wtedy paczka jest na półce certified.
+Ta pętla jest jeszcze otwarta. Ustalony jest tylko jej koniec: paczka po hashu, lobby, download. Nieustalony jest początek, czyli czym autor w ogóle rusza.
+
+Trzy kształty, do wyboru:
+
+1. **Najpierw oficjalne mapy.** My składamy jedną albo dwie mapy strategii i wstawiamy je na listę. Gracz hostuje i dołącza. Edytora jeszcze nie ma. To najkrótsza droga do lobby, które da się zagrać.
+2. **Autor wgrywa gotową paczkę.** Narzędzie poza grą pisze `map.json` i `logic.json`. Gra tylko hostuje plik, który przeszedł gate. Edytor w kliencie czeka.
+3. **Najpierw edytor w kliencie**, w duchu World Editora: teren, stawianie jednostek, proste zasady, zapis paczki. Lobby rusza dopiero, gdy da się w nim złożyć mapę.
+
+Rekomendacja: kształt 1, żeby pętla host → download → gra istniała, a zaraz potem kształt 3 albo wąski wycinek 3 (teren i jednostki, bez dowolnego skryptu). Sam upload pliku bez edytora nie da graczom odtwarzać map. Sam edytor bez lobby powtórzy lekcję StarCraft II Arcade.
+
+Niezależnie od kształtu, gdy pojawi się generator albo cudzy plik, techniczny ogon jest ten sam:
+
+1. API zapisuje zlecenie. Surowy plik ląduje w buckecie uploads, presigned URL, nie przez dysk API.
+2. Worker, jeśli to Tripo, woła API v3: `POST /v3/generation/text-to-model`, dostaje `task_id`, odpytuje `GET /v3/tasks/{task_id}` co 1–2 s, aż `success`, `failed` albo `cancelled`. Typowy czas generacji to 10–120 s. Timeout joba: 5 minut, potem job zostaje do wznowienia.
+3. Wynik Tripo to domyślnie GLB pod `output.model_url`. Worker ściąga go od razu do uploads. `quad: true` wymusza FBX — tego nie zamawiamy i takiego pliku nie przyjmujemy.
+4. Gate. Paczka, która nie przejdzie, zostaje w uploads ze statusem odrzucenia. Nie dostaje publicznego URL.
+5. Po gate worker składa `.gpack`, liczy SHA-256 i kopiuje pod `packs/{sha256}/`. Hash jest adresem. Ten sam plik drugi raz nie tworzy drugiej kopii.
+6. API publikuje metadane: nazwa, autor, `view`, rozmiar, hash. Dopiero wtedy paczka jest na półce certified.
+
+Tripo nie jest potrzebne do pierwszych map strategii. Katalog jednostek może być nasz.
 
 ### Dlaczego worker musi ściągnąć model od razu
 
@@ -83,7 +102,7 @@ packs/{sha256}/models/*.glb
 packs/{sha256}/preview.png
 ```
 
-`manifest.hash` jest hashem kanonicznej treści, nie hashem losowego zipa z innym porządkiem plików. W `packages/pack-schema` pole `hash` już jest wymagane. Trzeba dopisać, co dokładnie wchodzi do skrótu: posortowane ścieżki i bajty, bez `preview.png` jeśli podgląd ma móc się zmienić bez nowej paczki. Rekomendacja: preview wchodzi do hasha. Zmiana obrazka to nowa paczka. Prościej niż dwa identyfikatory.
+`manifest.hash` jest hashem kanonicznej treści, nie hashem losowego zipa z innym porządkiem plików. Do skrótu wchodzą posortowane ścieżki i bajty, razem z `preview.png`. Zmiana obrazka to nowa paczka.
 
 Logika v1 to `logic.json`: zamknięty graf czasowników, jak w HeavenFall (`set_mode`, `set_score_limit`, `start_match`, `spawn_catalog`, `announce`). Bez Lua i bez C#. glTFast ładuje geometrię, nie skrypt.
 
@@ -97,7 +116,7 @@ Kolejność, zanim cokolwiek dostanie publiczny URL:
 4. Skala: stopy przy Y=0, wzrost postaci w widełkach, przód opisany w manifeście.
 5. Licencja i oświadczenie autora. Klucz API nie może wystąpić w JSON.
 6. Grywalność szablonu: są spawny, da się wystartować mecz, każde id w logice istnieje w katalogu albo w `models/`.
-7. Rozmiar. Rekomendacja startowa: 32 MB na paczkę community. Powyżej — odrzucenie, nie „lite później”. Lite jest osobnym slice’em, kiedy pierwszy szablon już chodzi.
+7. Rozmiar. Limit startowy: 32 MB na paczkę i 20 000 tris na model. Powyżej — odrzucenie. To budżet na start, nie wieczny sufit.
 
 Zip jest rozpakowywany z limitem liczby plików i limitem rozmiaru po dekompresji, zanim liczymy trójkąty.
 
@@ -112,18 +131,18 @@ Unity 6, URP, glTFast. Dokumentacja 6.22: GLB ładuje się w runtime z URI, plik
 3. Nie ma — `GET` z CloudFront paczek, zapis, ponowny hash, start.
 4. `GltfImport.Load` z bajtów, potem scena. Sukces funkcji nie znaczy, że tekstura doszła. Log importu jest częścią gate’u po stronie klienta: brak tekstury = paczka zepsuta, nie cicha gra.
 
-Animacja z GLB przez glTFast nie jest jeszcze ścieżką Mecanim, na której można oprzeć combat. v1 używa wspólnych klipów runtime’u (idle, walk, attack) na szkielecie, który gate zna, albo wcale nie obiecuje animacji z paczki. Własne klipy autora to później.
+Jednostka w strategii rusza się animacją, która jest w grze: stoi, idzie, atakuje, umiera. Autor mapy wybiera jednostkę z katalogu. Nie wkłada do paczki własnego filmu ruchu. Plik GLB potrafi mieć w środku własne klipy, ale silnik nie umie ich jeszcze pewnie podpiąć pod sterowanie. Dlatego pierwsza wersja ich nie bierze. Gdy dojdzie akcja 3D albo własne modele, wracamy do pytania, czy klip z pliku autora ma być odtwarzany.
 
 Dwa widoki nie dzielą kamery:
 
-| | `action3d` | `isometric` |
-|--|------------|-------------|
-| Kamera | Za postacią | Punkt na mapie, stały kąt |
-| Input | Ruch, skille | Zaznaczenie, rozkaz |
-| Mapa | Arena, spawny, cover | Pathing, starty, zasoby |
+| | `isometric` | `action3d` |
+|--|-------------|------------|
+| Kamera | Punkt na mapie, stały kąt | Za postacią |
+| Input | Zaznaczenie, rozkaz | Ruch, skille |
+| Mapa | Pathing, starty, zasoby | Arena, spawny, cover |
 | Kolejność | Pierwszy szablon | Drugi, na tym samym formacie paczki |
 
-Manifest mówi, który runtime wstać. Mapa akcji nie startuje w kamerze RTS.
+Manifest mówi, który runtime wstać. Mapa strategii nie startuje w kamerze zza pleców.
 
 ## Lobby
 
@@ -166,29 +185,28 @@ API i worker stoją osobno od statycznego landingu. Klucz Tripo jest sekretem wo
 ## Czego nie budujemy w pierwszym obiegu
 
 - Własnego silnika.
-- Edytora terenu w przeglądarce.
+- Importera plików Warcraft III.
 - Lua, JASS-a, C# od gracza, FBX, DLL.
-- Izometrii, zanim arena 3D przejdzie pętlę host → download → gra.
+- Akcji 3D, zanim strategia przejdzie pętlę host → download → gra.
+- Edytora, dopóki nie wybierzemy jego kształtu. Patrz „Pętla autora”.
 - Wołania Tripo z przeglądarki.
 - Trzymania URL-a Tripo jako adresu modelu.
 - P2P jako jedynego CDN. LAN może być zrzutką pliku między znajomymi, nie publiczną listą.
 
 ## Kolejność
 
-1. Jedna oficjalna paczka `action3d` bez Tripo: manifest, mapa, jeden GLB, hash, URL na dystrybucji paczek.
-2. Klient: ściągnij po hashu, sprawdź hash, pokaż model w scenie.
-3. Worker i gate na uploadzie GLB, bez generatora.
-4. Tripo za workerem, z natychmiastowym zapisem do uploads.
-5. Lista lobby z hashem. Join ściąga paczkę, jeśli jej nie ma.
-6. Półka certified.
-7. Szablon `isometric`.
+1. Jedna oficjalna mapa strategii: teren, starty, katalog jednostek, `view: isometric`, hash, URL na dystrybucji paczek.
+2. Klient: ściągnij po hashu, sprawdź hash, pokaż mapę z góry, daj zaznaczyć jednostkę i wydać rozkaz.
+3. Lista lobby. Join ściąga paczkę, jeśli jej nie ma.
+4. Drugi oficjalny tryb na tym samym silniku strategii, żeby sprawdzić, że szablon nie jest jedną mapą.
+5. Dopiero tu wraca dyskusja edytora albo uploadu.
+6. Worker, gate i Tripo, gdy autor ma dokładać własne modele.
+7. Szablon `action3d`.
 
-## Do ustalenia
+## Ustalenia z 18 grudnia 2026
 
-Rekomendacja jest wpisana wyżej. Jeśli któraś ma być inna, reszta dokumentu się dopasuje.
-
-1. Pierwszy szablon to arena 3D, nie strategia.
-2. Autor na start wgrywa GLB albo prompt. Edytor mapy w kliencie jest później.
-3. Limit community to 32 MB i 20 000 tris na model.
-4. Podgląd wchodzi do hasha.
-5. Animacje autora nie są w v1.
+1. Pierwszy tryb to strategia jak Warcraft III. Akcja 3D jest następnym krokiem. Powód: gracze mają odtwarzać sprawdzone rodzaje map, nie czekać na trzecią osobę.
+2. Flow autora zostaje otwarty. Koniec pętli (hash, lobby, download) stoi. Początek (edytor, upload, oficjalne mapy) jeszcze nie.
+3. Limit startowy: 32 MB na paczkę i 20 000 tris na model.
+4. Podgląd wchodzi do hasha. Zmiana obrazka to nowa paczka.
+5. W strategii jednostka korzysta z animacji wbudowanych w grę. Plik autora nie przynosi własnych klipów. To nie jest wyłączenie animacji na ekranie. Jednostka nadal stoi, idzie i atakuje.
