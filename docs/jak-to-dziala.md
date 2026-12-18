@@ -28,8 +28,8 @@ HeavenFall zostaje grą. Custom Games Factory jest fabryką i runtime’em custo
 
 ```text
 autor
-  na start: my, oficjalne mapy strategii
-  później: edytor albo upload paczki — jeszcze otwarte
+  na start: my, dwie oficjalne mapy strategii
+  później: edytor albo upload, gdy lobby już działa
         |
         v
 API
@@ -61,15 +61,9 @@ Plik `.w3x` / `.w3m` nie wchodzi do klienta. To archiwum Blizzarda z terenem, da
 
 ## Pętla autora
 
-Ta pętla jest jeszcze otwarta. Ustalony jest tylko jej koniec: paczka po hashu, lobby, download. Nieustalony jest początek, czyli czym autor w ogóle rusza.
+Początek jest ustalony: pierwsze mapy robimy my. Gracz na starcie hostuje i dołącza do oficjalnej mapy strategii. Nie składa jej sam.
 
-Trzy kształty, do wyboru:
-
-1. **Najpierw oficjalne mapy.** My składamy jedną albo dwie mapy strategii i wstawiamy je na listę. Gracz hostuje i dołącza. Edytora jeszcze nie ma. To najkrótsza droga do lobby, które da się zagrać.
-2. **Autor wgrywa gotową paczkę.** Narzędzie poza grą pisze `map.json` i `logic.json`. Gra tylko hostuje plik, który przeszedł gate. Edytor w kliencie czeka.
-3. **Najpierw edytor w kliencie**, w duchu World Editora: teren, stawianie jednostek, proste zasady, zapis paczki. Lobby rusza dopiero, gdy da się w nim złożyć mapę.
-
-Rekomendacja: kształt 1, żeby pętla host → download → gra istniała, a zaraz potem kształt 3 albo wąski wycinek 3 (teren i jednostki, bez dowolnego skryptu). Sam upload pliku bez edytora nie da graczom odtwarzać map. Sam edytor bez lobby powtórzy lekcję StarCraft II Arcade.
+Edytor w kliencie i upload cudzej paczki czekają, aż ta pętla działa: hash, lista lobby, pobranie, gra. Sam upload bez edytora nie da odtwarzać map. Sam edytor bez lobby powtórzy lekcję StarCraft II Arcade. Kształt edytora wraca dopiero po dwóch oficjalnych mapach.
 
 Niezależnie od kształtu, gdy pojawi się generator albo cudzy plik, techniczny ogon jest ten sam:
 
@@ -188,7 +182,7 @@ API i worker stoją osobno od statycznego landingu. Klucz Tripo jest sekretem wo
 - Importera plików Warcraft III.
 - Lua, JASS-a, C# od gracza, FBX, DLL.
 - Akcji 3D, zanim strategia przejdzie pętlę host → download → gra.
-- Edytora, dopóki nie wybierzemy jego kształtu. Patrz „Pętla autora”.
+- Edytora i uploadu community, dopóki dwie oficjalne mapy nie chodzą w lobby.
 - Wołania Tripo z przeglądarki.
 - Trzymania URL-a Tripo jako adresu modelu.
 - P2P jako jedynego CDN. LAN może być zrzutką pliku między znajomymi, nie publiczną listą.
@@ -206,7 +200,7 @@ API i worker stoją osobno od statycznego landingu. Klucz Tripo jest sekretem wo
 ## Ustalenia z 18 grudnia 2026
 
 1. Pierwszy tryb to strategia jak Warcraft III. Akcja 3D jest następnym krokiem. Powód: gracze mają odtwarzać sprawdzone rodzaje map, nie czekać na trzecią osobę.
-2. Flow autora zostaje otwarty. Koniec pętli (hash, lobby, download) stoi. Początek (edytor, upload, oficjalne mapy) jeszcze nie.
+2. Najpierw oficjalne mapy. My składamy dwie mapy strategii. Gracz je hostuje. Edytor i upload community wchodzą, gdy lobby już działa.
 3. Limit startowy: 32 MB na paczkę i 20 000 tris na model.
 4. Podgląd wchodzi do hasha. Zmiana obrazka to nowa paczka.
 5. W strategii jednostka korzysta z animacji wbudowanych w grę. Plik autora nie przynosi własnych klipów. To nie jest wyłączenie animacji na ekranie. Jednostka nadal stoi, idzie i atakuje.
