@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "width": 20,
+  "height": 12,
+  "tiles": [
+    "wwwwwwwwwwwwwwwwwwww",
+    "wgggggggffffgggggggw",
+    "wgfgggggffffgggggfgw",
+    "wggggmggffffgggmgggw",
+    "wgggggggffffgggggggw",
+    "wgggggggppppgggggggw",
+    "wgggggggppppgggggggw",
+    "wgggggggffffgggggggw",
+    "wggggmggffffgggmgggw",
+    "wgfgggggffffgggggfgw",
+    "wgggggggffffgggggggw",
+    "wwwwwwwwwwwwwwwwwwww"
+  ],
+  "starts": [
+    { "id": "start-1", "x": 3, "y": 4, "team": 1 },
+    { "id": "start-2", "x": 16, "y": 4, "team": 2 }
+  ],
+  "mines": [
+    { "x": 5, "y": 3 },
+    { "x": 15, "y": 3 }
+  ],
+  "placements": [
+    { "unit": "town-hall", "x": 3, "y": 4, "start": "start-1" },
+    { "unit": "peasant", "x": 4, "y": 4, "start": "start-1" },
+    { "unit": "gold-mine", "x": 5, "y": 3 },
+    { "unit": "town-hall", "x": 16, "y": 4, "start": "start-2" },
+    { "unit": "peasant", "x": 15, "y": 4, "start": "start-2" },
+    { "unit": "gold-mine", "x": 15, "y": 3 }
+  ]
+}

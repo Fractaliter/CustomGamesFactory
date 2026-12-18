@@ -6,11 +6,7 @@ const {
   DeleteCommand,
   QueryCommand,
 } = require("@aws-sdk/lib-dynamodb");
-const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
-const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
-
 const TABLE = process.env.TABLE_NAME;
-const UPLOADS_BUCKET = process.env.UPLOADS_BUCKET;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
 const COUNTDOWN_MS = 5000;
@@ -20,8 +16,6 @@ const RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
   marshallOptions: { removeUndefinedValues: true },
 });
-const s3 = new S3Client({});
-
 exports.handler = async (event) => {
   try {
     const method = event.requestContext?.http?.method || "GET";
@@ -32,13 +26,15 @@ exports.handler = async (event) => {
     const body = parseBody(event);
 
     if (method === "GET" && path === "/api/maps") return reply(200, { maps: await listMaps() });
+    const mapMatch = path.match(/^\/api\/maps\/([^/]+)$/);
+    if (method === "GET" && mapMatch) return reply(200, { map: await readMap(decodeURIComponent(mapMatch[1])) });
     if (method === "GET" && path === "/api/lobbies") return reply(200, { lobbies: await listLobbies() });
     if (method === "GET" && path === "/api/channel") return reply(200, { chat: await channelChat() });
 
     if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
     const user = identity(claims);
 
-    if (method === "POST" && path === "/api/maps") return reply(200, await createMap(user, body));
+    if (method === "POST" && path === "/api/maps") fail(400, "Gracz jeszcze nie wgrywa map. Na półce są dwie oficjalne.");
     if (method === "POST" && path === "/api/channel") return reply(200, await sayChannel(user, body));
     if (method === "POST" && path === "/api/lobbies") return reply(200, await createLobby(user, body));
 
@@ -112,7 +108,16 @@ async function listMaps() {
     KeyConditionExpression: "gsi1pk = :pk",
     ExpressionAttributeValues: { ":pk": "MAPS" },
   }));
-  return (result.Items || []).map(publicMap).sort((a, b) => a.name.localeCompare(b.name, "pl"));
+  return (result.Items || [])
+    .filter((item) => item.official && item.hash)
+    .map(publicMap)
+    .sort((a, b) => a.name.localeCompare(b.name, "pl"));
+}
+
+async function readMap(id) {
+  const item = await getItem("MAP#" + id, "META");
+  if (!item || !item.official || !item.hash) fail(400, "Nie ma takiej mapy.");
+  return publicMap(item);
 }
 
 async function listLobbies() {
@@ -131,45 +136,7 @@ async function listLobbies() {
 
 async function channelChat() {
   const item = await getItem("CHANNEL", "META");
-  return item?.chat || [{ from: "Kanał", text: "Custom Games. Wybierz grę albo wgraj mapę." }];
-}
-
-async function createMap(user, body) {
-  const fileName = String(body.fileName || "").trim();
-  const name = String(body.name || fileName.replace(/\.[^.]+$/, "") || "").trim().slice(0, 48);
-  const bytes = Number(body.bytes || 0);
-  if (!name || !fileName) fail(400, "Podaj plik mapy.");
-  if (!/\.(w3x|w3m|gpack|zip|json)$/i.test(fileName)) fail(400, "Ten typ pliku nie jest mapą.");
-  if (!Number.isFinite(bytes) || bytes < 1 || bytes > 32 * 1024 * 1024) fail(400, "Mapa może mieć najwyżej 32 MB.");
-
-  const id = "map-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
-  const item = {
-    pk: "MAP#" + id,
-    sk: "META",
-    gsi1pk: "MAPS",
-    gsi1sk: name.toLowerCase() + "#" + id,
-    id,
-    name,
-    fileName,
-    bytes,
-    official: false,
-    ownerSub: user.sub,
-    ownerName: user.name,
-    createdAt: Date.now(),
-  };
-  await ddb.send(new PutCommand({ TableName: TABLE, Item: item }));
-  const key = "maps/" + id + "/" + fileName.replace(/[^\w.\-]+/g, "_");
-  const uploadUrl = await getSignedUrl(
-    s3,
-    new PutObjectCommand({
-      Bucket: UPLOADS_BUCKET,
-      Key: key,
-      ContentType: "application/octet-stream",
-    }),
-    { expiresIn: 300 },
-  );
-  await sayChannel(user, { text: "wgrał mapę " + name + "." }, true);
-  return { map: publicMap(item), uploadUrl, key };
+  return item?.chat || [{ from: "Kanał", text: "Custom Games. Wybierz oficjalną mapę i załóż grę." }];
 }
 
 async function sayChannel(user, body, quiet) {
@@ -189,7 +156,8 @@ async function createLobby(user, body) {
   if (!name) fail(400, "Podaj nazwę gry.");
   if (![2, 4, 8].includes(slots)) fail(400, "Gra ma 2, 4 albo 8 miejsc.");
   const map = await getItem("MAP#" + mapId, "META");
-  if (!map) fail(400, "Nie ma takiej mapy.");
+  if (!map || !map.official || !map.hash) fail(400, "Nie ma takiej oficjalnej mapy.");
+  if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
   const hosted = (await listLobbies()).filter((lobby) => lobby.hostSub === user.sub);
   if (hosted.length >= MAX_HOSTED) fail(400, "Możesz mieć najwyżej 5 otwartych gier.");
@@ -205,6 +173,10 @@ async function createLobby(user, body) {
     name,
     mapId,
     mapName: map.name,
+    mapHash: map.hash,
+    mapView: map.view || "isometric",
+    mapPreview: map.previewUrl || "",
+    mapPlayers: Number(map.players) || slots,
     hostSub: user.sub,
     hostName: user.name,
     slots,
@@ -400,8 +372,13 @@ function publicMap(item) {
     id: item.id,
     name: item.name,
     official: Boolean(item.official),
-    fileName: item.fileName || "",
+    view: item.view || "",
+    kind: item.kind || "",
+    players: Number(item.players) || 0,
+    hash: item.hash || "",
     bytes: item.bytes || 0,
+    previewUrl: item.previewUrl || "",
+    fileName: item.fileName || "",
   };
 }
 
@@ -411,6 +388,7 @@ function publicLobbySummary(item) {
     name: item.name,
     mapId: item.mapId,
     mapName: item.mapName,
+    mapHash: item.mapHash || "",
     hostName: item.hostName,
     hostSub: item.hostSub,
     slots: item.slots,
@@ -425,6 +403,10 @@ function publicLobby(item) {
     name: item.name,
     mapId: item.mapId,
     mapName: item.mapName,
+    mapHash: item.mapHash || "",
+    mapView: item.mapView || "",
+    mapPreview: item.mapPreview || "",
+    mapPlayers: item.mapPlayers || item.slots,
     hostSub: item.hostSub,
     hostName: item.hostName,
     slots: item.slots,

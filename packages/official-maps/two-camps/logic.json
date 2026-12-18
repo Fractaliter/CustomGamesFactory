@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "verbs": ["select", "move", "attack", "hold", "gather", "train"],
+  "units": ["town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"],
+  "win": "eliminate-starts"
+}

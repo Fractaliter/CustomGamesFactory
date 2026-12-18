@@ -26,7 +26,6 @@ VIEWER = Path(__file__).resolve().parent / "edge" / "viewer-request.js"
 OFFICIAL_MAPS = [
     {"id": "ash-valley", "name": "Dolina Popiołu"},
     {"id": "two-camps", "name": "Dwa obozy"},
-    {"id": "north-gorge", "name": "Wąwóz północy"},
 ]
 
 
@@ -85,22 +84,14 @@ def ensure_table():
 
 def seed_maps():
     for item in OFFICIAL_MAPS:
-        aws(
-            "dynamodb", "put-item",
-            "--table-name", TABLE,
-            "--item", json.dumps({
-                "pk": {"S": "MAP#" + item["id"]},
-                "sk": {"S": "META"},
-                "gsi1pk": {"S": "MAPS"},
-                "gsi1sk": {"S": item["name"].lower() + "#" + item["id"]},
-                "id": {"S": item["id"]},
-                "name": {"S": item["name"]},
-                "official": {"BOOL": True},
-                "fileName": {"S": ""},
-                "bytes": {"N": "0"},
-                "createdAt": {"N": str(int(time.time() * 1000))},
-            }),
-        )
+        existing = aws("dynamodb", "get-item", "--table-name", TABLE, "--key", json.dumps({
+            "pk": {"S": "MAP#" + item["id"]}, "sk": {"S": "META"},
+        }), "--output", "json")
+        current = json.loads(existing.stdout or "{}").get("Item") or {}
+        if current.get("hash", {}).get("S"):
+            print("map kept", item["id"])
+            continue
+        print("map waits for pack", item["id"])
     channel = aws("dynamodb", "get-item", "--table-name", TABLE, "--key", json.dumps({
         "pk": {"S": "CHANNEL"}, "sk": {"S": "META"},
     }), "--output", "json")
@@ -113,9 +104,9 @@ def seed_maps():
                 "sk": {"S": "META"},
                 "chat": {"L": [{"M": {
                     "from": {"S": "Kanał"},
-                    "text": {"S": "Custom Games. Wybierz grę albo wgraj mapę."},
+                    "text": {"S": "Custom Games. Wybierz oficjalną mapę i załóż grę."},
                 }}]},
-            }),
+            }, ensure_ascii=True),
         )
     print("maps seeded")
 
@@ -281,6 +272,7 @@ def ensure_api(function_arn):
 
     wanted = {
         "GET /api/maps": False,
+        "GET /api/maps/{id}": False,
         "GET /api/lobbies": False,
         "GET /api/channel": False,
         "POST /api/maps": True,

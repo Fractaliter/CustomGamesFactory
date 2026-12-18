@@ -278,6 +278,87 @@
     app.append(panel);
   }
 
+  function renderPlay(lobbyId) {
+    const user = currentUser();
+    app.innerHTML = "";
+    const panel = document.createElement("div");
+    panel.className = "panel play-card";
+    if (!user) {
+      panel.innerHTML = "<p>Zaloguj się, żeby wejść do tej gry.</p>";
+      const login = document.createElement("button");
+      login.type = "button";
+      login.className = "primary";
+      login.textContent = "Zaloguj";
+      login.addEventListener("click", () => startAuth("/oauth2/authorize"));
+      panel.append(login);
+      app.append(panel);
+      return;
+    }
+    if (!lobbyId) {
+      panel.innerHTML = "<p>Brak id pokoju.</p>";
+      app.append(panel);
+      return;
+    }
+    panel.innerHTML = "<p class='muted'>Wczytuję pokój i mapę…</p>";
+    app.append(panel);
+    const token = user.tokens.id_token || user.tokens.access_token;
+    const api = ((window.CGF_AUTH && window.CGF_AUTH.apiBase) || "/api").replace(/\/+$/, "");
+    fetch(api + "/lobbies/" + encodeURIComponent(lobbyId), {
+      headers: { authorization: "Bearer " + token },
+    }).then((response) => response.json().then((data) => ({ ok: response.ok, data }))).then(async (room) => {
+      if (!room.ok) throw new Error(room.data.error || "Nie ma tego pokoju.");
+      const lobby = room.data.lobby;
+      const mapResponse = await fetch(api + "/maps/" + encodeURIComponent(lobby.mapId));
+      const mapData = await mapResponse.json().catch(() => ({}));
+      if (!mapResponse.ok) throw new Error(mapData.error || "Nie ma tej mapy.");
+      const map = mapData.map;
+      panel.innerHTML = "";
+      const title = document.createElement("h1");
+      title.textContent = lobby.name;
+      const preview = document.createElement("img");
+      preview.className = "play-preview";
+      preview.src = map.previewUrl;
+      preview.alt = map.name;
+      const mapName = document.createElement("p");
+      mapName.textContent = "Mapa: " + map.name;
+      const view = document.createElement("p");
+      view.textContent = "Widok: " + map.view + " · " + map.players + " graczy · " + map.bytes + " B";
+      const hash = document.createElement("p");
+      hash.className = "play-hash";
+      hash.textContent = "Hash: " + map.hash;
+      const status = document.createElement("p");
+      status.textContent = lobby.status === "started"
+        ? "Pokój wskazuje na tę paczkę. Klient meczu nie jest podłączony."
+        : "Pokój jeszcze nie wystartował. Wróć do lobby i ustaw gotowość.";
+      const manifest = document.createElement("a");
+      manifest.href = map.previewUrl.replace(/preview\.png$/, "manifest.json");
+      manifest.textContent = "Manifest paczki";
+      const back = document.createElement("a");
+      back.href = "/lobby";
+      back.className = "button";
+      back.textContent = "Wróć do kanału";
+      panel.append(title, preview, mapName, view, hash, status, manifest, back);
+      const beat = setInterval(() => {
+        fetch(api + "/lobbies/" + encodeURIComponent(lobbyId) + "/heartbeat", {
+          method: "POST",
+          headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+          body: "{}",
+        }).catch(() => {});
+      }, 30000);
+      window.addEventListener("pagehide", () => clearInterval(beat), { once: true });
+    }).catch((error) => {
+      panel.innerHTML = "";
+      const text = document.createElement("p");
+      text.className = "error";
+      text.textContent = error.message;
+      const back = document.createElement("a");
+      back.href = "/lobby";
+      back.className = "button";
+      back.textContent = "Wróć do kanału";
+      panel.append(text, back);
+    });
+  }
+
   function renderLobby() {
     document.body.classList.add("bnet-mode");
     app.innerHTML = "";
@@ -314,7 +395,7 @@
   function route() {
     renderNav();
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
-    document.body.classList.toggle("bnet-mode", path === "/lobby");
+    document.body.classList.toggle("bnet-mode", path === "/lobby" || path.startsWith("/play/"));
     if (path === "/callback") {
       app.innerHTML = "<p class='muted'>Kończę logowanie…</p>";
       finishCallback().catch(() => renderError("Logowanie nie powiodło się."));
@@ -326,6 +407,10 @@
     }
     if (path === "/lobby") {
       renderLobby();
+      return;
+    }
+    if (path.startsWith("/play/")) {
+      renderPlay(path.slice("/play/".length));
       return;
     }
     renderHome();
