@@ -208,4 +208,4 @@ Klient gry, w osobnym repozytorium, dochodzi gdy ten adres ma co otworzyć:
 5. W strategii jednostka korzysta z animacji wbudowanych w grę. Plik autora nie przynosi własnych klipów. To nie jest wyłączenie animacji na ekranie. Jednostka nadal stoi, idzie i atakuje.
 6. Znak towarowy, ochrona nazwy i rozmowa o patencie formatu są na później. Nie blokują paczki ani logowania.
 
-Logowanie: Cognito User Pool w `eu-central-1`, przycisk na stronie, authorization code z PKCE. Szczegóły w `docs/logowanie.md`. Puli jeszcze nie ma.
+Logowanie: Cognito User Pool w `eu-central-1`, przyciski na stronie, authorization code z PKCE. Szczegóły w `docs/logowanie.md`.

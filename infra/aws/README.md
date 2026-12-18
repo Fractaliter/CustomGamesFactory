@@ -1,6 +1,6 @@
 # AWS
 
-Region: `eu-central-1`. Skrypt `deploy-static.ps1` tworzy albo odświeża zasoby i wgrywa `apps/web`.
+Region: `eu-central-1`.
 
 | Zasób | Nazwa |
 |-------|--------|
@@ -9,7 +9,18 @@ Region: `eu-central-1`. Skrypt `deploy-static.ps1` tworzy albo odświeża zasoby
 | Packs S3 | `customgamesfactory-packs-000475613569` |
 | Landing CloudFront | `E3J785N4DLVDWF` → `https://d3kx4hhrk7gu0z.cloudfront.net` |
 | Packs CloudFront | `EZTTEB8J8AFUI` → `https://dcebka9tigz8y.cloudfront.net` |
+| Cognito pool | `customgamesfactory` / `eu-central-1_NorRzV51K` |
+| Cognito web client | `57849qaieocpv5h984nuh6qc84` |
+| Managed login | `https://customgamesfactory.auth.eu-central-1.amazoncognito.com` |
+| GitHub deploy role | `customgamesfactory-github-deploy` |
 
-Buckety nie są publiczne. Bezpośredni URL S3 zwraca 403. DNS domeny nie jest tu zmieniany.
+Buckety nie są publiczne. Bezpośredni URL S3 zwraca 403.
 
-Stan ostatniego wdrożenia: `deploy-state.json`.
+| Skrypt | Co robi |
+|--------|---------|
+| `deploy-static.ps1` | Buckety, dystrybucje, wgranie `apps/web` |
+| `provision-auth.ps1` | Pula Cognito, klient `web`, domena logowania |
+| `update-cloudfront.py` | Funkcja SPA i przekierowanie `www`, strony `/callback` |
+| `provision-github-oidc.ps1` | Rola OIDC dla GitHub Actions na `main` |
+
+Stan: `deploy-state.json`, `auth-state.json`.

@@ -15,7 +15,7 @@ Dwa produkty, jeden kontrakt:
 
 ## Co już jest
 
-Landing na CloudFront `E3J785N4DLVDWF`: jedna grafika. Paczki mają osobną dystrybucję `EZTTEB8J8AFUI`. API jeszcze nie ma. Pula logowania jest opisana w `docs/logowanie.md` i też jeszcze nie istnieje.
+Landing na CloudFront `E3J785N4DLVDWF`: grafika oraz „Zaloguj” i „Zarejestruj”. Paczki mają osobną dystrybucję `EZTTEB8J8AFUI`. API jeszcze nie ma. Pula Cognito jest opisana w `docs/logowanie.md`. Lokalny podgląd: `docker compose up --build`, potem `http://localhost:8088`.
 
 ## Części strony
 
