@@ -32,7 +32,7 @@ przeglądarka
                 Lambda za API Gateway
 ```
 
-Aplikacja i API wiszą na tej samej domenie. CloudFront rozdziela ścieżki: pliki strony z S3, `/api/*` do API Gateway. Przeglądarka nie woła bucketa paczek przez API. Podgląd i manifest bierze wprost z dystrybucji paczek.
+Aplikacja i API wiszą na tej samej domenie. Kształt serwera: `docs/serwer.md`. CloudFront rozdziela ścieżki: pliki strony z S3, `/api/*` do HTTP API. Przeglądarka nie woła bucketa paczek przez API. Podgląd i manifest bierze wprost z dystrybucji paczek.
 
 Region API i tabel: `eu-central-1`, to samo konto `000475613569`.
 

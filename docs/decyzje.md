@@ -33,6 +33,8 @@ To nie są sprzeczności w tekście. To dziury w projekcie.
 8. **Konto bez usunięcia.** Cognito trzyma e-mail w `eu-central-1`. Zanim przycisk wejdzie na żywą stronę, brakuje usunięcia konta. To nie blokuje rysunku architektury. Blokuje włączenie logowania ludziom.
 9. **Adres „Graj” nie otwiera programu.** `https://customgamesfactory.com/play/{id}` w przeglądarce nie uruchamia Unity. Brakuje protokołu albo pętli lokalnej. Zostało na „gdy gra wstanie”.
 
+Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić bez klienta gry: `docs/serwer.md`.
+
 ## Decyzje
 
 | # | Decyzja |
