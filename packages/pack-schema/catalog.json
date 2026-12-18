@@ -1,0 +1,11 @@
+{
+  "units": [
+    { "id": "town-hall", "role": "start" },
+    { "id": "peasant", "role": "worker" },
+    { "id": "footman", "role": "melee" },
+    { "id": "archer", "role": "ranged" },
+    { "id": "farm", "role": "supply" },
+    { "id": "barracks", "role": "production" },
+    { "id": "gold-mine", "role": "resource" }
+  ]
+}

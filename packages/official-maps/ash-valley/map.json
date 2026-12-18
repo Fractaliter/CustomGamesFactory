@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "width": 24,
+  "height": 16,
+  "tiles": [
+    "wwwwwwwwwwwwwwwwwwwwwwww",
+    "wggggpggggggggggggpggggw",
+    "wgfggpggggffffggggpggfgw",
+    "wggggmgggggppgggggmggggw",
+    "wggggggggggppggggggggggw",
+    "wgggggggppppppppgggggggw",
+    "wggggggggggppggggggggggw",
+    "wggggggggggppggggggggggw",
+    "wgggggggppppppppgggggggw",
+    "wggggggggggppggggggggggw",
+    "wggggmgggggppgggggmggggw",
+    "wgfggpggggffffggggpggfgw",
+    "wggggpggggggggggggpggggw",
+    "wggggggggggggggggggggggw",
+    "wggggggggggggggggggggggw",
+    "wwwwwwwwwwwwwwwwwwwwwwww"
+  ],
+  "starts": [
+    { "id": "start-1", "x": 2, "y": 1, "team": 1 },
+    { "id": "start-2", "x": 21, "y": 1, "team": 2 },
+    { "id": "start-3", "x": 2, "y": 14, "team": 1 },
+    { "id": "start-4", "x": 21, "y": 14, "team": 2 }
+  ],
+  "mines": [
+    { "x": 5, "y": 3 },
+    { "x": 18, "y": 3 },
+    { "x": 5, "y": 10 },
+    { "x": 18, "y": 10 }
+  ],
+  "placements": [
+    { "unit": "town-hall", "x": 2, "y": 1, "start": "start-1" },
+    { "unit": "peasant", "x": 3, "y": 1, "start": "start-1" },
+    { "unit": "gold-mine", "x": 5, "y": 3 },
+    { "unit": "town-hall", "x": 21, "y": 1, "start": "start-2" },
+    { "unit": "peasant", "x": 20, "y": 1, "start": "start-2" },
+    { "unit": "gold-mine", "x": 18, "y": 3 },
+    { "unit": "town-hall", "x": 2, "y": 14, "start": "start-3" },
+    { "unit": "peasant", "x": 3, "y": 14, "start": "start-3" },
+    { "unit": "gold-mine", "x": 5, "y": 10 },
+    { "unit": "town-hall", "x": 21, "y": 14, "start": "start-4" },
+    { "unit": "peasant", "x": 20, "y": 14, "start": "start-4" },
+    { "unit": "gold-mine", "x": 18, "y": 10 }
+  ]
+}

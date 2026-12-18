@@ -27,6 +27,7 @@ jobs:
           grep -q "/app.js" /tmp/home.html
           curl -fsS http://127.0.0.1:8088/callback | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/account | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/play/g-demo | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "code_challenge_method"
           curl -fsS http://127.0.0.1:8088/config.js | grep -q "CGF_AUTH"
       - name: Stop

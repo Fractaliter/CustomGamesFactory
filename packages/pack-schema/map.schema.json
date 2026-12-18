@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://customgamesfactory.com/schemas/map.schema.json",
+  "title": "Custom Games Factory strategy map",
+  "description": "Teren izometrycznej mapy strategii. Znaki: g trawa, p ścieżka, f las, w woda, r skała, m kopalnia złota. Start stoi na trawie albo ścieżce. Kopalnia stoi na znaku m.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "width", "height", "tiles", "starts", "mines", "placements"],
+  "properties": {
+    "schema": { "type": "integer", "minimum": 1 },
+    "width": { "type": "integer", "minimum": 8, "maximum": 128 },
+    "height": { "type": "integer", "minimum": 8, "maximum": 128 },
+    "tiles": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 128,
+      "items": { "type": "string", "pattern": "^[gfpwrm]+$" }
+    },
+    "starts": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "x", "y", "team"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^start-[1-8]$" },
+          "x": { "type": "integer", "minimum": 0 },
+          "y": { "type": "integer", "minimum": 0 },
+          "team": { "type": "integer", "minimum": 1, "maximum": 8 }
+        }
+      }
+    },
+    "mines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["x", "y"],
+        "properties": {
+          "x": { "type": "integer", "minimum": 0 },
+          "y": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "placements": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["unit", "x", "y"],
+        "properties": {
+          "unit": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "x": { "type": "integer", "minimum": 0 },
+          "y": { "type": "integer", "minimum": 0 },
+          "start": { "type": "string", "pattern": "^start-[1-8]$" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "ash-valley",
+  "displayName": "Dolina Popiołu",
+  "author": "Custom Games Factory",
+  "view": "isometric",
+  "license": "official",
+  "kind": "strategy",
+  "players": 4,
+  "preview": "preview.png",
+  "hash": "77496ca06e5baf7a24873bc1581f813e0691209091b1935ff4533bef096d1bb3",
+  "bytes": 2788
+}

@@ -13,6 +13,7 @@
         view: "list",
         roomId: null,
         dialog: null,
+        pickedMapId: null,
         notice: "",
         busy: false,
       };
@@ -109,7 +110,7 @@
           row.addEventListener("dblclick", () => joinGame(game.id));
           list.append(row);
         });
-        board.append(head, list);
+        board.append(mapShelf(), head, list);
         wrap.append(board, chatPane("Kanał", state.chat, sendChannel, "Napisz na kanale"));
         return wrap;
       }
@@ -189,9 +190,11 @@
           slots.append(slot);
         }
         const mapCard = el("aside", "bnet-mapcard");
-        mapCard.append(el("div", "bnet-preview", ""));
+        mapCard.append(previewImage(game.mapPreview || mapPreview(game.mapId), game.mapName || mapName(game.mapId)));
         mapCard.append(el("h2", "bnet-room-title", game.name));
         mapCard.append(el("p", "bnet-meta", "Mapa: " + (game.mapName || mapName(game.mapId))));
+        mapCard.append(el("p", "bnet-meta", "Widok: " + (game.mapView || "isometric")));
+        mapCard.append(el("p", "bnet-hash", "Hash: " + shortHash(game.mapHash || mapHash(game.mapId))));
         const readyCount = game.players.filter((player) => player.ready).length;
         mapCard.append(el("p", "bnet-meta", "Gotowi: " + readyCount + "/" + game.players.length));
         const mePlayer = game.players.find((player) => player.sub === me);
@@ -203,7 +206,13 @@
         }
         const start = button("Rozpocznij grę", startGame);
         start.disabled = game.hostSub !== me || game.status !== "open" || state.busy;
-        actions.append(start, button("Opuść grę", leaveGame));
+        actions.append(start);
+        if (mePlayer && game.status === "started") {
+          actions.append(button("Wejdź do gry", () => {
+            window.location.href = "/play/" + encodeURIComponent(game.id);
+          }));
+        }
+        actions.append(button("Opuść grę", leaveGame));
         mapCard.append(actions);
         if (state.notice) mapCard.append(el("p", "bnet-notice", state.notice));
         stage.append(slots, mapCard);
@@ -214,7 +223,6 @@
       function commandBar() {
         const bar = el("div", "bnet-commands");
         bar.append(
-          button("Wgraj mapę", openUpload),
           button("Utwórz grę", openCreate),
           button("Dołącz", () => joinGame(state.selectedId)),
           button("Odśwież", () => refreshList()),
@@ -222,46 +230,51 @@
         const note = el("p", "bnet-status", state.notice || statusLine());
         const dock = el("div", "bnet-dock");
         dock.append(bar, note);
-        if (state.dialog) dock.append(state.dialog === "upload" ? uploadDialog() : createDialog());
+        if (state.dialog) dock.append(createDialog());
         return dock;
       }
 
       function statusLine() {
-        return "Gier na kanale: " + state.games.length + "  ·  map: " + state.maps.length;
+        return "Gier na kanale: " + state.games.length + "  ·  map oficjalnych: " + state.maps.length;
       }
 
-      function openUpload() {
-        state.dialog = state.dialog === "upload" ? null : "upload";
-        paint();
+      function mapShelf() {
+        const shelf = el("div", "bnet-shelf");
+        shelf.append(el("p", "bnet-meta", "Oficjalne mapy strategii"));
+        const row = el("div", "bnet-maps");
+        if (!state.maps.length) row.append(el("p", "bnet-notice", "Nie ma jeszcze oficjalnej mapy z hashem."));
+        state.maps.forEach((item) => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "bnet-map";
+          card.append(previewImage(item.previewUrl, item.name));
+          card.append(el("span", "bnet-map-name", item.name));
+          card.append(el("span", "bnet-meta", item.players + " graczy · " + (item.view || "isometric")));
+          card.append(el("span", "bnet-hash", shortHash(item.hash)));
+          card.addEventListener("click", () => {
+            state.pickedMapId = item.id;
+            state.dialog = "create";
+            state.notice = "";
+            paint();
+          });
+          row.append(card);
+        });
+        shelf.append(row);
+        return shelf;
+      }
+
+      function previewImage(url, alt) {
+        if (!url) return el("div", "bnet-preview", "");
+        const img = document.createElement("img");
+        img.className = "bnet-preview";
+        img.src = url;
+        img.alt = alt || "Podgląd mapy";
+        return img;
       }
 
       function openCreate() {
         state.dialog = state.dialog === "create" ? null : "create";
         paint();
-      }
-
-      function uploadDialog() {
-        const box = el("form", "bnet-dialog");
-        box.append(el("h3", "bnet-dialog-title", "Wgraj mapę"));
-        box.append(el("p", "bnet-meta", "Metadane idą na serwer, plik do magazynu map."));
-        const file = document.createElement("input");
-        file.type = "file";
-        file.accept = ".w3x,.w3m,.gpack,.zip,.json";
-        file.required = true;
-        file.setAttribute("aria-label", "Plik mapy");
-        const row = el("div", "bnet-dialog-actions");
-        row.append(button("Anuluj", () => {
-          state.dialog = null;
-          paint();
-        }, "button"), button("Dodaj do listy", null, "submit"));
-        box.append(file, row);
-        box.addEventListener("submit", (event) => {
-          event.preventDefault();
-          const picked = file.files && file.files[0];
-          if (!picked) return;
-          uploadMap(picked);
-        });
-        return box;
       }
 
       function createDialog() {
@@ -278,18 +291,23 @@
         state.maps.forEach((item) => {
           const option = document.createElement("option");
           option.value = item.id;
-          option.textContent = item.name + (item.official ? "" : " (wgrana)");
+          option.textContent = item.name + " · " + item.players + " graczy";
+          if (item.id === state.pickedMapId) option.selected = true;
           map.append(option);
         });
         const slots = document.createElement("select");
         slots.setAttribute("aria-label", "Liczba miejsc");
-        [2, 4, 8].forEach((count) => {
+        function fillSlots() {
+          const chosen = state.maps.find((item) => item.id === map.value) || state.maps[0];
+          slots.innerHTML = "";
+          const count = chosen ? chosen.players : 2;
           const option = document.createElement("option");
           option.value = String(count);
           option.textContent = count + " miejsca";
-          if (count === 4) option.selected = true;
           slots.append(option);
-        });
+        }
+        map.addEventListener("change", fillSlots);
+        fillSlots();
         const row = el("div", "bnet-dialog-actions");
         row.append(button("Anuluj", () => {
           state.dialog = null;
@@ -325,7 +343,7 @@
         try {
           const data = await api("/lobbies/" + encodeURIComponent(state.roomId));
           state.room = data.lobby;
-          state.notice = state.room.status === "started" ? "Odliczanie skończone. Klient meczu nie jest podłączony." : "";
+          state.notice = state.room.status === "started" ? "Odliczanie skończone. Wejdź do gry." : "";
           paint();
         } catch (error) {
           state.notice = error.message;
@@ -333,31 +351,6 @@
           state.room = null;
           state.roomId = null;
           await refreshList();
-        }
-      }
-
-      async function uploadMap(file) {
-        state.busy = true;
-        try {
-          const name = file.name.replace(/\.[^.]+$/, "") || file.name;
-          const created = await api("/maps", {
-            method: "POST",
-            body: { name, fileName: file.name, bytes: file.size },
-          });
-          const put = await fetch(created.uploadUrl, {
-            method: "PUT",
-            headers: { "content-type": "application/octet-stream" },
-            body: file,
-          });
-          if (!put.ok) throw new Error("Plik mapy nie wszedł do magazynu.");
-          state.dialog = null;
-          state.notice = "Mapa „" + name + "” jest na liście przy tworzeniu gry.";
-          await refreshList();
-        } catch (error) {
-          state.notice = error.message;
-          paint();
-        } finally {
-          state.busy = false;
         }
       }
 
@@ -495,6 +488,20 @@
       function mapName(id) {
         const found = state.maps.find((map) => map.id === id);
         return found ? found.name : "Nieznana mapa";
+      }
+
+      function mapPreview(id) {
+        const found = state.maps.find((map) => map.id === id);
+        return found ? found.previewUrl : "";
+      }
+
+      function mapHash(id) {
+        const found = state.maps.find((map) => map.id === id);
+        return found ? found.hash : "";
+      }
+
+      function shortHash(hash) {
+        return hash ? hash.slice(0, 12) : "brak";
       }
 
       paint();

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://customgamesfactory.com/schemas/logic.schema.json",
+  "title": "Custom Games Factory strategy logic",
+  "description": "Zamknięty zbiór czasowników strategii. Bez Lua, C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "verbs", "units", "win"],
+  "properties": {
+    "schema": { "type": "integer", "minimum": 1 },
+    "verbs": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": { "enum": ["select", "move", "attack", "hold", "gather", "train"] }
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"] }
+    },
+    "win": { "const": "eliminate-starts" }
+  }
+}
