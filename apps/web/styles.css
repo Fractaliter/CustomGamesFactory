@@ -61,3 +61,189 @@ img.logo {
 }
 .muted { color: #b7aea3; }
 .error { color: #e7a0a0; }
+
+body.bnet-mode {
+  background: #07080b;
+  font-family: Tahoma, Verdana, sans-serif;
+}
+body.bnet-mode .top {
+  background: #10141c;
+  border-bottom: 1px solid #6e5830;
+  font-family: Tahoma, Verdana, sans-serif;
+}
+body.bnet-mode main {
+  min-height: calc(100vh - 58px);
+  display: block;
+  padding: 12px;
+  text-align: left;
+}
+
+.bnet {
+  height: calc(100vh - 82px);
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  background: #141920;
+  color: #e6d7b8;
+  border: 1px solid #8d7340;
+  outline: 1px solid #241c12;
+  outline-offset: 2px;
+}
+.bnet-gate {
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  padding: 28px;
+  height: auto;
+  min-height: 280px;
+}
+.bnet-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #1c2430;
+  border-bottom: 1px solid #6e5830;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.bnet-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+}
+.bnet-board {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #3a3226;
+}
+.bnet-head,
+.bnet-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 0.8fr 0.5fr;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.bnet-head {
+  padding: 6px 10px;
+  background: #0e131a;
+  color: #c6a56a;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.bnet-list {
+  overflow: auto;
+  flex: 1;
+  background: #10151c;
+}
+.bnet-row {
+  appearance: none;
+  border: 0;
+  border-bottom: 1px solid #222a34;
+  background: transparent;
+  color: #efe4cf;
+  font: 13px Tahoma, Verdana, sans-serif;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.bnet-row:hover { background: #1b2838; }
+.bnet-row.is-selected { background: #2c4f86; color: #fff; }
+.bnet-col { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bnet-chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #0e1218;
+}
+.bnet-chat-label {
+  padding: 6px 10px;
+  color: #c6a56a;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #3a3226;
+}
+.bnet-log { flex: 1; overflow: auto; padding: 8px 10px; }
+.bnet-line { margin: 0 0 6px; font-size: 12px; line-height: 1.35; }
+.bnet-from { color: #d7b56a; }
+.bnet-say { display: flex; border-top: 1px solid #3a3226; }
+.bnet-say input,
+.bnet-dialog input,
+.bnet-dialog select {
+  width: 100%;
+  background: #0b0e13;
+  color: #efe4cf;
+  border: 1px solid #6e5830;
+  padding: 6px 8px;
+  font: 13px Tahoma, Verdana, sans-serif;
+}
+.bnet-commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  background: #1a140e;
+  border-top: 1px solid #6e5830;
+}
+.bnet-btn {
+  appearance: none;
+  min-width: 108px;
+  padding: 7px 12px;
+  background: #2a2116;
+  color: #f0e2c4;
+  border: 1px solid #c6a15a;
+  font: 13px Tahoma, Verdana, sans-serif;
+  cursor: pointer;
+}
+.bnet-btn:hover { background: #3a2d1c; }
+.bnet-btn:disabled { opacity: 0.45; cursor: default; }
+.bnet-status, .bnet-meta, .bnet-notice {
+  margin: 0;
+  padding: 0 10px 10px;
+  color: #b7a48a;
+  font-size: 12px;
+}
+.bnet-dock { background: #1a140e; }
+.bnet-dialog {
+  display: grid;
+  gap: 8px;
+  margin: 0 10px 10px;
+  padding: 12px;
+  background: #10151c;
+  border: 1px solid #8d7340;
+}
+.bnet-dialog-title, .bnet-room-title {
+  margin: 0;
+  font-size: 16px;
+  color: #f0e2c4;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+}
+.bnet-dialog-actions { display: flex; gap: 8px; }
+.bnet-room { flex: 1; padding: 16px; overflow: auto; }
+.bnet-slots { list-style: none; margin: 14px 0 0; padding: 0; max-width: 420px; }
+.bnet-slot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid #3a3226;
+  border-bottom: 0;
+  background: #10151c;
+}
+.bnet-slot:last-child { border-bottom: 1px solid #3a3226; }
+.bnet-slot-tag { color: #c6a56a; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; }
+.bnet-notice { color: #e7d7a8; padding-top: 12px; }
+
+@media (max-width: 800px) {
+  .bnet-body { grid-template-columns: 1fr; }
+  .bnet-board { border-right: 0; border-bottom: 1px solid #3a3226; min-height: 240px; }
+  .bnet-head, .bnet-row { grid-template-columns: 1.2fr 1fr 0.7fr; }
+  .bnet-head .bnet-col:nth-child(3),
+  .bnet-row .bnet-col:nth-child(3) { display: none; }
+}
