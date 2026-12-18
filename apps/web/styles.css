@@ -225,19 +225,80 @@ body.bnet-mode main {
   letter-spacing: 0.04em;
 }
 .bnet-dialog-actions { display: flex; gap: 8px; }
-.bnet-room { flex: 1; padding: 16px; overflow: auto; }
-.bnet-slots { list-style: none; margin: 14px 0 0; padding: 0; max-width: 420px; }
-.bnet-slot {
+.bnet-room {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.bnet-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+.bnet-slots {
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  max-width: none;
+}
+.bnet-slot {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1.4fr) 0.9fr 0.55fr 0.55fr;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
   border: 1px solid #3a3226;
   border-bottom: 0;
   background: #10151c;
+  font-size: 13px;
 }
 .bnet-slot:last-child { border-bottom: 1px solid #3a3226; }
+.bnet-slot-head {
+  background: #0e131a;
+  color: #c6a56a;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .bnet-slot-tag { color: #c6a56a; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; }
+.bnet-swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #6e5830;
+  background: #1a1f28;
+}
+.bnet-ready.is-on { color: #9dcc7a; }
+.bnet-race { cursor: pointer; }
+.bnet-mapcard {
+  border-left: 1px solid #3a3226;
+  background: #10151c;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+.bnet-preview {
+  height: 150px;
+  border: 1px solid #6e5830;
+  background:
+    linear-gradient(135deg, rgba(90, 70, 40, 0.4), transparent 42%),
+    repeating-linear-gradient(0deg, #2f5a2c 0 18px, #3a6a34 18px 36px),
+    repeating-linear-gradient(90deg, transparent 0 28px, rgba(120, 90, 40, 0.45) 28px 34px);
+}
+.bnet-room .bnet-chat {
+  height: 200px;
+  flex: 0 0 200px;
+  border-top: 1px solid #6e5830;
+}
+.bnet-mapcard .bnet-meta,
+.bnet-mapcard .bnet-notice { padding: 0; }
+.bnet-mapcard .bnet-dialog-actions { flex-wrap: wrap; }
 .bnet-notice { color: #e7d7a8; padding-top: 12px; }
 
 @media (max-width: 800px) {
@@ -246,4 +307,10 @@ body.bnet-mode main {
   .bnet-head, .bnet-row { grid-template-columns: 1.2fr 1fr 0.7fr; }
   .bnet-head .bnet-col:nth-child(3),
   .bnet-row .bnet-col:nth-child(3) { display: none; }
+  body.bnet-mode main { padding: 8px; }
+  .bnet { height: calc(100dvh - 128px); min-height: 0; }
+  .bnet-stage { grid-template-columns: 1fr; }
+  .bnet-mapcard { border-left: 0; border-top: 1px solid #3a3226; }
+  .bnet-preview { height: 88px; }
+  .bnet-room .bnet-chat { height: 132px; flex-basis: 132px; }
 }

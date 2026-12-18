@@ -1,6 +1,9 @@
 (function () {
   const KEY = "cgf.lobby";
 
+  const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
+  const RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
+
   const SEED_MAPS = [
     { id: "ash-valley", name: "Dolina Popiołu", official: true },
     { id: "two-camps", name: "Dwa obozy", official: true },
@@ -55,7 +58,9 @@
         roomId: null,
         dialog: null,
         notice: "",
+        counting: false,
       };
+      let ticker = null;
 
       function persist() {
         saveExtra({
@@ -73,14 +78,49 @@
       function paint() {
         root.replaceChildren();
         const shell = el("section", "bnet");
-        shell.append(titleBar(), state.view === "room" ? roomPane() : listPane(), commandBar());
+        shell.append(titleBar(), state.view === "room" ? roomPane() : listPane());
+        if (state.view !== "room") shell.append(commandBar());
         root.append(shell);
+        root.querySelectorAll(".bnet-log").forEach((log) => {
+          log.scrollTop = log.scrollHeight;
+        });
+      }
+
+      function seated(game) {
+        normalizeGame(game);
+        return game.players;
+      }
+
+      function normalizeGame(game) {
+        game.players = game.players.map((entry, index) => {
+          if (typeof entry === "string") {
+            return {
+              name: entry,
+              ready: entry !== game.host,
+              race: index % 2 ? "Ork" : "Człowiek",
+              color: COLORS[index % COLORS.length],
+              team: (index % 2) + 1,
+            };
+          }
+          return entry;
+        });
+        if (!Array.isArray(game.roomChat)) {
+          game.roomChat = [{ from: "Gra", text: "Pokój otwarty. Każdy gracz ustawia gotowość, potem gospodarz rozpoczyna." }];
+        }
+        return game;
+      }
+
+      function stopCountdown() {
+        if (ticker) clearInterval(ticker);
+        ticker = null;
+        state.counting = false;
       }
 
       function titleBar() {
         const bar = el("div", "bnet-title");
         const channel = el("div", "bnet-channel");
-        channel.textContent = "Kanał: Custom Games";
+        const game = state.view === "room" ? state.games.find((item) => item.id === state.roomId) : null;
+        channel.textContent = game ? "Gra: " + game.name : "Kanał: Custom Games";
         const who = el("div", "bnet-who");
         who.textContent = playerName(user);
         bar.append(channel, who);
@@ -106,7 +146,7 @@
             el("span", "bnet-col", game.name),
             el("span", "bnet-col", mapName(state.maps, game.mapId)),
             el("span", "bnet-col", game.host),
-            el("span", "bnet-col", game.players.length + "/" + game.slots),
+            el("span", "bnet-col", seated(game).length + "/" + game.slots),
           );
           row.addEventListener("click", () => {
             state.selectedId = game.id;
@@ -117,17 +157,20 @@
           list.append(row);
         });
         board.append(head, list);
-        wrap.append(board, chatPane());
+        wrap.append(board, chatPane("Kanał", state.chat, (text) => {
+          say(playerName(user), text);
+          paint();
+        }, "Napisz na kanale"));
         return wrap;
       }
 
-      function chatPane() {
+      function chatPane(labelText, lines, onSend, placeholder) {
         const side = el("aside", "bnet-chat");
-        const label = el("div", "bnet-chat-label", "Kanał");
+        const label = el("div", "bnet-chat-label", labelText);
         const log = el("div", "bnet-log");
-        state.chat.forEach((line) => {
+        lines.forEach((line) => {
           const row = el("p", "bnet-line");
-          const from = el("span", "bnet-from", line.from);
+          const from = el("span", "bnet-from", line.from + ":");
           row.append(from, document.createTextNode(" " + line.text));
           log.append(row);
         });
@@ -135,15 +178,14 @@
         const input = document.createElement("input");
         input.type = "text";
         input.maxLength = 120;
-        input.placeholder = "Napisz na kanale";
-        input.setAttribute("aria-label", "Wiadomość na kanale");
+        input.placeholder = placeholder;
+        input.setAttribute("aria-label", placeholder);
         form.append(input);
         form.addEventListener("submit", (event) => {
           event.preventDefault();
           const text = input.value.trim();
           if (!text) return;
-          say(playerName(user), text);
-          paint();
+          onSend(text);
         });
         side.append(label, log, form);
         return side;
@@ -156,53 +198,117 @@
           pane.append(el("p", "bnet-notice", "Tej gry już nie ma na liście."));
           return pane;
         }
-        const heading = el("h2", "bnet-room-title", game.name);
-        const meta = el("p", "bnet-meta");
-        meta.textContent = "Mapa: " + mapName(state.maps, game.mapId) + "  ·  Gospodarz: " + game.host;
+        normalizeGame(game);
+        const me = playerName(user);
+        const stage = el("div", "bnet-stage");
         const slots = el("ol", "bnet-slots");
+        const head = el("li", "bnet-slot bnet-slot-head");
+        ["", "Gracz", "Rasa", "Drużyna", "Gotów"].forEach((label) => head.append(el("span", "", label)));
+        slots.append(head);
         for (let index = 0; index < game.slots; index += 1) {
-          const name = game.players[index];
+          const player = game.players[index];
           const slot = el("li", "bnet-slot");
-          const tag = el("span", "bnet-slot-tag", name ? (name === game.host ? "Gospodarz" : "Gracz") : "Otwarte");
-          const who = el("span", "bnet-slot-name", name || "—");
-          slot.append(tag, who);
+          const swatch = el("span", "bnet-swatch");
+          if (player) swatch.style.background = player.color;
+          if (!player) {
+            slot.append(swatch, el("span", "bnet-slot-name", "Otwarte"), el("span", "", "—"), el("span", "", "—"), el("span", "", "—"));
+            slots.append(slot);
+            continue;
+          }
+          const name = el("span", "bnet-slot-name", player.name + (player.name === game.host ? "  gospodarz" : ""));
+          const race = el("span", "bnet-race", player.race);
+          if (player.name === me && !state.counting) {
+            race.title = "Zmień rasę";
+            race.addEventListener("click", () => {
+              const next = RACES[(RACES.indexOf(player.race) + 1) % RACES.length];
+              player.race = next;
+              game.roomChat.push({ from: "Gra", text: me + " zmienia rasę na " + next + "." });
+              persist();
+              paint();
+            });
+          }
+          const ready = el("span", "bnet-ready" + (player.ready ? " is-on" : ""), player.ready ? "GOTÓW" : "—");
+          slot.append(swatch, name, race, el("span", "", String(player.team)), ready);
           slots.append(slot);
         }
-        pane.append(heading, meta, slots);
-        if (state.notice) pane.append(el("p", "bnet-notice", state.notice));
+        const mapCard = el("aside", "bnet-mapcard");
+        mapCard.append(el("div", "bnet-preview", ""));
+        mapCard.append(el("h2", "bnet-room-title", game.name));
+        mapCard.append(el("p", "bnet-meta", "Mapa: " + mapName(state.maps, game.mapId)));
+        const readyCount = game.players.filter((player) => player.ready).length;
+        mapCard.append(el("p", "bnet-meta", "Gotowi: " + readyCount + "/" + game.players.length));
+        const mePlayer = game.players.find((player) => player.name === me);
+        const actions = el("div", "bnet-dialog-actions");
+        if (mePlayer) {
+          const readyButton = button(mePlayer.ready ? "Cofnij gotowość" : "Gotów", () => {
+            if (state.counting) return;
+            mePlayer.ready = !mePlayer.ready;
+            game.roomChat.push({
+              from: "Gra",
+              text: me + (mePlayer.ready ? " jest gotów." : " cofa gotowość."),
+            });
+            persist();
+            paint();
+          });
+          readyButton.disabled = state.counting;
+          actions.append(readyButton);
+        }
+        const start = button("Rozpocznij grę", () => beginGame(game));
+        start.disabled = game.host !== me || state.counting;
+        actions.append(start, button("Opuść grę", leaveGame));
+        mapCard.append(actions);
+        if (state.notice) mapCard.append(el("p", "bnet-notice", state.notice));
+        stage.append(slots, mapCard);
+        pane.append(stage, chatPane("Czat", game.roomChat, (text) => {
+          game.roomChat.push({ from: me, text });
+          persist();
+          paint();
+        }, "Napisz w pokoju"));
         return pane;
+      }
+
+      function beginGame(game) {
+        if (state.counting || game.host !== playerName(user)) return;
+        normalizeGame(game);
+        if (!game.players.length || game.players.some((player) => !player.ready)) {
+          game.roomChat.push({ from: "Gra", text: "Nie wszyscy są gotowi." });
+          persist();
+          paint();
+          return;
+        }
+        state.counting = true;
+        let left = 5;
+        const tick = () => {
+          const still = state.roomId === game.id && state.games.some((item) => item.id === game.id);
+          if (!still) {
+            stopCountdown();
+            return;
+          }
+          game.roomChat.push({ from: "Gra", text: left > 0 ? "Start za " + left + "." : "Start." });
+          if (left === 0) {
+            stopCountdown();
+            state.notice = "Odliczanie skończone. Klient meczu nie jest podłączony.";
+          } else {
+            left -= 1;
+          }
+          persist();
+          paint();
+        };
+        tick();
+        ticker = setInterval(tick, 1000);
       }
 
       function commandBar() {
         const bar = el("div", "bnet-commands");
-        if (state.view === "room") {
-          const game = state.games.find((item) => item.id === state.roomId);
-          const leave = button("Opuść grę", () => {
-            leaveGame();
-          });
-          const start = button("Rozpocznij", () => {
-            if (!game || game.host !== playerName(user)) {
-              state.notice = "Rozpocząć może tylko gospodarz.";
-              paint();
-              return;
-            }
-            state.notice = "Klient meczu nie jest podłączony. Pokój zostaje na liście.";
-            say("Kanał", game.name + ": gospodarz chce rozpocząć. Klienta meczu jeszcze nie ma.");
+        bar.append(
+          button("Wgraj mapę", openUpload),
+          button("Utwórz grę", openCreate),
+          button("Dołącz", () => joinGame(state.selectedId)),
+          button("Odśwież", () => {
+            state.notice = "";
             paint();
-          });
-          if (!game || game.host !== playerName(user)) start.disabled = true;
-          bar.append(leave, start);
-        } else {
-          bar.append(
-            button("Wgraj mapę", openUpload),
-            button("Utwórz grę", openCreate),
-            button("Dołącz", () => joinGame(state.selectedId)),
-            button("Odśwież", () => {
-              state.notice = "";
-              paint();
-            }),
-          );
-        }
+          }),
+        );
         const note = el("p", "bnet-status", state.notice || statusLine());
         const dock = el("div", "bnet-dock");
         dock.append(bar, note);
@@ -301,7 +407,8 @@
             mapId: map.value,
             host,
             slots: Number(slots.value),
-            players: [host],
+            players: [{ name: host, ready: false, race: "Losowa", color: COLORS[0], team: 1 }],
+            roomChat: [{ from: "Gra", text: host + " utworzył grę. Ustaw gotowość." }],
           };
           state.games.unshift(game);
           state.selectedId = game.id;
@@ -324,14 +431,22 @@
           return;
         }
         const name = playerName(user);
-        if (!game.players.includes(name)) {
+        normalizeGame(game);
+        if (!game.players.some((player) => player.name === name)) {
           if (game.players.length >= game.slots) {
             state.notice = "Brak wolnego miejsca.";
             state.selectedId = game.id;
             paint();
             return;
           }
-          game.players.push(name);
+          game.players.push({
+            name,
+            ready: false,
+            race: "Losowa",
+            color: COLORS[game.players.length % COLORS.length],
+            team: (game.players.length % 2) + 1,
+          });
+          game.roomChat.push({ from: "Gra", text: name + " dołączył." });
           persist();
           say("Kanał", name + " dołączył do " + game.name + ".");
         }
@@ -346,15 +461,19 @@
       function leaveGame() {
         const game = state.games.find((item) => item.id === state.roomId);
         const name = playerName(user);
-        if (game && game.players.includes(name)) {
-          if (game.host === name) {
-            state.games = state.games.filter((item) => item.id !== game.id);
-            say("Kanał", name + " zamknął grę " + game.name + ".");
-          } else {
-            game.players = game.players.filter((player) => player !== name);
-            say("Kanał", name + " opuścił " + game.name + ".");
+        stopCountdown();
+        if (game) {
+          normalizeGame(game);
+          if (game.players.some((player) => player.name === name)) {
+            if (game.host === name) {
+              state.games = state.games.filter((item) => item.id !== game.id);
+              say("Kanał", name + " zamknął grę " + game.name + ".");
+            } else {
+              game.players = game.players.filter((player) => player.name !== name);
+              say("Kanał", name + " opuścił " + game.name + ".");
+            }
+            persist();
           }
-          persist();
         }
         state.view = "list";
         state.roomId = null;
