@@ -20,14 +20,17 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `infra/aws` | Planned S3 and CloudFront layout |
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/architecture.md` | File-hosting architecture |
+| `docs/jak-to-dziala.md` | How a pack, lobby, and Tripo job fit together |
 | `docs/research-similar.md` | Research of similar platforms |
 | `docs/publish-domena-pl.md` | Temporary hosting notes until the domain moves to AWS |
 
 ## Live landing
 
-https://d3kx4hhrk7gu0z.cloudfront.net
+https://customgamesfactory.com
 
-Pack files will be served from https://dcebka9tigz8y.cloudfront.net after the worker publishes a hash. Target domain `customgamesfactory.com` is not pointed here yet.
+The same page is on https://www.customgamesfactory.com and https://d3kx4hhrk7gu0z.cloudfront.net.
+
+Pack files will be served from https://dcebka9tigz8y.cloudfront.net after the worker publishes a hash.
 
 Redeploy the landing with `infra/aws/deploy-static.ps1`.
 
