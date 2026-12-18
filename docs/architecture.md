@@ -2,7 +2,7 @@
 
 Cel: serwer hostuje **paczki** map i modeli. Klient gry pobiera paczkę po hashu i uruchamia ją bez rebuildu. Modele 3D powstają w Tripo, potem przechodzą gate i lądują w magazynie plików.
 
-AWS jest hostingiem. Landing stoi na CloudFront: `https://d3kx4hhrk7gu0z.cloudfront.net`. Magazyn paczek: `https://dcebka9tigz8y.cloudfront.net`. Domena `customgamesfactory.com` zostanie przepięta później. DNS nie był zmieniany.
+AWS jest hostingiem. Landing stoi na CloudFront: `https://d3kx4hhrk7gu0z.cloudfront.net`, a od 18 grudnia 2026 także na `https://customgamesfactory.com` i `https://www.customgamesfactory.com`. Magazyn paczek: `https://dcebka9tigz8y.cloudfront.net`. Jak paczka, lobby i Tripo mają się łączyć: `docs/jak-to-dziala.md`. Strona jako katalog: `docs/strona.md`. Decyzje i funkcje: `docs/decyzje.md`.
 
 ## Monorepo
 
@@ -62,9 +62,7 @@ Region: `eu-central-1`. Buckety są prywatne. CloudFront czyta je przez Origin A
 2. Paczki: `https://dcebka9tigz8y.cloudfront.net`
 3. Ponowne wgranie landingu: `infra/aws/deploy-static.ps1`
 4. API i worker później, osobno od statycznego landingu.
-5. DNS domeny przepinasz na alias CloudFront. Do tego momentu rejestrator zostaje bez zmian.
-
-Certyfikat pod własną domenę będzie w `us-east-1`, przy przepięciu DNS.
+5. Domena landingu jest już aliasem CloudFront. Certyfikat jest w `us-east-1`. Dystrybucja paczek nadal jest na domenie CloudFront, bez własnej nazwy.
 
 Klucz Tripo i klucze AWS zostają poza repo.
 

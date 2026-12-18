@@ -1,0 +1,103 @@
+# Logowanie
+
+Propozycja. 18 grudnia 2026, Europe/Warsaw. Puli użytkowników jeszcze nie ma. Przycisku na stronie też nie ma.
+
+Konto gracza jest jedno dla strony i dla przyszłej gry. Hasła nie trzymamy u siebie. Logowanie robi Amazon Cognito w `eu-central-1`, w tym samym koncie co landing i paczki.
+
+## Dlaczego Cognito
+
+Strona jest statyczna: S3 i CloudFront, bez serwera, który mógłby schować sekret. Gracz jest klientem publicznym. Do tego pasuje Cognito User Pool i przepływ OAuth **authorization code z PKCE**.
+
+Inne usługi AWS są do czego innego:
+
+| Usługa | Do czego | U nas |
+|--------|----------|--------|
+| Cognito User Pool | Kim jest człowiek, hasło, mail, token | Tak, to jest logowanie |
+| Cognito Identity Pool | Krótkotrwałe klucze AWS dla zalogowanego | Później, dopiero przy wgrywaniu pliku prosto do S3 |
+| IAM Identity Center | Pracownicy firmy | Nie. To nie są gracze |
+| Własna tabela haseł | — | Nie |
+
+Źródła AWS, sprawdzone 18 grudnia 2026: [PKCE w Cognito](https://docs.aws.amazon.com/cognito/latest/developerguide/using-pkce-in-authorization-code.html), [endpoint authorize](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html).
+
+## Co widzi gracz
+
+Na landingu jest „Zaloguj”. Klik przenosi na stronę logowania Cognito (managed login), nie na formularz hasła w naszym HTML. Cognito pyta o e-mail i hasło, potwierdza adres, daje odzyskanie hasła. Po sukcesie wraca na `https://customgamesfactory.com/callback`. Strona pokazuje adres e-mail i „Wyloguj”.
+
+Hasło nie przechodzi przez `index.html`. Nasz JavaScript nie ma client secret. To jest klient publiczny: przeglądarka nie umie sekretu schować.
+
+## Przepływ
+
+```text
+landing
+  losuje code_verifier, liczy code_challenge = SHA-256
+  zapamiętuje verifier i state w sessionStorage
+  otwiera
+  https://<domena-cognito>/oauth2/authorize
+    ?response_type=code
+    &client_id=...
+    &redirect_uri=https://customgamesfactory.com/callback
+    &scope=openid email profile
+    &code_challenge=...
+    &code_challenge_method=S256
+    &state=...
+        |
+        v
+Cognito managed login
+        |
+        v
+https://customgamesfactory.com/callback?code=...&state=...
+  sprawdza state
+  wymienia code + code_verifier na tokeny
+  POST /oauth2/token
+        |
+        v
+id token, access token, refresh token
+```
+
+`state` jest losowy i wraca z Cognito. Inny `state` niż ten, który wysłaliśmy, znaczy że powrót jest obcy. Wtedy tokenów nie bierzemy.
+
+PKCE: kto podsłucha sam `code` z adresu, nie wymieni go na tokeny, bo nie ma `code_verifier`.
+
+Token dostępu jest krótki. Odświeżenie jest osobnym tokenem. Na start trzymamy je w `sessionStorage`: znikają z zamknięciem karty. `localStorage` zostawiamy, dopóki nie ma powodu trzymać sesji tygodniami. Implicit flow (`response_type=token`) odrzucamy. Token nie może leżeć w hashu adresu.
+
+Wylogowanie to przekierowanie na endpoint logout Cognito i skasowanie schowka. Adres powrotu po wylogowaniu też musi być wpisany w kliencie aplikacji.
+
+## Jedna pula, dwa klienty
+
+Pula użytkowników jest jedna. Klienci aplikacji są osobni, oba publiczne, oba z PKCE:
+
+| Klient | Kto | Callback |
+|--------|-----|----------|
+| `web` | landing | `https://customgamesfactory.com/callback` i ten sam na `www` |
+| `game` | przyszły klient gry | adres gry albo lokalny, dopisany gdy gra wstanie |
+
+Ten sam człowiek, ten sam `sub` w tokenie. Strona i gra nie mają osobnych kont.
+
+Access token przyda się, gdy powstanie API. API Gateway sprawdzi go jako JWT wystawione przez tę pulę. Do tego czasu token tylko mówi stronie, jakiego e-maila pokazać.
+
+Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowany autor ma dostać krótki dostęp do wrzucenia pliku na S3, bez stałych kluczy AWS w grze.
+
+## Zasady puli na start
+
+- Region: `eu-central-1`.
+- Login: e-mail. Adres trzeba potwierdzić, zanim konto jest aktywne.
+- Hasło: polityka Cognito, nie własny regulator.
+- MFA: włączone jako opcja (aplikacja TOTP), nie jako obowiązek dla każdego gracza. Obowiązek zostaje na później dla roli admina.
+- Grupy: na start wszyscy są graczami. `author` i `admin` dopisujemy, gdy jest co nimi chronić.
+- Google albo Apple: później, jako dostawca w tej samej puli. Nie jako osobny system kont.
+- Ochrona adaptacyjna Cognito (nietypowe logowania): warta włączenia, gdy pojawią się prawdziwi użytkownicy. Nie blokuje postawienia przycisku.
+
+## Czego strona nie robi
+
+- Nie zakłada konta IAM dla gracza.
+- Nie trzyma haseł i nie wysyła ich do naszego API.
+- Nie wymaga logowania, żeby obejrzeć landing.
+- Nie wpuszcza do lobby samym faktem, że ktoś jest zalogowany. Lobby i paczki mają własny kontrakt. Konto jest tożsamością, nie biletem do meczu.
+
+## Kolejność wdrożenia
+
+1. Pula i klient `web` w `eu-central-1`, callbacki na apex i `www`, managed login.
+2. Przycisk na landingu i strona `callback`, która wymienia kod i pokazuje e-mail.
+3. Wylogowanie.
+4. Dopiero z API: sprawdzanie access tokenu.
+5. Klient `game`, grupy, MFA dla admina, Identity Pool przy uploadzie.
