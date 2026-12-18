@@ -540,7 +540,7 @@ HeavenFall zostaje grą: postacie, gacha, FFA, boss. GameFactory jest fabryką i
 
 ```text
 GameFactory/                  # repo
-  README.md                   # Custom Game Factory, domena customgamefactory.com
+  README.md                   # Custom Games Factory, domena customgamesfactory.com
   docs/research-similar.md    # ten dokument
   docs/pack-format.md
   docs/author-guidelines.md
@@ -562,7 +562,7 @@ Dopóki repo nie istnieje, ten plik leży w store projektu HeavenFall jako deliv
 | Platforma UGC znika | Rec Room VI 2026, stagnacja Core | Własny runtime i format pliku |
 | Zakres RTS + akcja naraz | Dwa gatunki | Dwa szablony, jeden format paczki |
 | Moderacja meshy | Każde UGC 3D | Gate, report, certified |
-| Domena / znak | `gamefactory.com` zajęte | `customgamefactory.com` + sprawdzenie znaku |
+| Domena / znak | `gamefactory.com` zajęte | `customgamesfactory.com` + sprawdzenie znaku |
 | HeavenFall combat ruszony przy okazji | Pokusa | GameFactory osobne repo |
 
 ---
