@@ -1,15 +1,15 @@
 # AWS
 
-Konto i region roboczy: `eu-central-1`. Wdrożenie landingu i paczek jest opisane w `docs/architecture.md`.
+Region: `eu-central-1`. Skrypt `deploy-static.ps1` tworzy albo odświeża zasoby i wgrywa `apps/web`.
 
-Nie twórz bucketów z tego folderu, dopóki nie ma decyzji o deployu. Nie wkładaj kluczy do repo.
+| Zasób | Nazwa |
+|-------|--------|
+| Landing S3 | `customgamesfactory-web-000475613569` |
+| Upload S3 | `customgamesfactory-uploads-000475613569` |
+| Packs S3 | `customgamesfactory-packs-000475613569` |
+| Landing CloudFront | `E3J785N4DLVDWF` → `https://d3kx4hhrk7gu0z.cloudfront.net` |
+| Packs CloudFront | `EZTTEB8J8AFUI` → `https://dcebka9tigz8y.cloudfront.net` |
 
-Planowane zasoby, osobne od ZróbPostęp:
+Buckety nie są publiczne. Bezpośredni URL S3 zwraca 403. DNS domeny nie jest tu zmieniany.
 
-- S3 `cgf-web`
-- S3 `cgf-uploads`
-- S3 `cgf-packs`
-- CloudFront na web i na packs
-- później API i worker
-
-Domena zostanie przepięta na CloudFront po tym wdrożeniu.
+Stan ostatniego wdrożenia: `deploy-state.json`.

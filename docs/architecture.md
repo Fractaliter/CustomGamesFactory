@@ -2,7 +2,7 @@
 
 Cel: serwer hostuje **paczki** map i modeli. Klient gry pobiera paczkę po hashu i uruchamia ją bez rebuildu. Modele 3D powstają w Tripo, potem przechodzą gate i lądują w magazynie plików.
 
-AWS jest docelowym hostingiem. Buckety i CloudFront powstaną dopiero przy wdrożeniu. Domena `customgamesfactory.com` zostanie przepięta później. Do tego czasu landing może stać na dotychczasowym hostingu.
+AWS jest hostingiem. Landing stoi na CloudFront: `https://d3kx4hhrk7gu0z.cloudfront.net`. Magazyn paczek: `https://dcebka9tigz8y.cloudfront.net`. Domena `customgamesfactory.com` zostanie przepięta później. DNS nie był zmieniany.
 
 ## Monorepo
 
@@ -35,9 +35,9 @@ Tripo nie jest wołane z przeglądarki ani z klienta Unity. Worker zapisuje wyni
 
 | Magazyn | Zawartość | Dostęp |
 |---------|-----------|--------|
-| `cgf-web` | `apps/web` | publiczny przez CloudFront |
-| `cgf-uploads` | surowy upload i wynik Tripo przed gate | prywatny |
-| `cgf-packs` | zwalidowane paczki, klucz = hash | CloudFront, opcjonalnie signed URL |
+| `customgamesfactory-web-000475613569` | `apps/web` | CloudFront `E3J785N4DLVDWF` |
+| `customgamesfactory-uploads-000475613569` | surowy upload i wynik Tripo przed gate | prywatny, bez CloudFront |
+| `customgamesfactory-packs-000475613569` | zwalidowane paczki, klucz = hash | CloudFront `EZTTEB8J8AFUI` |
 | baza API | id, autor, hash, view, rozmiar, status | tylko API |
 
 Lista lobby niesie hash, rozmiar i `view` (`action3d` albo `isometric`). Same bajty GLB nie jadą w sesji multiplayer.
@@ -54,14 +54,17 @@ Jeden plik `.gpack` (zip):
 
 Limity startowe: postać do 20 000 tris, paczka community ostro budżetowana, runtime ładuje GLB, nie FBX.
 
-## AWS, gdy padnie decyzja o wdrożeniu
+## AWS
 
-Region jak reszta konta: `eu-central-1`. Certyfikat CloudFront w `us-east-1`.
+Region: `eu-central-1`. Buckety są prywatne. CloudFront czyta je przez Origin Access Control.
 
-1. Bucket `cgf-web` + CloudFront na landing.
-2. Bucket `cgf-packs` + CloudFront na pliki.
-3. API i worker później, osobno od statycznego landingu.
-4. DNS domeny przepinasz na alias CloudFront. Do tego momentu nie ruszamy rejestratora.
+1. Landing: `https://d3kx4hhrk7gu0z.cloudfront.net`
+2. Paczki: `https://dcebka9tigz8y.cloudfront.net`
+3. Ponowne wgranie landingu: `infra/aws/deploy-static.ps1`
+4. API i worker później, osobno od statycznego landingu.
+5. DNS domeny przepinasz na alias CloudFront. Do tego momentu rejestrator zostaje bez zmian.
+
+Certyfikat pod własną domenę będzie w `us-east-1`, przy przepięciu DNS.
 
 Klucz Tripo i klucze AWS zostają poza repo.
 

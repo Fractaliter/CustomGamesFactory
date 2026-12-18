@@ -23,10 +23,14 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `docs/research-similar.md` | Research of similar platforms |
 | `docs/publish-domena-pl.md` | Temporary hosting notes until the domain moves to AWS |
 
-## Domain
+## Live landing
 
-Target domain: `customgamesfactory.com`. Point it at AWS after the buckets exist. Until then the landing files live in `apps/web`.
+https://d3kx4hhrk7gu0z.cloudfront.net
+
+Pack files will be served from https://dcebka9tigz8y.cloudfront.net after the worker publishes a hash. Target domain `customgamesfactory.com` is not pointed here yet.
+
+Redeploy the landing with `infra/aws/deploy-static.ps1`.
 
 ## Preview
 
-Open `apps/web/index.html`.
+Open `apps/web/index.html`, or the CloudFront URL above.

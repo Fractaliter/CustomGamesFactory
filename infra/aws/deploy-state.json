@@ -1,0 +1,13 @@
+﻿{
+    "account":  "000475613569",
+    "region":  "eu-central-1",
+    "webBucket":  "customgamesfactory-web-000475613569",
+    "uploadsBucket":  "customgamesfactory-uploads-000475613569",
+    "packsBucket":  "customgamesfactory-packs-000475613569",
+    "webDistributionId":  "E3J785N4DLVDWF",
+    "packsDistributionId":  "EZTTEB8J8AFUI",
+    "webUrl":  "https://d3kx4hhrk7gu0z.cloudfront.net",
+    "packsUrl":  "https://dcebka9tigz8y.cloudfront.net",
+    "webStatus":  "Deployed",
+    "packsStatus":  "Deployed"
+}
