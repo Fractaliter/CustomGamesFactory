@@ -29,12 +29,7 @@ $trust = @{
             Condition = @{
                 StringEquals = @{
                     "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-                }
-                StringLike = @{
-                    "token.actions.githubusercontent.com:sub" = @(
-                        "repo:Fractaliter/CustomGamesFactory:ref:refs/heads/main",
-                        "repo:Fractaliter/CustomGamesFactory:environment:production"
-                    )
+                    "token.actions.githubusercontent.com:sub" = "repo:Fractaliter@24720435/CustomGamesFactory@1501772807:ref:refs/heads/main"
                 }
             }
         }
