@@ -1,0 +1,25 @@
+﻿{
+    "account":  "000475613569",
+    "region":  "eu-central-1",
+    "userPoolId":  "eu-central-1_NorRzV51K",
+    "userPoolName":  "customgamesfactory",
+    "clientId":  "57849qaieocpv5h984nuh6qc84",
+    "clientName":  "web",
+    "domainPrefix":  "customgamesfactory",
+    "hostedUi":  "https://customgamesfactory.auth.eu-central-1.amazoncognito.com",
+    "issuer":  "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_NorRzV51K",
+    "callbackUrls":  [
+                         "https://customgamesfactory.com/callback",
+                         "http://localhost:8080/callback",
+                         "http://127.0.0.1:8080/callback",
+                         "http://localhost:8088/callback",
+                         "http://127.0.0.1:8088/callback"
+                     ],
+    "logoutUrls":  [
+                       "https://customgamesfactory.com/",
+                       "http://localhost:8080/",
+                       "http://127.0.0.1:8080/",
+                       "http://localhost:8088/",
+                       "http://127.0.0.1:8088/"
+                   ]
+}

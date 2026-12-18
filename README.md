@@ -13,7 +13,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 
 | Path | What |
 |------|------|
-| `apps/web` | Landing page with the rock logo and ZróbPostęp credit |
+| `apps/web` | Landing page with sign-in, sign-up, and the rock logo |
 | `apps/api` | Pack metadata, upload, lobby contract |
 | `apps/worker` | Tripo jobs, GLB gate, hash |
 | `packages/pack-schema` | Manifest schema |
@@ -36,8 +36,16 @@ The same page is on https://www.customgamesfactory.com and https://d3kx4hhrk7gu0
 
 Pack files will be served from https://dcebka9tigz8y.cloudfront.net after the worker publishes a hash.
 
-Redeploy the landing with `infra/aws/deploy-static.ps1`.
+A push to `main` publishes `apps/web` through GitHub Actions. Manual publish: `infra/aws/deploy-static.ps1`.
+
+## Local Docker
+
+```text
+docker compose up --build
+```
+
+Then open http://localhost:8088. Sign-in returns to `http://localhost:8088/callback`. Port 8088 is used because 8080 is often already taken.
 
 ## Preview
 
-Open `apps/web/index.html`, or the CloudFront URL above.
+Open http://localhost:8088 from Docker, or the CloudFront URL above.

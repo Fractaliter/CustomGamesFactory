@@ -1,6 +1,6 @@
 # Logowanie
 
-Propozycja. 18 grudnia 2026, Europe/Warsaw. Puli użytkowników jeszcze nie ma. Przycisku na stronie też nie ma.
+Wdrożone 18 grudnia 2026, Europe/Warsaw. Pula, klient `web` i przyciski na stronie są. Stan: `infra/aws/auth-state.json`.
 
 Konto gracza jest jedno dla strony i dla przyszłej gry. Hasła nie trzymamy u siebie. Logowanie robi Amazon Cognito w `eu-central-1`, w tym samym koncie co landing i paczki.
 
@@ -21,7 +21,7 @@ Inne usługi AWS są do czego innego:
 
 ## Co widzi gracz
 
-Na landingu jest „Zaloguj”. Klik przenosi na stronę logowania Cognito (managed login), nie na formularz hasła w naszym HTML. Cognito pyta o e-mail i hasło, potwierdza adres, daje odzyskanie hasła. Po sukcesie wraca na `https://customgamesfactory.com/callback`. Strona pokazuje adres e-mail i „Wyloguj”.
+Na landingu są „Zaloguj” i „Zarejestruj”. Logowanie otwiera `/oauth2/authorize`, rejestracja otwiera `/signup`. Obie ścieżki to managed login Cognito, nie formularz hasła w naszym HTML. Cognito pyta o e-mail i hasło, potwierdza adres, daje odzyskanie hasła. Po sukcesie wraca na `https://customgamesfactory.com/callback`. Strona pokazuje adres e-mail, „Wyloguj” i „Usuń konto”. `www` przekierowuje na apex, żeby sesja miała jeden host.
 
 Hasło nie przechodzi przez `index.html`. Nasz JavaScript nie ma client secret. To jest klient publiczny: przeglądarka nie umie sekretu schować.
 
@@ -68,7 +68,7 @@ Pula użytkowników jest jedna. Klienci aplikacji są osobni, oba publiczne, oba
 
 | Klient | Kto | Callback |
 |--------|-----|----------|
-| `web` | landing | `https://customgamesfactory.com/callback` i ten sam na `www` |
+| `web` | landing | `https://customgamesfactory.com/callback`, plus `http://localhost:8088/callback` do testu w Dockerze |
 | `game` | przyszły klient gry | adres gry albo lokalny, dopisany gdy gra wstanie |
 
 Ten sam człowiek, ten sam `sub` w tokenie. Strona i gra nie mają osobnych kont.
@@ -94,10 +94,16 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 - Nie wymaga logowania, żeby obejrzeć landing.
 - Nie wpuszcza do lobby samym faktem, że ktoś jest zalogowany. Lobby i paczki mają własny kontrakt. Konto jest tożsamością, nie biletem do meczu.
 
-## Kolejność wdrożenia
+## Co już stoi
 
-1. Pula i klient `web` w `eu-central-1`, callbacki na apex i `www`, managed login.
-2. Przycisk na landingu i strona `callback`, która wymienia kod i pokazuje e-mail.
-3. Wylogowanie.
-4. Dopiero z API: sprawdzanie access tokenu.
-5. Klient `game`, grupy, MFA dla admina, Identity Pool przy uploadzie.
+1. Pula `customgamesfactory` i klient `web` w `eu-central-1`, bez client secret.
+2. Domena managed login `https://customgamesfactory.auth.eu-central-1.amazoncognito.com`.
+3. Przyciski na landingu, `/callback`, `/account`, wylogowanie i usunięcie konta.
+4. Lokalny test: `docker compose up --build`, potem `http://localhost:8088`.
+5. Push na `main` wgrywa `apps/web` na S3 i czyści cache CloudFront.
+
+## Co zostaje
+
+1. Klient `game`, gdy wstanie repo gry.
+2. Sprawdzanie access tokenu na API, gdy API powstanie.
+3. Grupy `author` i `admin`, MFA obowiązkowe dla admina, Identity Pool przy uploadzie.

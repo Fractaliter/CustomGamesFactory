@@ -1,0 +1,10 @@
+.git
+.github
+docs
+assets
+infra
+apps/api
+apps/worker
+packages
+**/*.md
+**/*.ps1

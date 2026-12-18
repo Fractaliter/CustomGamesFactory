@@ -1,0 +1,53 @@
+name: Deploy landing
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the local site
+        run: docker compose up --build -d
+      - name: Check landing, callback route, and auth assets
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8088/ >/tmp/home.html; then
+              break
+            fi
+            sleep 1
+          done
+          grep -q "Custom Games Factory" /tmp/home.html
+          grep -q "/app.js" /tmp/home.html
+          curl -fsS http://127.0.0.1:8088/callback | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/account | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/app.js | grep -q "code_challenge_method"
+          curl -fsS http://127.0.0.1:8088/config.js | grep -q "CGF_AUTH"
+      - name: Stop
+        if: always()
+        run: docker compose down
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assume the AWS deploy role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::000475613569:role/customgamesfactory-github-deploy
+          aws-region: eu-central-1
+      - name: Publish apps/web
+        run: |
+          aws s3 sync apps/web "s3://customgamesfactory-web-000475613569" --delete --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id E3J785N4DLVDWF --paths "/*"
