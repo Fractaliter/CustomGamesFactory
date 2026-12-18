@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://customgamesfactory.com/schemas/manifest.schema.json",
+  "title": "Custom Games Factory pack manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "displayName", "author", "view", "license", "hash"],
+  "properties": {
+    "schema": { "type": "integer", "minimum": 1 },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "author": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "view": { "enum": ["action3d", "isometric"] },
+    "license": { "type": "string", "minLength": 1 },
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "bytes": { "type": "integer", "minimum": 1 },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "tris"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^models/[a-z0-9._-]+\\.glb$" },
+          "tris": { "type": "integer", "minimum": 1, "maximum": 20000 }
+        }
+      }
+    }
+  }
+}

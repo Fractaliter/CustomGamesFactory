@@ -1,24 +1,32 @@
 # Custom Games Factory
 
 Public brand: **Custom Games Factory**.  
-Repo working name from the first brief: GameFactory.
+Credit: provided by **ZróbPostęp**.
 
-Custom games in the Warcraft III sense: a mode template, a map, 3D models, one pack, a lobby, and a client that runs the pack without a rebuild. Main view is third-person 3D. Isometric strategy is a separate mode.
+Custom games in the Warcraft III sense: a mode template, a map, 3D models, one pack, a lobby, and a client that runs the pack without a rebuild. Main view is third-person 3D. Isometric strategy is a separate mode. Models are generated with Tripo, then stored as validated packs.
 
-## In this repo
+## Open in Cursor
+
+File → Open Folder → `C:\Projects\CustomGamesFactory`
+
+## Monorepo
 
 | Path | What |
 |------|------|
-| `assets/logo-rock.jpg` | Square rock logo |
-| `assets/banner-rock.jpg` | Wide rock banner |
-| `site/` | Static landing page ready to upload |
-| `docs/research-similar.md` | Research of similar UGC and custom-map platforms |
-| `docs/publish-domena-pl.md` | How to put `site/` on a domain bought at domena.pl |
+| `apps/web` | Landing page with the rock logo and ZróbPostęp credit |
+| `apps/api` | Pack metadata, upload, lobby contract |
+| `apps/worker` | Tripo jobs, GLB gate, hash |
+| `packages/pack-schema` | Manifest schema |
+| `infra/aws` | Planned S3 and CloudFront layout |
+| `assets/brand` | Logo and banner with the corner credit |
+| `docs/architecture.md` | File-hosting architecture |
+| `docs/research-similar.md` | Research of similar platforms |
+| `docs/publish-domena-pl.md` | Temporary hosting notes until the domain moves to AWS |
 
 ## Domain
 
-`customgamesfactory.com` was unregistered in RDAP on 18 Dec 2026. That is not a purchase. Register it at the registrar, then follow `docs/publish-domena-pl.md`.
+Target domain: `customgamesfactory.com`. Point it at AWS after the buckets exist. Until then the landing files live in `apps/web`.
 
-## Site preview
+## Preview
 
-Open `site/index.html` in a browser.
+Open `apps/web/index.html`.

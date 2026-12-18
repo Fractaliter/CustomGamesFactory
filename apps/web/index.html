@@ -19,7 +19,7 @@
     main {
       max-width: 1100px;
       margin: 0 auto;
-      padding: 32px 20px 64px;
+      padding: 32px 20px 96px;
     }
     img.banner {
       display: block;
@@ -42,12 +42,30 @@
       letter-spacing: 0.08em;
       font-size: clamp(1.6rem, 4vw, 2.4rem);
     }
-    p {
+    p.lead {
       max-width: 42rem;
       margin: 0 auto;
       text-align: center;
       line-height: 1.55;
       color: #d7c4ae;
+    }
+    footer.credit {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px 8px 14px;
+      border-radius: 14px;
+      background: rgba(8, 8, 10, 0.82);
+      color: #f3e6d4;
+      font-family: "Segoe UI", sans-serif;
+      font-size: 14px;
+    }
+    footer.credit img {
+      width: 32px;
+      height: 32px;
     }
   </style>
 </head>
@@ -58,7 +76,11 @@
       <img class="logo" src="logo-rock.jpg" alt="Logo Custom Games Factory">
     </div>
     <h1>Custom Games Factory</h1>
-    <p>Szablon trybu, mapa, modele 3D i jeden plik. Hostujesz lobby, gra wstaje bez przebudowy klienta. Widok 3D oraz osobny tryb izometryczny.</p>
+    <p class="lead">Szablon trybu, mapa, modele 3D i jeden plik. Hostujesz lobby, gra wstaje bez przebudowy klienta. Widok 3D oraz osobny tryb izometryczny.</p>
   </main>
+  <footer class="credit">
+    <span>provided by ZróbPostęp</span>
+    <img src="logo-zrobpostep.svg" alt="ZróbPostęp">
+  </footer>
 </body>
 </html>

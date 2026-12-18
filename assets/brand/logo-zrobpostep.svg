@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <title>ZróbPostęp</title>
+  <defs>
+    <linearGradient id="zp-bg" x1="0" y1="48" x2="48" y2="0">
+      <stop stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="14" fill="url(#zp-bg)"/>
+  <!-- rising bars = measurable progress -->
+  <rect x="10" y="14" width="14" height="5" rx="2.5" fill="#ffffff" opacity="0.72"/>
+  <rect x="10" y="22" width="22" height="5" rx="2.5" fill="#ffffff" opacity="0.88"/>
+  <rect x="10" y="30" width="28" height="5" rx="2.5" fill="#ffffff"/>
+  <!-- accent dot -->
+  <circle cx="38" cy="12" r="5" fill="#6ee7b7"/>
+</svg>

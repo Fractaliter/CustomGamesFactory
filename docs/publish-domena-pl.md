@@ -2,7 +2,7 @@
 
 Sama domena nie pokazuje obrazka. Potrzebny jest hosting WWW. W domena.pl najprostsza ścieżka to darmowy pakiet przy domenie albo zwykły hosting.
 
-Pliki do wgrania są w folderze `site/`:
+Pliki do wgrania są w folderze `apps/web/`:
 
 - `index.html`
 - `logo-rock.jpg`
@@ -35,7 +35,7 @@ Instrukcja domena.pl: [Jak mogę wgrać dane na serwer korzystając z FTP?](http
 4. Typ logowania: Normalny.
 5. Po połączeniu wejdź w katalog o nazwie domeny.
 6. Na domena.pl pliki strony idą do **głównego katalogu domeny**. Nie trzeba tworzyć `public_html`. Źródło: [struktura katalogów FTP](https://www.domena.pl/pomoc/hosting/jaka-jest-struktura-katalogoacutew-na-serwerze-ftp).
-7. Wgraj zawartość `site/`, nie cały folder `site`. Na serwerze ma leżeć `index.html` bezpośrednio w katalogu domeny, obok `logo-rock.jpg` i `banner-rock.jpg`.
+7. Wgraj zawartość `apps/web/`, nie cały folder. Na serwerze ma leżeć `index.html` bezpośrednio w katalogu domeny, obok grafik i logo ZróbPostęp.
 
 Jeśli na serwerze jest stary `index.html` z wizytówki, nadpisz go.
 
