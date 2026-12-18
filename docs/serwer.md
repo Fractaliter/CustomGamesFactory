@@ -80,7 +80,7 @@ Sprawdzone limity przed budową:
 - Lambda concurrent executions: **10**. Domyślnie bywa 1000. To nie blokuje katalogu, ale ogranicza równoległe żądania. Burst Lambdy to około 10× concurrency, czyli około 100 żądań na sekundę.
 - API Gateway throttle: 10000 żądań/s, burst 5000. To nie jest wąskie gardło.
 - DynamoDB: 2500 tabel, 40000 RCU/WCU na tabelę. Jedna tabela on-demand mieści się bez zapasu.
-- HTTP API + JWT authorizer Cognito przyjmuje access token, bo gdy nie ma `aud`, sprawdza `client_id`. Ta pula ma nazwę użytkownika jako UUID, a e-mail jest tylko w ID tokenie, więc lobby wysyła ID token. Authorizer i tak sprawdza klienta `web`.
+- HTTP API + JWT authorizer Cognito przyjmuje access token, bo gdy nie ma `aud`, sprawdza `client_id`. Ta pula ma nazwę użytkownika jako UUID, a e-mail jest tylko w ID tokenie, więc lobby wysyła ID token. Authorizer przyjmuje klienta `web` i klienta `game`.
 
 Kształt zostaje: jedno HTTP API, jedna Lambda, jedna tabela. Czat, gotowość i odliczanie idą przez odpytywanie co 2 sekundy, bez WebSocket i bez drugiego serwera. Etap API ma limit 20 żądań/s i burst 40, żeby lista nie zjadała limitu 10 Lambd.
 

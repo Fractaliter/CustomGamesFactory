@@ -69,7 +69,7 @@ Pula użytkowników jest jedna. Klienci aplikacji są osobni, oba publiczne, oba
 | Klient | Kto | Callback |
 |--------|-----|----------|
 | `web` | landing | `https://customgamesfactory.com/callback`, plus `http://localhost:8088/callback` do testu w Dockerze |
-| `game` | przyszły klient gry | adres gry albo lokalny, dopisany gdy gra wstanie |
+| `game` | CGFClient | `http://127.0.0.1:8765/callback` i `http://localhost:8765/callback`, dopóki gra nie dostanie własnego adresu powrotu |
 
 Ten sam człowiek, ten sam `sub` w tokenie. Strona i gra nie mają osobnych kont.
 
@@ -96,7 +96,7 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 
 ## Co już stoi
 
-1. Pula `customgamesfactory` i klient `web` w `eu-central-1`, bez client secret.
+1. Pula `customgamesfactory`, klient `web` i klient `game` w `eu-central-1`, oba bez client secret. Authorizer HTTP API `xapjwarex1` przyjmuje token obu klientów.
 2. Domena managed login `https://customgamesfactory.auth.eu-central-1.amazoncognito.com`.
 3. Przyciski na landingu, `/callback`, `/account`, wylogowanie i usunięcie konta.
 4. Lokalny test: `docker compose up --build`, potem `http://localhost:8088`.
@@ -104,6 +104,5 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 
 ## Co zostaje
 
-1. Klient `game`, gdy wstanie repo gry.
-2. Sprawdzanie access tokenu na API, gdy API powstanie.
-3. Grupy `author` i `admin`, MFA obowiązkowe dla admina, Identity Pool przy uploadzie.
+1. Własny adres powrotu CGFClient, gdy gra wstanie. Do tego czasu klient `game` wraca na lokalny port 8765.
+2. Grupy `author` i `admin`, MFA obowiązkowe dla admina, Identity Pool przy uploadzie.

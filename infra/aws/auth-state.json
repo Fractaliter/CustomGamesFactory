@@ -5,6 +5,16 @@
     "userPoolName":  "customgamesfactory",
     "clientId":  "57849qaieocpv5h984nuh6qc84",
     "clientName":  "web",
+    "gameClientId":  "pg5rlljpurihvkqkbsoe6don0",
+    "gameClientName":  "game",
+    "gameCallbackUrls":  [
+                             "http://127.0.0.1:8765/callback",
+                             "http://localhost:8765/callback"
+                         ],
+    "gameLogoutUrls":  [
+                           "http://127.0.0.1:8765/",
+                           "http://localhost:8765/"
+                       ],
     "domainPrefix":  "customgamesfactory",
     "hostedUi":  "https://customgamesfactory.auth.eu-central-1.amazoncognito.com",
     "issuer":  "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_NorRzV51K",
