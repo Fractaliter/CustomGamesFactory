@@ -74,6 +74,12 @@ $policy = @{
             Effect = "Allow"
             Action = @("cloudfront:CreateInvalidation", "cloudfront:GetInvalidation", "cloudfront:GetDistribution")
             Resource = "arn:aws:cloudfront::${Account}:distribution/$DistributionId"
+        },
+        @{
+            Sid = "UpdateLobbyLambda"
+            Effect = "Allow"
+            Action = @("lambda:UpdateFunctionCode", "lambda:GetFunction", "lambda:GetFunctionConfiguration")
+            Resource = "arn:aws:lambda:eu-central-1:${Account}:function:customgamesfactory-lobby"
         }
     )
 } | ConvertTo-Json -Depth 8

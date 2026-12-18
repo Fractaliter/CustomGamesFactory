@@ -1,0 +1,441 @@
+const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
+const {
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  DeleteCommand,
+  QueryCommand,
+} = require("@aws-sdk/lib-dynamodb");
+const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+
+const TABLE = process.env.TABLE_NAME;
+const UPLOADS_BUCKET = process.env.UPLOADS_BUCKET;
+const LOBBY_TTL_SEC = 120;
+const MAX_HOSTED = 5;
+const COUNTDOWN_MS = 5000;
+const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
+const RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
+
+const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
+  marshallOptions: { removeUndefinedValues: true },
+});
+const s3 = new S3Client({});
+
+exports.handler = async (event) => {
+  try {
+    const method = event.requestContext?.http?.method || "GET";
+    const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
+    if (method === "OPTIONS") return reply(204, {});
+
+    const claims = event.requestContext?.authorizer?.jwt?.claims || null;
+    const body = parseBody(event);
+
+    if (method === "GET" && path === "/api/maps") return reply(200, { maps: await listMaps() });
+    if (method === "GET" && path === "/api/lobbies") return reply(200, { lobbies: await listLobbies() });
+    if (method === "GET" && path === "/api/channel") return reply(200, { chat: await channelChat() });
+
+    if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
+    const user = identity(claims);
+
+    if (method === "POST" && path === "/api/maps") return reply(200, await createMap(user, body));
+    if (method === "POST" && path === "/api/channel") return reply(200, await sayChannel(user, body));
+    if (method === "POST" && path === "/api/lobbies") return reply(200, await createLobby(user, body));
+
+    const roomMatch = path.match(/^\/api\/lobbies\/([^/]+)(?:\/([^/]+))?$/);
+    if (roomMatch) {
+      const id = decodeURIComponent(roomMatch[1]);
+      const action = roomMatch[2] || "";
+      if (method === "GET" && !action) return reply(200, { lobby: await readLobby(id, user) });
+      if (method === "POST" && action === "join") return reply(200, { lobby: await joinLobby(id, user) });
+      if (method === "POST" && action === "leave") return reply(200, await leaveLobby(id, user));
+      if (method === "POST" && action === "ready") return reply(200, { lobby: await setReady(id, user, body) });
+      if (method === "POST" && action === "race") return reply(200, { lobby: await setRace(id, user, body) });
+      if (method === "POST" && action === "chat") return reply(200, { lobby: await sayRoom(id, user, body) });
+      if (method === "POST" && action === "start") return reply(200, { lobby: await startLobby(id, user) });
+      if (method === "POST" && action === "heartbeat") return reply(200, { lobby: await heartbeat(id, user) });
+    }
+
+    return reply(400, { error: "Nieznana ścieżka." });
+  } catch (error) {
+    const status = error.status || 500;
+    return reply(status, { error: error.message || "Błąd serwera." });
+  }
+};
+
+function identity(claims) {
+  const raw = claims.email || claims.username || claims.sub || "gracz";
+  const local = String(raw).includes("@") ? String(raw).split("@")[0] : String(raw);
+  const name = local.slice(0, 16) || "gracz";
+  return { sub: claims.sub, name };
+}
+
+function parseBody(event) {
+  if (!event.body) return {};
+  const raw = event.isBase64Encoded ? Buffer.from(event.body, "base64").toString("utf8") : event.body;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    fail(400, "Niepoprawny JSON.");
+  }
+}
+
+function reply(status, payload) {
+  return {
+    statusCode: status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+    body: status === 204 ? "" : JSON.stringify(payload),
+  };
+}
+
+function fail(status, message) {
+  const error = new Error(message);
+  error.status = status;
+  throw error;
+}
+
+function nowSec() {
+  return Math.floor(Date.now() / 1000);
+}
+
+function freshExpiry() {
+  return nowSec() + LOBBY_TTL_SEC;
+}
+
+async function listMaps() {
+  const result = await ddb.send(new QueryCommand({
+    TableName: TABLE,
+    IndexName: "gsi1",
+    KeyConditionExpression: "gsi1pk = :pk",
+    ExpressionAttributeValues: { ":pk": "MAPS" },
+  }));
+  return (result.Items || []).map(publicMap).sort((a, b) => a.name.localeCompare(b.name, "pl"));
+}
+
+async function listLobbies() {
+  const result = await ddb.send(new QueryCommand({
+    TableName: TABLE,
+    IndexName: "gsi1",
+    KeyConditionExpression: "gsi1pk = :pk",
+    ExpressionAttributeValues: { ":pk": "OPEN" },
+  }));
+  const now = nowSec();
+  return (result.Items || [])
+    .filter((item) => item.expiresAt > now && item.status === "open")
+    .map(publicLobbySummary)
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+async function channelChat() {
+  const item = await getItem("CHANNEL", "META");
+  return item?.chat || [{ from: "Kanał", text: "Custom Games. Wybierz grę albo wgraj mapę." }];
+}
+
+async function createMap(user, body) {
+  const fileName = String(body.fileName || "").trim();
+  const name = String(body.name || fileName.replace(/\.[^.]+$/, "") || "").trim().slice(0, 48);
+  const bytes = Number(body.bytes || 0);
+  if (!name || !fileName) fail(400, "Podaj plik mapy.");
+  if (!/\.(w3x|w3m|gpack|zip|json)$/i.test(fileName)) fail(400, "Ten typ pliku nie jest mapą.");
+  if (!Number.isFinite(bytes) || bytes < 1 || bytes > 32 * 1024 * 1024) fail(400, "Mapa może mieć najwyżej 32 MB.");
+
+  const id = "map-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  const item = {
+    pk: "MAP#" + id,
+    sk: "META",
+    gsi1pk: "MAPS",
+    gsi1sk: name.toLowerCase() + "#" + id,
+    id,
+    name,
+    fileName,
+    bytes,
+    official: false,
+    ownerSub: user.sub,
+    ownerName: user.name,
+    createdAt: Date.now(),
+  };
+  await ddb.send(new PutCommand({ TableName: TABLE, Item: item }));
+  const key = "maps/" + id + "/" + fileName.replace(/[^\w.\-]+/g, "_");
+  const uploadUrl = await getSignedUrl(
+    s3,
+    new PutObjectCommand({
+      Bucket: UPLOADS_BUCKET,
+      Key: key,
+      ContentType: "application/octet-stream",
+    }),
+    { expiresIn: 300 },
+  );
+  await sayChannel(user, { text: "wgrał mapę " + name + "." }, true);
+  return { map: publicMap(item), uploadUrl, key };
+}
+
+async function sayChannel(user, body, quiet) {
+  const text = String(body.text || "").trim().slice(0, 120);
+  if (!text) fail(400, "Pusta wiadomość.");
+  const item = (await getItem("CHANNEL", "META")) || { pk: "CHANNEL", sk: "META", chat: [] };
+  item.chat = (item.chat || []).concat([{ from: user.name, text }]).slice(-40);
+  await ddb.send(new PutCommand({ TableName: TABLE, Item: item }));
+  if (quiet) return { chat: item.chat };
+  return { chat: item.chat };
+}
+
+async function createLobby(user, body) {
+  const name = String(body.name || "").trim().slice(0, 32);
+  const mapId = String(body.mapId || "");
+  const slots = Number(body.slots);
+  if (!name) fail(400, "Podaj nazwę gry.");
+  if (![2, 4, 8].includes(slots)) fail(400, "Gra ma 2, 4 albo 8 miejsc.");
+  const map = await getItem("MAP#" + mapId, "META");
+  if (!map) fail(400, "Nie ma takiej mapy.");
+
+  const hosted = (await listLobbies()).filter((lobby) => lobby.hostSub === user.sub);
+  if (hosted.length >= MAX_HOSTED) fail(400, "Możesz mieć najwyżej 5 otwartych gier.");
+
+  const id = "g-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  const createdAt = Date.now();
+  const lobby = {
+    pk: "LOBBY#" + id,
+    sk: "META",
+    gsi1pk: "OPEN",
+    gsi1sk: String(createdAt).padStart(16, "0") + "#" + id,
+    id,
+    name,
+    mapId,
+    mapName: map.name,
+    hostSub: user.sub,
+    hostName: user.name,
+    slots,
+    players: [seat(user, 0)],
+    chat: [{ from: "Gra", text: user.name + " utworzył grę. Ustaw gotowość." }],
+    status: "open",
+    countdownEndsAt: 0,
+    createdAt,
+    expiresAt: freshExpiry(),
+    version: 1,
+  };
+  await ddb.send(new PutCommand({
+    TableName: TABLE,
+    Item: lobby,
+    ConditionExpression: "attribute_not_exists(pk)",
+  }));
+  await sayChannel(user, { text: "otworzył grę " + name + "." }, true);
+  return { lobby: publicLobby(lobby) };
+}
+
+async function readLobby(id, user) {
+  const lobby = await loadLobby(id);
+  await touchIfSeated(lobby, user);
+  return publicLobby(await settleCountdown(lobby));
+}
+
+async function joinLobby(id, user) {
+  return publicLobby(await mutate(id, async (lobby) => {
+    if (lobby.status !== "open") fail(400, "Ta gra już nie przyjmuje graczy.");
+    if (lobby.players.some((player) => player.sub === user.sub)) return lobby;
+    if (lobby.players.length >= lobby.slots) fail(400, "Brak wolnego miejsca.");
+    lobby.players.push(seat(user, lobby.players.length));
+    pushChat(lobby, "Gra", user.name + " dołączył.");
+    lobby.expiresAt = freshExpiry();
+    return lobby;
+  }));
+}
+
+async function leaveLobby(id, user) {
+  const lobby = await loadLobby(id);
+  if (lobby.hostSub === user.sub) {
+    await ddb.send(new DeleteCommand({ TableName: TABLE, Key: { pk: lobby.pk, sk: lobby.sk } }));
+    await sayChannel(user, { text: "zamknął grę " + lobby.name + "." }, true);
+    return { left: true, closed: true };
+  }
+  const next = await mutate(id, async (current) => {
+    current.players = current.players.filter((player) => player.sub !== user.sub);
+    pushChat(current, "Gra", user.name + " wyszedł.");
+    current.expiresAt = freshExpiry();
+    return current;
+  });
+  return { left: true, closed: false, lobby: publicLobby(next) };
+}
+
+async function setReady(id, user, body) {
+  return publicLobby(await mutate(id, async (lobby) => {
+    if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
+    const player = seated(lobby, user);
+    player.ready = Boolean(body.ready);
+    pushChat(lobby, "Gra", user.name + (player.ready ? " jest gotów." : " cofa gotowość."));
+    lobby.expiresAt = freshExpiry();
+    return lobby;
+  }));
+}
+
+async function setRace(id, user, body) {
+  return publicLobby(await mutate(id, async (lobby) => {
+    if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
+    const race = String(body.race || "");
+    if (!RACES.includes(race)) fail(400, "Nieznana rasa.");
+    const player = seated(lobby, user);
+    player.race = race;
+    pushChat(lobby, "Gra", user.name + " zmienia rasę na " + race + ".");
+    lobby.expiresAt = freshExpiry();
+    return lobby;
+  }));
+}
+
+async function sayRoom(id, user, body) {
+  const text = String(body.text || "").trim().slice(0, 120);
+  if (!text) fail(400, "Pusta wiadomość.");
+  return publicLobby(await mutate(id, async (lobby) => {
+    seated(lobby, user);
+    pushChat(lobby, user.name, text);
+    lobby.expiresAt = freshExpiry();
+    return lobby;
+  }));
+}
+
+async function startLobby(id, user) {
+  return publicLobby(await mutate(id, async (lobby) => {
+    if (lobby.hostSub !== user.sub) fail(400, "Rozpocząć może tylko gospodarz.");
+    if (lobby.status !== "open") return settleCountdown(lobby);
+    if (!lobby.players.length || lobby.players.some((player) => !player.ready)) {
+      pushChat(lobby, "Gra", "Nie wszyscy są gotowi.");
+      lobby.expiresAt = freshExpiry();
+      return lobby;
+    }
+    lobby.status = "counting";
+    lobby.countdownEndsAt = Date.now() + COUNTDOWN_MS;
+    lobby.gsi1pk = "OPEN";
+    pushChat(lobby, "Gra", "Start za 5.");
+    lobby.expiresAt = freshExpiry();
+    return lobby;
+  }));
+}
+
+async function heartbeat(id, user) {
+  return publicLobby(await mutate(id, async (lobby) => {
+    seated(lobby, user);
+    lobby.expiresAt = freshExpiry();
+    return settleCountdown(lobby);
+  }));
+}
+
+async function touchIfSeated(lobby, user) {
+  if (!lobby.players.some((player) => player.sub === user.sub)) return;
+  if (lobby.expiresAt > nowSec() + 60) return;
+  lobby.expiresAt = freshExpiry();
+  await saveLobby(lobby);
+}
+
+async function settleCountdown(lobby) {
+  if (lobby.status !== "counting" || Date.now() < lobby.countdownEndsAt) return lobby;
+  lobby.status = "started";
+  lobby.gsi1pk = "CLOSED";
+  lobby.gsi1sk = String(lobby.createdAt).padStart(16, "0") + "#" + lobby.id;
+  if (!lobby.chat.some((line) => line.text === "Start.")) pushChat(lobby, "Gra", "Start.");
+  lobby.expiresAt = freshExpiry();
+  await saveLobby(lobby);
+  return lobby;
+}
+
+async function mutate(id, fn) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const lobby = await settleCountdown(await loadLobby(id));
+    const version = lobby.version || 1;
+    const next = await fn(clone(lobby));
+    next.version = version + 1;
+    try {
+      await ddb.send(new PutCommand({
+        TableName: TABLE,
+        Item: next,
+        ConditionExpression: "version = :version",
+        ExpressionAttributeValues: { ":version": version },
+      }));
+      return next;
+    } catch (error) {
+      if (error.name !== "ConditionalCheckFailedException" || attempt === 3) throw error;
+    }
+  }
+  fail(409, "Pokój był zajęty. Spróbuj jeszcze raz.");
+}
+
+async function saveLobby(lobby) {
+  await ddb.send(new PutCommand({ TableName: TABLE, Item: lobby }));
+}
+
+async function loadLobby(id) {
+  const lobby = await getItem("LOBBY#" + id, "META");
+  if (!lobby || lobby.expiresAt <= nowSec()) fail(400, "Tej gry już nie ma na liście.");
+  return lobby;
+}
+
+async function getItem(pk, sk) {
+  const result = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk, sk } }));
+  return result.Item || null;
+}
+
+function seat(user, index) {
+  return {
+    sub: user.sub,
+    name: user.name,
+    ready: false,
+    race: "Losowa",
+    color: COLORS[index % COLORS.length],
+    team: (index % 2) + 1,
+  };
+}
+
+function seated(lobby, user) {
+  const player = lobby.players.find((item) => item.sub === user.sub);
+  if (!player) fail(400, "Nie jesteś w tym pokoju.");
+  return player;
+}
+
+function pushChat(lobby, from, text) {
+  lobby.chat = (lobby.chat || []).concat([{ from, text }]).slice(-40);
+}
+
+function publicMap(item) {
+  return {
+    id: item.id,
+    name: item.name,
+    official: Boolean(item.official),
+    fileName: item.fileName || "",
+    bytes: item.bytes || 0,
+  };
+}
+
+function publicLobbySummary(item) {
+  return {
+    id: item.id,
+    name: item.name,
+    mapId: item.mapId,
+    mapName: item.mapName,
+    hostName: item.hostName,
+    hostSub: item.hostSub,
+    slots: item.slots,
+    players: (item.players || []).length,
+    createdAt: item.createdAt,
+  };
+}
+
+function publicLobby(item) {
+  return {
+    id: item.id,
+    name: item.name,
+    mapId: item.mapId,
+    mapName: item.mapName,
+    hostSub: item.hostSub,
+    hostName: item.hostName,
+    slots: item.slots,
+    players: item.players || [],
+    chat: item.chat || [],
+    status: item.status,
+    countdownEndsAt: item.countdownEndsAt || 0,
+    expiresAt: item.expiresAt,
+  };
+}
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}

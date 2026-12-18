@@ -1,10 +1,16 @@
-# API
+# API lobby
 
-Jeszcze bez procesu. Kontrakt startowy:
+Jedno HTTP API, jedna Lambda `customgamesfactory-lobby`, jedna tabela DynamoDB `customgamesfactory-lobby` w `eu-central-1`.
 
-- `POST /uploads` — surowy GLB albo `.gpack` do bucketa `cgf-uploads`
-- `POST /jobs` — zlecenie Tripo; klucz zostaje na workerze
-- `GET /packs/{hash}` — manifest i URL CloudFront
-- `GET /lobby` — otwarte gry: hash, view, gracze, rozmiar
+CloudFront `E3J785N4DLVDWF` kieruje `/api/*` na to API. Zapisy wymagają access tokena Cognito. Listy map, gier i czat kanału są publiczne.
 
-API nie serwuje bajtów modelu z dysku aplikacji. Bajty idą z S3 przez CloudFront.
+Wdrożenie zasobów: `python infra/aws/provision-lobby.py`.
+
+Ścieżki:
+
+- `GET /api/maps`, `POST /api/maps`
+- `GET /api/lobbies`, `POST /api/lobbies`
+- `GET /api/lobbies/{id}` oraz `POST` `join`, `leave`, `ready`, `race`, `chat`, `start`, `heartbeat`
+- `GET /api/channel`, `POST /api/channel`
+
+Pokój wygasa po 120 sekundach bez heartbeat. Lista sama odrzuca wygasłe rekordy. TTL tylko sprząta.

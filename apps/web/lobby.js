@@ -1,81 +1,59 @@
 (function () {
-  const KEY = "cgf.lobby";
-
-  const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
   const RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
-
-  const SEED_MAPS = [
-    { id: "ash-valley", name: "Dolina Popiołu", official: true },
-    { id: "two-camps", name: "Dwa obozy", official: true },
-    { id: "north-gorge", name: "Wąwóz północy", official: true },
-  ];
-
-  const SEED_GAMES = [
-    { id: "g-mid", name: "2 na 2, środek", mapId: "ash-valley", host: "Grim", slots: 4, players: ["Grim", "Ash"] },
-    { id: "g-ffa", name: "Szybkie FFA", mapId: "north-gorge", host: "Stone", slots: 8, players: ["Stone"] },
-    { id: "g-train", name: "Trening", mapId: "two-camps", host: "Mira", slots: 2, players: ["Mira", "Vex"] },
-  ];
-
-  function loadExtra() {
-    try {
-      const raw = JSON.parse(sessionStorage.getItem(KEY) || "{}");
-      return {
-        maps: Array.isArray(raw.maps) ? raw.maps : [],
-        games: Array.isArray(raw.games) ? raw.games : [],
-        chat: Array.isArray(raw.chat) ? raw.chat : [],
-      };
-    } catch {
-      return { maps: [], games: [], chat: [] };
-    }
-  }
-
-  function saveExtra(extra) {
-    sessionStorage.setItem(KEY, JSON.stringify(extra));
-  }
-
-  function playerName(user) {
-    const email = user.email || "gracz";
-    const name = email.split("@")[0];
-    return name.slice(0, 16) || "gracz";
-  }
-
-  function mapName(maps, id) {
-    const found = maps.find((map) => map.id === id);
-    return found ? found.name : "Nieznana mapa";
-  }
+  const API = ((window.CGF_AUTH && window.CGF_AUTH.apiBase) || "/api").replace(/\/+$/, "");
 
   window.CGFLobby = {
     render(root, user) {
-      const extra = loadExtra();
       const state = {
-        maps: SEED_MAPS.concat(extra.maps),
-        games: SEED_GAMES.concat(extra.games),
-        chat: extra.chat.length
-          ? extra.chat
-          : [{ from: "Kanał", text: "Custom Games. Wybierz grę albo wgraj mapę." }],
+        maps: [],
+        games: [],
+        chat: [],
+        room: null,
         selectedId: null,
         view: "list",
         roomId: null,
         dialog: null,
         notice: "",
-        counting: false,
+        busy: false,
       };
-      let ticker = null;
+      let pollTimer = null;
+      let beatTimer = null;
+      let countTimer = null;
+      let stopped = false;
 
-      function persist() {
-        saveExtra({
-          maps: state.maps.filter((map) => !map.official),
-          games: state.games.filter((game) => !SEED_GAMES.some((seed) => seed.id === game.id)),
-          chat: state.chat.slice(-40),
-        });
+      function token() {
+        return user.tokens && (user.tokens.id_token || user.tokens.access_token);
       }
 
-      function say(from, text) {
-        state.chat.push({ from, text });
-        persist();
+      async function api(path, options) {
+        const settings = options || {};
+        const headers = { "content-type": "application/json" };
+        if (settings.auth !== false) {
+          const access = token();
+          if (!access) throw new Error("Brak sesji.");
+          headers.authorization = "Bearer " + access;
+        }
+        const response = await fetch(API + path, {
+          method: settings.method || "GET",
+          headers,
+          body: settings.body ? JSON.stringify(settings.body) : undefined,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || data.message || ("Serwer odrzucił żądanie (" + response.status + ")."));
+        return data;
+      }
+
+      function stopTimers() {
+        stopped = true;
+        clearInterval(pollTimer);
+        clearInterval(beatTimer);
+        clearInterval(countTimer);
       }
 
       function paint() {
+        const draft = root.querySelector(".bnet-say input");
+        const draftValue = draft ? draft.value : "";
+        const draftFocused = draft && document.activeElement === draft;
         root.replaceChildren();
         const shell = el("section", "bnet");
         shell.append(titleBar(), state.view === "room" ? roomPane() : listPane());
@@ -84,43 +62,15 @@
         root.querySelectorAll(".bnet-log").forEach((log) => {
           log.scrollTop = log.scrollHeight;
         });
-      }
-
-      function seated(game) {
-        normalizeGame(game);
-        return game.players;
-      }
-
-      function normalizeGame(game) {
-        game.players = game.players.map((entry, index) => {
-          if (typeof entry === "string") {
-            return {
-              name: entry,
-              ready: entry !== game.host,
-              race: index % 2 ? "Ork" : "Człowiek",
-              color: COLORS[index % COLORS.length],
-              team: (index % 2) + 1,
-            };
-          }
-          return entry;
-        });
-        if (!Array.isArray(game.roomChat)) {
-          game.roomChat = [{ from: "Gra", text: "Pokój otwarty. Każdy gracz ustawia gotowość, potem gospodarz rozpoczyna." }];
-        }
-        return game;
-      }
-
-      function stopCountdown() {
-        if (ticker) clearInterval(ticker);
-        ticker = null;
-        state.counting = false;
+        const nextDraft = root.querySelector(".bnet-say input");
+        if (nextDraft && draftValue) nextDraft.value = draftValue;
+        if (nextDraft && draftFocused) nextDraft.focus();
       }
 
       function titleBar() {
         const bar = el("div", "bnet-title");
         const channel = el("div", "bnet-channel");
-        const game = state.view === "room" ? state.games.find((item) => item.id === state.roomId) : null;
-        channel.textContent = game ? "Gra: " + game.name : "Kanał: Custom Games";
+        channel.textContent = state.room ? "Gra: " + state.room.name : "Kanał: Custom Games";
         const who = el("div", "bnet-who");
         who.textContent = playerName(user);
         bar.append(channel, who);
@@ -137,6 +87,9 @@
         const list = el("div", "bnet-list");
         list.setAttribute("role", "listbox");
         list.setAttribute("aria-label", "Otwarte gry");
+        if (!state.games.length) {
+          list.append(el("p", "bnet-notice", "Brak otwartych gier. Utwórz pierwszą."));
+        }
         state.games.forEach((game) => {
           const row = el("button", "bnet-row");
           row.type = "button";
@@ -144,9 +97,9 @@
           if (game.id === state.selectedId) row.classList.add("is-selected");
           row.append(
             el("span", "bnet-col", game.name),
-            el("span", "bnet-col", mapName(state.maps, game.mapId)),
-            el("span", "bnet-col", game.host),
-            el("span", "bnet-col", seated(game).length + "/" + game.slots),
+            el("span", "bnet-col", game.mapName || mapName(game.mapId)),
+            el("span", "bnet-col", game.hostName),
+            el("span", "bnet-col", game.players + "/" + game.slots),
           );
           row.addEventListener("click", () => {
             state.selectedId = game.id;
@@ -157,10 +110,7 @@
           list.append(row);
         });
         board.append(head, list);
-        wrap.append(board, chatPane("Kanał", state.chat, (text) => {
-          say(playerName(user), text);
-          paint();
-        }, "Napisz na kanale"));
+        wrap.append(board, chatPane("Kanał", state.chat, sendChannel, "Napisz na kanale"));
         return wrap;
       }
 
@@ -168,7 +118,7 @@
         const side = el("aside", "bnet-chat");
         const label = el("div", "bnet-chat-label", labelText);
         const log = el("div", "bnet-log");
-        lines.forEach((line) => {
+        visibleChat(lines).forEach((line) => {
           const row = el("p", "bnet-line");
           const from = el("span", "bnet-from", line.from + ":");
           row.append(from, document.createTextNode(" " + line.text));
@@ -185,21 +135,34 @@
           event.preventDefault();
           const text = input.value.trim();
           if (!text) return;
+          input.value = "";
           onSend(text);
         });
         side.append(label, log, form);
         return side;
       }
 
+      function visibleChat(lines) {
+        const copy = (lines || []).slice();
+        if (state.room && state.room.status === "counting") {
+          const left = Math.max(1, Math.ceil((state.room.countdownEndsAt - Date.now()) / 1000));
+          const text = "Start za " + left + ".";
+          if (!copy.some((line) => line.text === text)) copy.push({ from: "Gra", text });
+        }
+        if (state.room && state.room.status === "started" && !copy.some((line) => line.text === "Start.")) {
+          copy.push({ from: "Gra", text: "Start." });
+        }
+        return copy;
+      }
+
       function roomPane() {
-        const game = state.games.find((item) => item.id === state.roomId);
+        const game = state.room;
         const pane = el("div", "bnet-room");
         if (!game) {
           pane.append(el("p", "bnet-notice", "Tej gry już nie ma na liście."));
           return pane;
         }
-        normalizeGame(game);
-        const me = playerName(user);
+        const me = user.sub;
         const stage = el("div", "bnet-stage");
         const slots = el("ol", "bnet-slots");
         const head = el("li", "bnet-slot bnet-slot-head");
@@ -215,17 +178,11 @@
             slots.append(slot);
             continue;
           }
-          const name = el("span", "bnet-slot-name", player.name + (player.name === game.host ? "  gospodarz" : ""));
+          const name = el("span", "bnet-slot-name", player.name + (player.sub === game.hostSub ? "  gospodarz" : ""));
           const race = el("span", "bnet-race", player.race);
-          if (player.name === me && !state.counting) {
+          if (player.sub === me && game.status === "open") {
             race.title = "Zmień rasę";
-            race.addEventListener("click", () => {
-              const next = RACES[(RACES.indexOf(player.race) + 1) % RACES.length];
-              player.race = next;
-              game.roomChat.push({ from: "Gra", text: me + " zmienia rasę na " + next + "." });
-              persist();
-              paint();
-            });
+            race.addEventListener("click", () => cycleRace(player.race));
           }
           const ready = el("span", "bnet-ready" + (player.ready ? " is-on" : ""), player.ready ? "GOTÓW" : "—");
           slot.append(swatch, name, race, el("span", "", String(player.team)), ready);
@@ -234,68 +191,24 @@
         const mapCard = el("aside", "bnet-mapcard");
         mapCard.append(el("div", "bnet-preview", ""));
         mapCard.append(el("h2", "bnet-room-title", game.name));
-        mapCard.append(el("p", "bnet-meta", "Mapa: " + mapName(state.maps, game.mapId)));
+        mapCard.append(el("p", "bnet-meta", "Mapa: " + (game.mapName || mapName(game.mapId))));
         const readyCount = game.players.filter((player) => player.ready).length;
         mapCard.append(el("p", "bnet-meta", "Gotowi: " + readyCount + "/" + game.players.length));
-        const mePlayer = game.players.find((player) => player.name === me);
+        const mePlayer = game.players.find((player) => player.sub === me);
         const actions = el("div", "bnet-dialog-actions");
         if (mePlayer) {
-          const readyButton = button(mePlayer.ready ? "Cofnij gotowość" : "Gotów", () => {
-            if (state.counting) return;
-            mePlayer.ready = !mePlayer.ready;
-            game.roomChat.push({
-              from: "Gra",
-              text: me + (mePlayer.ready ? " jest gotów." : " cofa gotowość."),
-            });
-            persist();
-            paint();
-          });
-          readyButton.disabled = state.counting;
+          const readyButton = button(mePlayer.ready ? "Cofnij gotowość" : "Gotów", () => setReady(!mePlayer.ready));
+          readyButton.disabled = game.status !== "open" || state.busy;
           actions.append(readyButton);
         }
-        const start = button("Rozpocznij grę", () => beginGame(game));
-        start.disabled = game.host !== me || state.counting;
+        const start = button("Rozpocznij grę", startGame);
+        start.disabled = game.hostSub !== me || game.status !== "open" || state.busy;
         actions.append(start, button("Opuść grę", leaveGame));
         mapCard.append(actions);
         if (state.notice) mapCard.append(el("p", "bnet-notice", state.notice));
         stage.append(slots, mapCard);
-        pane.append(stage, chatPane("Czat", game.roomChat, (text) => {
-          game.roomChat.push({ from: me, text });
-          persist();
-          paint();
-        }, "Napisz w pokoju"));
+        pane.append(stage, chatPane("Czat", game.chat, sendRoom, "Napisz w pokoju"));
         return pane;
-      }
-
-      function beginGame(game) {
-        if (state.counting || game.host !== playerName(user)) return;
-        normalizeGame(game);
-        if (!game.players.length || game.players.some((player) => !player.ready)) {
-          game.roomChat.push({ from: "Gra", text: "Nie wszyscy są gotowi." });
-          persist();
-          paint();
-          return;
-        }
-        state.counting = true;
-        let left = 5;
-        const tick = () => {
-          const still = state.roomId === game.id && state.games.some((item) => item.id === game.id);
-          if (!still) {
-            stopCountdown();
-            return;
-          }
-          game.roomChat.push({ from: "Gra", text: left > 0 ? "Start za " + left + "." : "Start." });
-          if (left === 0) {
-            stopCountdown();
-            state.notice = "Odliczanie skończone. Klient meczu nie jest podłączony.";
-          } else {
-            left -= 1;
-          }
-          persist();
-          paint();
-        };
-        tick();
-        ticker = setInterval(tick, 1000);
       }
 
       function commandBar() {
@@ -304,10 +217,7 @@
           button("Wgraj mapę", openUpload),
           button("Utwórz grę", openCreate),
           button("Dołącz", () => joinGame(state.selectedId)),
-          button("Odśwież", () => {
-            state.notice = "";
-            paint();
-          }),
+          button("Odśwież", () => refreshList()),
         );
         const note = el("p", "bnet-status", state.notice || statusLine());
         const dock = el("div", "bnet-dock");
@@ -317,7 +227,7 @@
       }
 
       function statusLine() {
-        return "Gier na kanale: " + state.games.length + "  ·  map lokalnych: " + state.maps.filter((map) => !map.official).length;
+        return "Gier na kanale: " + state.games.length + "  ·  map: " + state.maps.length;
       }
 
       function openUpload() {
@@ -333,7 +243,7 @@
       function uploadDialog() {
         const box = el("form", "bnet-dialog");
         box.append(el("h3", "bnet-dialog-title", "Wgraj mapę"));
-        box.append(el("p", "bnet-meta", "Plik zostaje w tej karcie. Na półkę serwera jeszcze nie idzie."));
+        box.append(el("p", "bnet-meta", "Metadane idą na serwer, plik do magazynu map."));
         const file = document.createElement("input");
         file.type = "file";
         file.accept = ".w3x,.w3m,.gpack,.zip,.json";
@@ -349,19 +259,7 @@
           event.preventDefault();
           const picked = file.files && file.files[0];
           if (!picked) return;
-          const name = picked.name.replace(/\.[^.]+$/, "") || picked.name;
-          state.maps.push({
-            id: "local-" + Date.now().toString(36),
-            name,
-            official: false,
-            fileName: picked.name,
-            bytes: picked.size,
-          });
-          state.dialog = null;
-          state.notice = "Mapa „" + name + "” jest na liście przy tworzeniu gry.";
-          say(playerName(user), "wgrał mapę " + name + ".");
-          persist();
-          paint();
+          uploadMap(picked);
         });
         return box;
       }
@@ -380,7 +278,7 @@
         state.maps.forEach((item) => {
           const option = document.createElement("option");
           option.value = item.id;
-          option.textContent = item.name + (item.official ? "" : " (lokalna)");
+          option.textContent = item.name + (item.official ? "" : " (wgrana)");
           map.append(option);
         });
         const slots = document.createElement("select");
@@ -400,90 +298,225 @@
         box.append(name, map, slots, row);
         box.addEventListener("submit", (event) => {
           event.preventDefault();
-          const host = playerName(user);
-          const game = {
-            id: "local-" + Date.now().toString(36),
-            name: name.value.trim(),
-            mapId: map.value,
-            host,
-            slots: Number(slots.value),
-            players: [{ name: host, ready: false, race: "Losowa", color: COLORS[0], team: 1 }],
-            roomChat: [{ from: "Gra", text: host + " utworzył grę. Ustaw gotowość." }],
-          };
-          state.games.unshift(game);
-          state.selectedId = game.id;
-          state.roomId = game.id;
-          state.view = "room";
-          state.dialog = null;
-          state.notice = "Jesteś gospodarzem. Inni widzą tę grę na liście w tej karcie.";
-          say("Kanał", host + " otworzył grę " + game.name + ".");
-          persist();
-          paint();
+          createGame(name.value.trim(), map.value, Number(slots.value));
         });
         return box;
       }
 
-      function joinGame(id) {
-        const game = state.games.find((item) => item.id === id);
-        if (!game) {
+      async function refreshList() {
+        try {
+          const [maps, lobbies, channel] = await Promise.all([
+            api("/maps", { auth: false }),
+            api("/lobbies", { auth: false }),
+            api("/channel", { auth: false }),
+          ]);
+          state.maps = maps.maps || [];
+          state.games = lobbies.lobbies || [];
+          state.chat = channel.chat || [];
+          if (state.view === "list" && !state.dialog) paint();
+        } catch (error) {
+          state.notice = error.message;
+          if (state.view === "list" && !state.dialog) paint();
+        }
+      }
+
+      async function refreshRoom() {
+        if (!state.roomId || state.view !== "room") return;
+        try {
+          const data = await api("/lobbies/" + encodeURIComponent(state.roomId));
+          state.room = data.lobby;
+          state.notice = state.room.status === "started" ? "Odliczanie skończone. Klient meczu nie jest podłączony." : "";
+          paint();
+        } catch (error) {
+          state.notice = error.message;
+          state.view = "list";
+          state.room = null;
+          state.roomId = null;
+          await refreshList();
+        }
+      }
+
+      async function uploadMap(file) {
+        state.busy = true;
+        try {
+          const name = file.name.replace(/\.[^.]+$/, "") || file.name;
+          const created = await api("/maps", {
+            method: "POST",
+            body: { name, fileName: file.name, bytes: file.size },
+          });
+          const put = await fetch(created.uploadUrl, {
+            method: "PUT",
+            headers: { "content-type": "application/octet-stream" },
+            body: file,
+          });
+          if (!put.ok) throw new Error("Plik mapy nie wszedł do magazynu.");
+          state.dialog = null;
+          state.notice = "Mapa „" + name + "” jest na liście przy tworzeniu gry.";
+          await refreshList();
+        } catch (error) {
+          state.notice = error.message;
+          paint();
+        } finally {
+          state.busy = false;
+        }
+      }
+
+      async function createGame(name, mapId, slots) {
+        try {
+          const data = await api("/lobbies", { method: "POST", body: { name, mapId, slots } });
+          state.dialog = null;
+          enterRoom(data.lobby);
+        } catch (error) {
+          state.notice = error.message;
+          paint();
+        }
+      }
+
+      async function joinGame(id) {
+        if (!id) {
           state.notice = "Najpierw wybierz grę z listy.";
           paint();
           return;
         }
-        const name = playerName(user);
-        normalizeGame(game);
-        if (!game.players.some((player) => player.name === name)) {
-          if (game.players.length >= game.slots) {
-            state.notice = "Brak wolnego miejsca.";
-            state.selectedId = game.id;
-            paint();
-            return;
-          }
-          game.players.push({
-            name,
-            ready: false,
-            race: "Losowa",
-            color: COLORS[game.players.length % COLORS.length],
-            team: (game.players.length % 2) + 1,
-          });
-          game.roomChat.push({ from: "Gra", text: name + " dołączył." });
-          persist();
-          say("Kanał", name + " dołączył do " + game.name + ".");
+        try {
+          const data = await api("/lobbies/" + encodeURIComponent(id) + "/join", { method: "POST", body: {} });
+          enterRoom(data.lobby);
+        } catch (error) {
+          state.notice = error.message;
+          paint();
         }
-        state.selectedId = game.id;
-        state.roomId = game.id;
+      }
+
+      function enterRoom(lobby) {
+        state.room = lobby;
+        state.roomId = lobby.id;
+        state.selectedId = lobby.id;
         state.view = "room";
         state.dialog = null;
         state.notice = "";
         paint();
+        armCountdown();
       }
 
-      function leaveGame() {
-        const game = state.games.find((item) => item.id === state.roomId);
-        const name = playerName(user);
-        stopCountdown();
-        if (game) {
-          normalizeGame(game);
-          if (game.players.some((player) => player.name === name)) {
-            if (game.host === name) {
-              state.games = state.games.filter((item) => item.id !== game.id);
-              say("Kanał", name + " zamknął grę " + game.name + ".");
-            } else {
-              game.players = game.players.filter((player) => player.name !== name);
-              say("Kanał", name + " opuścił " + game.name + ".");
-            }
-            persist();
+      async function leaveGame() {
+        if (state.roomId) {
+          try {
+            await api("/lobbies/" + encodeURIComponent(state.roomId) + "/leave", { method: "POST", body: {} });
+          } catch (error) {
+            state.notice = error.message;
           }
         }
         state.view = "list";
+        state.room = null;
         state.roomId = null;
-        state.notice = "";
-        paint();
+        clearInterval(countTimer);
+        await refreshList();
+      }
+
+      async function setReady(ready) {
+        try {
+          const data = await api("/lobbies/" + encodeURIComponent(state.roomId) + "/ready", {
+            method: "POST",
+            body: { ready },
+          });
+          state.room = data.lobby;
+          paint();
+        } catch (error) {
+          state.notice = error.message;
+          paint();
+        }
+      }
+
+      async function cycleRace(current) {
+        const next = RACES[(RACES.indexOf(current) + 1) % RACES.length];
+        try {
+          const data = await api("/lobbies/" + encodeURIComponent(state.roomId) + "/race", {
+            method: "POST",
+            body: { race: next },
+          });
+          state.room = data.lobby;
+          paint();
+        } catch (error) {
+          state.notice = error.message;
+          paint();
+        }
+      }
+
+      async function startGame() {
+        try {
+          const data = await api("/lobbies/" + encodeURIComponent(state.roomId) + "/start", { method: "POST", body: {} });
+          state.room = data.lobby;
+          paint();
+          armCountdown();
+        } catch (error) {
+          state.notice = error.message;
+          paint();
+        }
+      }
+
+      async function sendChannel(text) {
+        try {
+          const data = await api("/channel", { method: "POST", body: { text } });
+          state.chat = data.chat || [];
+          paint();
+        } catch (error) {
+          state.notice = error.message;
+          paint();
+        }
+      }
+
+      async function sendRoom(text) {
+        try {
+          const data = await api("/lobbies/" + encodeURIComponent(state.roomId) + "/chat", {
+            method: "POST",
+            body: { text },
+          });
+          state.room = data.lobby;
+          paint();
+        } catch (error) {
+          state.notice = error.message;
+          paint();
+        }
+      }
+
+      function armCountdown() {
+        clearInterval(countTimer);
+        if (!state.room || state.room.status !== "counting") return;
+        countTimer = setInterval(() => {
+          if (!state.room || state.view !== "room") return;
+          if (state.room.status === "counting" && Date.now() >= state.room.countdownEndsAt) {
+            refreshRoom();
+            return;
+          }
+          paint();
+        }, 500);
+      }
+
+      function mapName(id) {
+        const found = state.maps.find((map) => map.id === id);
+        return found ? found.name : "Nieznana mapa";
       }
 
       paint();
+      refreshList();
+      pollTimer = setInterval(() => {
+        if (stopped) return;
+        if (state.view === "room") refreshRoom().then(armCountdown);
+        else refreshList();
+      }, 2000);
+      beatTimer = setInterval(() => {
+        if (stopped || state.view !== "room" || !state.roomId) return;
+        api("/lobbies/" + encodeURIComponent(state.roomId) + "/heartbeat", { method: "POST", body: {} }).catch(() => {});
+      }, 30000);
+      window.addEventListener("pagehide", stopTimers, { once: true });
     },
   };
+
+  function playerName(user) {
+    const email = user.email || "gracz";
+    const name = email.split("@")[0];
+    return name.slice(0, 16) || "gracz";
+  }
 
   function el(tag, className, text) {
     const node = document.createElement(tag);

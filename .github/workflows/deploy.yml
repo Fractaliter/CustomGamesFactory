@@ -51,3 +51,9 @@ jobs:
         run: |
           aws s3 sync apps/web "s3://customgamesfactory-web-000475613569" --delete --cache-control "no-cache"
           aws cloudfront create-invalidation --distribution-id E3J785N4DLVDWF --paths "/*"
+      - name: Publish lobby Lambda
+        run: |
+          cd apps/api
+          npm install --omit=dev
+          zip -r function.zip index.js package.json node_modules
+          aws lambda update-function-code --function-name customgamesfactory-lobby --zip-file fileb://function.zip
