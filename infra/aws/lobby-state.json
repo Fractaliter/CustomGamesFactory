@@ -1,0 +1,8 @@
+{
+  "region": "eu-central-1",
+  "table": "customgamesfactory-lobby",
+  "function": "customgamesfactory-lobby",
+  "apiId": "xapjwarex1",
+  "apiEndpoint": "https://xapjwarex1.execute-api.eu-central-1.amazonaws.com",
+  "distributionId": "E3J785N4DLVDWF"
+}

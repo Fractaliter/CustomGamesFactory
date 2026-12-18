@@ -5,4 +5,7 @@ Thumbs.db
 .env.*
 *.pem
 __pycache__/
+apps/api/node_modules/
+apps/api/function.zip
+infra/aws/.tmp-*
 
