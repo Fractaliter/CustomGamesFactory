@@ -3,7 +3,7 @@
 Public brand: **Custom Games Factory**.  
 Credit: provided by **ZróbPostęp**.
 
-Custom games in the Warcraft III sense: a mode template, a map, 3D models, one pack, a lobby, and a client that runs the pack without a rebuild. Main view is third-person 3D. Isometric strategy is a separate mode. Models are generated with Tripo, then stored as validated packs.
+Custom games in the Warcraft III sense. This repo is the website: browse maps, see open games, sign in, and host a room. The match client, probably Unity, will live in another repo. First mode is isometric strategy. Third-person 3D comes later. Packs are data, addressed by hash.
 
 ## Open in Cursor
 
@@ -19,12 +19,13 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `packages/pack-schema` | Manifest schema |
 | `infra/aws` | Planned S3 and CloudFront layout |
 | `assets/brand` | Logo and banner with the corner credit |
+| `docs/decyzje.md` | Locked decisions, feature slices, and the architecture review |
 | `docs/architecture.md` | File-hosting architecture |
 | `docs/strona.md` | Website as the catalog and lobby server; game client is another repo |
 | `docs/jak-to-dziala.md` | How a pack, lobby, and Tripo job fit together |
 | `docs/logowanie.md` | Cognito sign-in for the site and the future game |
 | `docs/research-similar.md` | Research of similar platforms |
-| `docs/publish-domena-pl.md` | Temporary hosting notes until the domain moves to AWS |
+| `docs/publish-domena-pl.md` | Old notes for a registrar host. The domain is on CloudFront now |
 
 ## Live landing
 

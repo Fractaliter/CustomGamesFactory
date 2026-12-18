@@ -44,7 +44,7 @@ Kolejność, w jakiej mają zacząć działać:
 2. **Mapy.** Lista oficjalnych map strategii: nazwa, rodzaj gry, rozmiar, hash, podgląd. Na start dwie, złożone przez nas.
 3. **Mapa.** Jedna karta. Przycisk „Hostuj” dla zalogowanego. Niezalogowany widzi „Zaloguj, żeby hostować”.
 4. **Otwarte gry.** Nazwa pokoju, mapa, miejsca, gospodarz. Wejście w pokój.
-5. **Pokój.** Kto siedzi, jaka mapa, hash. Przycisk „Graj” otwiera klienta albo mówi, że klient jeszcze nie jest podłączony.
+5. **Pokój.** Gospodarz, mapa, hash. Liczby graczy w meczu jeszcze nie ma: API nie zapisuje dołączenia do rozgrywki. Przycisk „Graj” otwiera klienta albo mówi, że klient jeszcze nie jest podłączony.
 6. **Konto.** E-mail z Cognito i wylogowanie.
 
 Edytora mapy na tych ekranach nie ma. To ustalenie: najpierw oficjalne mapy.

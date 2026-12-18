@@ -98,7 +98,7 @@ packs/{sha256}/preview.png
 
 `manifest.hash` jest hashem kanonicznej treści, nie hashem losowego zipa z innym porządkiem plików. Do skrótu wchodzą posortowane ścieżki i bajty, razem z `preview.png`. Zmiana obrazka to nowa paczka.
 
-Logika v1 to `logic.json`: zamknięty graf czasowników, jak w HeavenFall (`set_mode`, `set_score_limit`, `start_match`, `spawn_catalog`, `announce`). Bez Lua i bez C#. glTFast ładuje geometrię, nie skrypt.
+Logika v1 to `logic.json`: zamknięty graf czasowników, bez Lua i bez C#. Zestawu czasowników strategii jeszcze nie ma. Nie kopiujemy grafu z areny HeavenFall. glTFast ładuje geometrię, nie skrypt.
 
 ## Gate
 
@@ -189,13 +189,15 @@ API i worker stoją osobno od statycznego landingu. Klucz Tripo jest sekretem wo
 
 ## Kolejność
 
-1. Jedna oficjalna mapa strategii: teren, starty, katalog jednostek, `view: isometric`, hash, URL na dystrybucji paczek.
-2. Klient: ściągnij po hashu, sprawdź hash, pokaż mapę z góry, daj zaznaczyć jednostkę i wydać rozkaz.
-3. Lista lobby. Join ściąga paczkę, jeśli jej nie ma.
-4. Drugi oficjalny tryb na tym samym silniku strategii, żeby sprawdzić, że szablon nie jest jedną mapą.
-5. Dopiero tu wraca dyskusja edytora albo uploadu.
-6. Worker, gate i Tripo, gdy autor ma dokładać własne modele.
-7. Szablon `action3d`.
+Najpierw ta strona, według `docs/strona.md`: katalog, konto, pokój, adres `/play/{id}`.
+
+Klient gry, w osobnym repozytorium, dochodzi gdy ten adres ma co otworzyć:
+
+1. Ściągnij paczkę po hashu, sprawdź hash, pokaż mapę z góry, daj zaznaczyć jednostkę i wydać rozkaz.
+2. Druga oficjalna mapa na tym samym silniku strategii.
+3. Edytor albo upload.
+4. Worker, gate i Tripo, gdy autor dokłada własne modele.
+5. Szablon `action3d`.
 
 ## Ustalenia z 18 grudnia 2026
 

@@ -2,7 +2,7 @@
 
 Cel: serwer hostuje **paczki** map i modeli. Klient gry pobiera paczkę po hashu i uruchamia ją bez rebuildu. Modele 3D powstają w Tripo, potem przechodzą gate i lądują w magazynie plików.
 
-AWS jest hostingiem. Landing stoi na CloudFront: `https://d3kx4hhrk7gu0z.cloudfront.net`, a od 18 grudnia 2026 także na `https://customgamesfactory.com` i `https://www.customgamesfactory.com`. Magazyn paczek: `https://dcebka9tigz8y.cloudfront.net`. Jak paczka, lobby i Tripo mają się łączyć: `docs/jak-to-dziala.md`.
+AWS jest hostingiem. Landing stoi na CloudFront: `https://d3kx4hhrk7gu0z.cloudfront.net`, a od 18 grudnia 2026 także na `https://customgamesfactory.com` i `https://www.customgamesfactory.com`. Magazyn paczek: `https://dcebka9tigz8y.cloudfront.net`. Jak paczka, lobby i Tripo mają się łączyć: `docs/jak-to-dziala.md`. Strona jako katalog: `docs/strona.md`. Decyzje i funkcje: `docs/decyzje.md`.
 
 ## Monorepo
 
