@@ -11,6 +11,7 @@ Region: `eu-central-1`.
 | Packs CloudFront | `EZTTEB8J8AFUI` → `https://dcebka9tigz8y.cloudfront.net` |
 | Cognito pool | `customgamesfactory` / `eu-central-1_NorRzV51K` |
 | Cognito web client | `57849qaieocpv5h984nuh6qc84` |
+| Cognito game client | `pg5rlljpurihvkqkbsoe6don0` |
 | Managed login | `https://customgamesfactory.auth.eu-central-1.amazoncognito.com` |
 | GitHub deploy role | `customgamesfactory-github-deploy` |
 

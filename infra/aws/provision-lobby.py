@@ -19,6 +19,8 @@ API_NAME = "customgamesfactory-lobby"
 UPLOADS = f"customgamesfactory-uploads-{ACCOUNT}"
 USER_POOL = "eu-central-1_NorRzV51K"
 CLIENT_ID = "57849qaieocpv5h984nuh6qc84"
+GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0"
+JWT_AUDIENCE = [CLIENT_ID, GAME_CLIENT_ID]
 DIST_ID = "E3J785N4DLVDWF"
 FUNCTION_EDGE = "customgamesfactory-web-viewer"
 VIEWER = Path(__file__).resolve().parent / "edge" / "viewer-request.js"
@@ -264,10 +266,22 @@ def ensure_api(function_arn):
             "--identity-source", "$request.header.Authorization",
             "--jwt-configuration",
             json.dumps({
-                "Audience": [CLIENT_ID],
+                "Audience": JWT_AUDIENCE,
                 "Issuer": f"https://cognito-idp.{REGION}.amazonaws.com/{USER_POOL}",
             }),
         )
+    elif set(authorizer.get("JwtConfiguration", {}).get("Audience") or []) != set(JWT_AUDIENCE):
+        authorizer = aws_json(
+            "apigatewayv2", "update-authorizer",
+            "--api-id", api_id,
+            "--authorizer-id", authorizer["AuthorizerId"],
+            "--jwt-configuration",
+            json.dumps({
+                "Audience": JWT_AUDIENCE,
+                "Issuer": f"https://cognito-idp.{REGION}.amazonaws.com/{USER_POOL}",
+            }),
+        )
+        print("authorizer audience updated")
     authorizer_id = authorizer["AuthorizerId"]
 
     wanted = {
