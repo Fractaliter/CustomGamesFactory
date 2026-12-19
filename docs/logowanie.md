@@ -98,7 +98,7 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 
 1. Pula `customgamesfactory`, klient `web` i klient `game` w `eu-central-1`, oba bez client secret. Authorizer HTTP API `xapjwarex1` przyjmuje token obu klientów.
 2. Domena managed login `https://customgamesfactory.auth.eu-central-1.amazoncognito.com`.
-3. Przyciski na landingu, `/callback`, `/account`, wylogowanie i usunięcie konta.
+3. Przyciski na landingu, `/callback`, `/account`, `/resources`, wylogowanie i usunięcie konta.
 4. Lokalny test: `docker compose up --build`, potem `http://localhost:8088`.
 5. Push na `main` wgrywa `apps/web` na S3 i czyści cache CloudFront.
 6. Klient `game` wraca na lokalne porty CGFClient: 17890, a gdy ten jest zajęty, 8088.

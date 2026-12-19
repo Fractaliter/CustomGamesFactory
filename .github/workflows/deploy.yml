@@ -29,6 +29,12 @@ jobs:
           curl -fsS http://127.0.0.1:8088/account | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/play/g-demo | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/admin | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/resources | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/resources"
+          curl -fsS http://127.0.0.1:8088/models/bonebeast.glb -o /tmp/bonebeast.glb
+          curl -fsS http://127.0.0.1:8088/models/cyclops.glb -o /tmp/cyclops.glb
+          head -c 4 /tmp/cyclops.glb | grep -q "glTF"
+          head -c 4 /tmp/bonebeast.glb | grep -q "glTF"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "code_challenge_method"
           curl -fsS http://127.0.0.1:8088/admin.js | grep -q "Panel fabryki"
           curl -fsS http://127.0.0.1:8088/config.js | grep -q "CGF_AUTH"

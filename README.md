@@ -27,6 +27,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `docs/jak-to-dziala.md` | How a pack, lobby, and Tripo job fit together |
 | `docs/logowanie.md` | Cognito sign-in for the site and the future game |
 | `docs/admin.md` | First admin workshop at `/admin` |
+| `docs/resources.md` | Signed-in factory models at `/resources` |
 | `docs/research-similar.md` | Research of similar platforms |
 | `docs/publish-domena-pl.md` | Old notes for a registrar host. The domain is on CloudFront now |
 

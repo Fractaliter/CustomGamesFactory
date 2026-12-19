@@ -26,7 +26,7 @@ To nie są sprzeczności w tekście. To dziury w projekcie.
 1. **Pokój jest duchem.** Nazwany ulotnym, ale nic go nie wygasa. Gospodarz zamyka kartę i pokój zostaje na liście. Pole „zajęte” jest w odpowiedzi API, a żadne wywołanie go nie zapisuje.
 2. **Dwóch gospodarzy.** Ten, kto klika „Hostuj” na stronie, nie jest automatycznie tym, kto liczy mecz w Unity. Odejście jednego nie mówi, co dzieje się z drugim.
 3. **Nie da się jeszcze złożyć mapy strategii.** Schemat manifestu nie opisuje terenu, ścieżek, startów ani jednostek. Czasowniki logiki są świadomie puste. Dwie oficjalne mapy nie mają z czego powstać. Gate „da się wystartować mecz” wymaga klienta, którego nie ma.
-4. **Ścieżki strony na S3.** `/callback`, `/play/{id}` i `/mapy` zwrócą 404, dopóki CloudFront nie przepisze ich na `index.html`. Apex i `www` to dwa hosty: `sessionStorage` i powrót z logowania nie przechodzą między nimi. Potrzebny jest jeden adres kanoniczny.
+4. **Ścieżki strony na S3.** `/callback`, `/play/{id}` i `/maps` zwrócą 404, dopóki CloudFront nie przepisze ich na `index.html`. Apex i `www` to dwa hosty: `sessionStorage` i powrót z logowania nie przechodzą między nimi. Potrzebny jest jeden adres kanoniczny.
 5. **Publikacja oficjalnej paczki nie ma drogi.** Worker jest później. Nikt nie jest opisany jako ten, kto liczy hash, wgrywa pliki i wstawia rekord do DynamoDB. Reguła „rekord dopiero, gdy plik leży na CloudFront” nie ma sprawdzenia.
 6. **Lista gier da się zalać.** Każdy zalogowany może zakładać pokoje bez limitu.
 7. **Pięć dokumentów mówi to samo.** README, `architecture.md`, `jak-to-dziala.md`, `strona.md`, `logowanie.md` i ten plik. Raz już się rozjechały w tym PR. Kolejna zmiana decyzji znowu zostanie w jednym z nich.
@@ -52,6 +52,7 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 | 11 | Bajty mapy idą z CloudFront paczek. API niesie hash, nie plik. |
 | 12 | Tripo woła tylko worker i od razu kopiuje GLB do naszego bucketa. Nie jest potrzebne do pierwszych map. |
 | 13 | Znak towarowy i patent formatu są na później. |
+| 14 | Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Etykieta menu może zostać po polsku. |
 
 ## Funkcje
 

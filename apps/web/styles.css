@@ -334,6 +334,42 @@ body.bnet-mode main {
 .bnet-mapcard .bnet-dialog-actions { flex-wrap: wrap; }
 .bnet-notice { color: #e7d7a8; padding-top: 12px; }
 
+body.resources-mode main {
+  display: block;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 24px 16px 40px;
+  text-align: left;
+}
+.resources {
+  max-width: 960px;
+  margin: 0 auto;
+  display: grid;
+  gap: 12px;
+}
+.resources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+.resources-card {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid #2a2622;
+  text-decoration: none;
+}
+.resources-canvas {
+  display: block;
+  width: 100%;
+  height: min(62vh, 520px);
+  background: #12100e;
+  border: 1px solid #2a2622;
+  touch-action: none;
+}
+.resources-gate { margin: 48px auto; text-align: center; }
+.resources-gate button { margin: 0 6px; }
+
 body.admin-mode {
   background: #0b0a09;
   font-family: Georgia, "Times New Roman", serif;
