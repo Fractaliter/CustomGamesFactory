@@ -29,6 +29,10 @@ jobs:
           curl -fsS http://127.0.0.1:8088/account | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/play/g-demo | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/admin | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/klient | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
+          curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
+          curl -fsS http://127.0.0.1:8088/pobierz/klient.json | grep -q "\"required\""
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "code_challenge_method"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "Sprawdź dostępność"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "/account/nickname"
@@ -54,7 +58,8 @@ jobs:
           aws-region: eu-central-1
       - name: Publish apps/web
         run: |
-          aws s3 sync apps/web "s3://customgamesfactory-web-000475613569" --delete --cache-control "no-cache"
+          aws s3 sync apps/web "s3://customgamesfactory-web-000475613569" --delete --exclude "pobierz/*" --cache-control "no-cache"
+          aws s3 cp downloads/klient.json "s3://customgamesfactory-web-000475613569/pobierz/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8"
           aws cloudfront create-invalidation --distribution-id E3J785N4DLVDWF --paths "/*"
       - name: Publish lobby Lambda
         run: |

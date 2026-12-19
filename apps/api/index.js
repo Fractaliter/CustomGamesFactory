@@ -12,6 +12,10 @@ const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
 const COUNTDOWN_MS = 5000;
+const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
+const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/pobierz/klient.json";
+const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.6.0";
+const INSTALLER_URL = "https://customgamesfactory.com/pobierz/CGFClient-Setup.exe";
 const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
 const RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
 
@@ -48,20 +52,38 @@ exports.handler = async (event) => {
 
     if (method === "POST" && path === "/api/maps") fail(400, "Gracz jeszcze nie wgrywa map. Na półce są dwie oficjalne.");
     if (method === "POST" && path === "/api/channel") return reply(200, await sayChannel(user, body));
-    if (method === "POST" && path === "/api/lobbies") return reply(200, await createLobby(user, body));
+    if (method === "POST" && path === "/api/lobbies") {
+      await requireCurrentGameClient(event, claims);
+      return reply(200, await createLobby(user, body));
+    }
 
     const roomMatch = path.match(/^\/api\/lobbies\/([^/]+)(?:\/([^/]+))?$/);
     if (roomMatch) {
       const id = decodeURIComponent(roomMatch[1]);
       const action = roomMatch[2] || "";
       if (method === "GET" && !action) return reply(200, { lobby: await readLobby(id, user) });
-      if (method === "POST" && action === "join") return reply(200, { lobby: await joinLobby(id, user) });
+      if (method === "POST" && action === "join") {
+        await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await joinLobby(id, user) });
+      }
       if (method === "POST" && action === "leave") return reply(200, await leaveLobby(id, user));
-      if (method === "POST" && action === "ready") return reply(200, { lobby: await setReady(id, user, body) });
-      if (method === "POST" && action === "race") return reply(200, { lobby: await setRace(id, user, body) });
+      if (method === "POST" && action === "ready") {
+        await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await setReady(id, user, body) });
+      }
+      if (method === "POST" && action === "race") {
+        await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await setRace(id, user, body) });
+      }
       if (method === "POST" && action === "chat") return reply(200, { lobby: await sayRoom(id, user, body) });
-      if (method === "POST" && action === "start") return reply(200, { lobby: await startLobby(id, user) });
-      if (method === "POST" && action === "heartbeat") return reply(200, { lobby: await heartbeat(id, user) });
+      if (method === "POST" && action === "start") {
+        await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await startLobby(id, user) });
+      }
+      if (method === "POST" && action === "heartbeat") {
+        await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await heartbeat(id, user) });
+      }
     }
 
     return reply(400, { error: "Nieznana ścieżka." });
@@ -73,6 +95,70 @@ exports.handler = async (event) => {
 
 async function identity(claims) {
   return { sub: claims.sub, name: await displayName(ddb, TABLE, claims) };
+}
+
+function header(event, name) {
+  const headers = event.headers || {};
+  const want = String(name || "").toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === want) return headers[key];
+  }
+  return "";
+}
+
+function parseVersion(value) {
+  const match = String(value || "").trim().match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function isAtLeast(current, required) {
+  const have = parseVersion(current);
+  const need = parseVersion(required);
+  if (!have || !need) return false;
+  for (let i = 0; i < 3; i += 1) {
+    if (have[i] > need[i]) return true;
+    if (have[i] < need[i]) return false;
+  }
+  return true;
+}
+
+function isGameClient(claims) {
+  const aud = claims && (claims.aud || claims.client_id);
+  if (Array.isArray(aud)) return aud.includes(GAME_CLIENT_ID);
+  return aud === GAME_CLIENT_ID;
+}
+
+let manifestCache = { at: 0, required: "", installer: INSTALLER_URL };
+
+async function requiredClient() {
+  if (Date.now() - manifestCache.at < 30000 && manifestCache.required) return manifestCache;
+  try {
+    const response = await fetch(CLIENT_MANIFEST_URL, { cache: "no-store" });
+    const data = await response.json();
+    if (data && data.app === "CGFClient" && data.required) {
+      manifestCache = {
+        at: Date.now(),
+        required: String(data.required),
+        installer: data.installer || INSTALLER_URL,
+      };
+      return manifestCache;
+    }
+  } catch (error) {
+  }
+  manifestCache = { at: Date.now(), required: CLIENT_REQUIRED_FALLBACK, installer: INSTALLER_URL };
+  return manifestCache;
+}
+
+async function requireCurrentGameClient(event, claims) {
+  if (!isGameClient(claims)) return;
+  const required = await requiredClient();
+  const version = header(event, "x-cgf-client-version");
+  if (isAtLeast(version, required.required)) return;
+  const error = new Error("Wymagana jest nowa wersja CGFClient. Pobierz instalator: " + required.installer);
+  error.status = 426;
+  error.extra = { installer: required.installer, required: required.required };
+  throw error;
 }
 
 function parseBody(event) {

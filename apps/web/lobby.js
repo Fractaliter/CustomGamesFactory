@@ -212,6 +212,9 @@
           actions.append(button("Wejdź do gry", () => {
             window.location.href = "/play/" + encodeURIComponent(game.id);
           }));
+          actions.append(button("Uruchom CGFClient", () => {
+            if (window.CGFClient) window.CGFClient.launch(game.id);
+          }));
         }
         actions.append(button("Opuść grę", leaveGame));
         mapCard.append(actions);
@@ -227,6 +230,9 @@
           button("Utwórz grę", openCreate),
           button("Dołącz", () => joinGame(state.selectedId)),
           button("Odśwież", () => refreshList()),
+          button("Uruchom CGFClient", () => {
+            if (window.CGFClient) window.CGFClient.launch();
+          }),
         );
         const note = el("p", "bnet-status", state.notice || statusLine());
         const dock = el("div", "bnet-dock");

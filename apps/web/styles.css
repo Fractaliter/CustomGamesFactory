@@ -75,6 +75,27 @@ img.logo {
   font: inherit;
 }
 .account-nick button { justify-self: start; }
+.client-gate {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  max-width: 28rem;
+  padding: 16px 18px;
+  border: 1px solid #c4b49a;
+  background: #161310;
+  text-align: left;
+}
+.client-gate h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+.client-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
 
 body.bnet-mode {
   background: #07080b;
