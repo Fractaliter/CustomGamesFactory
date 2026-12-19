@@ -38,13 +38,14 @@ Region API i tabel: `eu-central-1`, to samo konto `000475613569`.
 
 ## Adresy
 
-Ścieżka w URL jest zawsze po angielsku. Napis na przycisku może być po polsku. Przykład: menu **Zasoby** prowadzi na `/resources`, nie na `/zasoby`.
+Ścieżka w URL jest zawsze po angielsku. Napis na przycisku może być po polsku. Przykład: menu **Zasoby** prowadzi na `/resources`, nie na `/zasoby`. Pobranie klienta jest pod `/download`. Stare `/pobierz` przekierowuje na `/download`.
 
 | Adres | Ekran |
 |-------|--------|
 | `/` | Start |
 | `/lobby` | Kanał gier |
 | `/resources` | Zasoby, po zalogowaniu |
+| `/download` | Instalator CGFClient |
 | `/account` | Konto |
 | `/admin` | Panel admina |
 | `/callback` | Powrót z Cognito |

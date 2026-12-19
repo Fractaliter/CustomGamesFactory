@@ -52,7 +52,7 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 | 11 | Bajty mapy idą z CloudFront paczek. API niesie hash, nie plik. |
 | 12 | Tripo woła tylko worker i od razu kopiuje GLB do naszego bucketa. Nie jest potrzebne do pierwszych map. |
 | 13 | Znak towarowy i patent formatu są na później. |
-| 14 | Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Etykieta menu może zostać po polsku. |
+| 14 | Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Pobranie klienta ma adres `/download`. Etykieta menu może zostać po polsku. Stare `/pobierz` przekierowuje na `/download`. |
 
 ## Funkcje
 

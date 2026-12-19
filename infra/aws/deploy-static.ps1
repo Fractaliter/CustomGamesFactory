@@ -159,9 +159,10 @@ $versioning = Join-Path $env:TEMP "cgf-packs-versioning.json"
 Write-JsonFile $versioning '{"Status":"Enabled"}'
 Invoke-Aws s3api put-bucket-versioning --bucket $PacksBucket --versioning-configuration "file://$versioning" | Out-Null
 
-Invoke-Aws s3 sync $WebRoot "s3://$WebBucket" --delete --exclude "pobierz/*" --cache-control "no-cache" | Out-Null
+Invoke-Aws s3 sync $WebRoot "s3://$WebBucket" --delete --exclude "pobierz/*" --exclude "download/*" --cache-control "no-cache" | Out-Null
+Invoke-Aws s3 cp "s3://$WebBucket/pobierz/" "s3://$WebBucket/download/" --recursive --cache-control "no-cache" | Out-Null
 $Manifest = Join-Path $Root "downloads\klient.json"
-Invoke-Aws s3 cp $Manifest "s3://$WebBucket/pobierz/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8" | Out-Null
+Invoke-Aws s3 cp $Manifest "s3://$WebBucket/download/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8" | Out-Null
 
 $webOac = Get-OacId "customgamesfactory-web"
 $packsOac = Get-OacId "customgamesfactory-packs"

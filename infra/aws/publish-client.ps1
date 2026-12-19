@@ -1,5 +1,5 @@
-﻿# Uploads the Windows installer and klient.json to the landing bucket under pobierz/.
-# Does not sync apps/web and does not delete other site files.
+﻿# Uploads the Windows installer and klient.json to the landing bucket under download/.
+# Does not sync apps/web and does not delete other site files, including pobierz/.
 
 param(
     [Parameter(Mandatory = $true)][string]$Installer
@@ -24,18 +24,18 @@ $hash = (Get-FileHash -Algorithm SHA256 -Path $InstallerPath).Hash.ToLowerInvari
 $size = (Get-Item $InstallerPath).Length
 $manifest.sha256 = $hash
 $manifest.size = $size
-$manifest.installer = "/pobierz/CGFClient-Setup-$version.exe"
+$manifest.installer = "/download/CGFClient-Setup-$version.exe"
 $uploadManifest = Join-Path $env:TEMP "cgf-klient.json"
 $json = $manifest | ConvertTo-Json -Compress
 [System.IO.File]::WriteAllText($uploadManifest, $json + "`n")
 
-aws s3 cp $InstallerPath "s3://$WebBucket/pobierz/CGFClient-Setup-$version.exe" --cache-control "no-cache" --content-type "application/octet-stream"
+aws s3 cp $InstallerPath "s3://$WebBucket/download/CGFClient-Setup-$version.exe" --cache-control "no-cache" --content-type "application/octet-stream"
 if ($LASTEXITCODE -ne 0) { throw "upload versioned installer failed" }
-aws s3 cp $InstallerPath "s3://$WebBucket/pobierz/CGFClient-Setup.exe" --cache-control "no-cache" --content-type "application/octet-stream"
+aws s3 cp $InstallerPath "s3://$WebBucket/download/CGFClient-Setup.exe" --cache-control "no-cache" --content-type "application/octet-stream"
 if ($LASTEXITCODE -ne 0) { throw "upload installer failed" }
-aws s3 cp $uploadManifest "s3://$WebBucket/pobierz/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8"
+aws s3 cp $uploadManifest "s3://$WebBucket/download/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8"
 if ($LASTEXITCODE -ne 0) { throw "upload manifest failed" }
-aws cloudfront create-invalidation --distribution-id E3J785N4DLVDWF --paths "/pobierz/*"
+aws cloudfront create-invalidation --distribution-id E3J785N4DLVDWF --paths "/download/*" "/pobierz/*"
 if ($LASTEXITCODE -ne 0) { throw "invalidation failed" }
 
 Write-Host "published $version $hash $size"

@@ -27,6 +27,31 @@ function handler(event) {
   }
 
   var uri = request.uri;
+  if (uri === "/pobierz" || uri.indexOf("/pobierz/") === 0) {
+    var downloadPath = uri === "/pobierz" ? "/download/" : "/download/" + uri.substring("/pobierz/".length);
+    var downloadLocation = "https://customgamesfactory.com" + downloadPath;
+    var downloadQuery = request.querystring;
+    var downloadParts = [];
+    for (var downloadKey in downloadQuery) {
+      if (!Object.prototype.hasOwnProperty.call(downloadQuery, downloadKey)) continue;
+      var downloadItem = downloadQuery[downloadKey];
+      if (downloadItem.multiValue) {
+        for (var downloadIndex = 0; downloadIndex < downloadItem.multiValue.length; downloadIndex++) {
+          downloadParts.push(encodeURIComponent(downloadKey) + "=" + encodeURIComponent(downloadItem.multiValue[downloadIndex].value));
+        }
+      } else if (downloadItem.value === "") {
+        downloadParts.push(encodeURIComponent(downloadKey));
+      } else {
+        downloadParts.push(encodeURIComponent(downloadKey) + "=" + encodeURIComponent(downloadItem.value));
+      }
+    }
+    if (downloadParts.length) downloadLocation += "?" + downloadParts.join("&");
+    return {
+      statusCode: 301,
+      statusDescription: "Moved Permanently",
+      headers: { location: { value: downloadLocation } }
+    };
+  }
   if (uri === "/api" || uri.indexOf("/api/") === 0) {
     return request;
   }
