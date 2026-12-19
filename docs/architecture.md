@@ -35,7 +35,7 @@ Tripo nie jest wołane z przeglądarki ani z klienta Unity. Worker zapisuje wyni
 
 | Magazyn | Zawartość | Dostęp |
 |---------|-----------|--------|
-| `customgamesfactory-web-000475613569` | `apps/web` | CloudFront `E3J785N4DLVDWF` |
+| `customgamesfactory-web-000475613569` | `apps/web` oraz `/pobierz/` z instalatorem CGFClient | CloudFront `E3J785N4DLVDWF` |
 | `customgamesfactory-uploads-000475613569` | surowy upload i wynik Tripo przed gate | prywatny, bez CloudFront |
 | `customgamesfactory-packs-000475613569` | zwalidowane paczki, klucz = hash | CloudFront `EZTTEB8J8AFUI` |
 | baza API | id, autor, hash, view, rozmiar, status | tylko API |
