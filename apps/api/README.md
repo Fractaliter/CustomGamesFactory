@@ -8,7 +8,7 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`. Push na `main` wgryw
 
 Ścieżki:
 
-- `GET /api/maps`, `GET /api/maps/{id}`
+- `GET /api/maps`, `GET /api/maps/{id}` — `two-camps` (Dwa obozy) jest teraz nieaktywna i nie wchodzi na listę
 - `POST /api/maps` odrzuca upload gracza, dopóki półka ma tylko dwie oficjalne paczki
 - `GET /api/lobbies`, `POST /api/lobbies`
 - `GET /api/lobbies/{id}` oraz `POST` `join`, `leave`, `ready`, `race`, `chat`, `start`, `heartbeat`
