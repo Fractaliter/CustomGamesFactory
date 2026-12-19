@@ -182,6 +182,12 @@
       channel.href = "/lobby";
       channel.className = "button primary";
       channel.textContent = "Kanał";
+      const client = document.createElement("button");
+      client.type = "button";
+      client.textContent = "Uruchom CGFClient";
+      client.addEventListener("click", () => {
+        if (window.CGFClient) window.CGFClient.launch();
+      });
       const account = document.createElement("a");
       account.href = "/account";
       account.className = "button";
@@ -190,7 +196,7 @@
       out.type = "button";
       out.textContent = "Wyloguj";
       out.addEventListener("click", signOut);
-      nav.append(email, channel, account, out);
+      nav.append(email, channel, client, account, out);
       return;
     }
     nav.innerHTML = "";
@@ -224,7 +230,47 @@
       enter.className = "button primary";
       enter.textContent = "Wejdź do kanału";
       app.append(enter);
+      const launch = document.createElement("button");
+      launch.type = "button";
+      launch.className = "primary";
+      launch.textContent = "Uruchom CGFClient";
+      launch.addEventListener("click", () => {
+        if (window.CGFClient) window.CGFClient.launch();
+      });
+      const install = document.createElement("a");
+      install.href = "/klient";
+      install.className = "button";
+      install.textContent = "Instalacja klienta";
+      app.append(launch, install);
     }
+  }
+
+  function renderClient() {
+    app.innerHTML = "";
+    const panel = document.createElement("div");
+    panel.className = "panel";
+    const title = document.createElement("h1");
+    title.textContent = "CGFClient";
+    const text = document.createElement("p");
+    text.textContent = "Klient Windows liczy mecz. Upload i hosting map zostają na tej stronie. Po zalogowaniu przycisk uruchamia zainstalowany klient na tym samym koncie Cognito.";
+    const steps = document.createElement("p");
+    steps.className = "muted";
+    steps.textContent = "Zainstaluj CGFClient-Setup.exe. Instalator nie wymaga administratora, rejestruje protokół cgfclient:// i kładzie klienta w %LOCALAPPDATA%\\CGFClient.";
+    panel.append(title, text, steps);
+    if (currentUser() && window.CGFClient) {
+      const launch = document.createElement("button");
+      launch.type = "button";
+      launch.className = "primary";
+      launch.textContent = "Uruchom CGFClient";
+      launch.addEventListener("click", () => window.CGFClient.launch());
+      panel.append(launch);
+    }
+    const home = document.createElement("a");
+    home.href = "/";
+    home.className = "button";
+    home.textContent = "Wróć na start";
+    panel.append(home);
+    app.append(panel);
   }
 
   function renderAccount() {
@@ -331,8 +377,18 @@
       hash.textContent = "Hash: " + map.hash;
       const status = document.createElement("p");
       status.textContent = lobby.status === "started"
-        ? "Pokój wskazuje na tę paczkę. Klient meczu nie jest podłączony."
+        ? "Pokój wystartował. Uruchom CGFClient na tym samym koncie, żeby wejść do meczu."
         : "Pokój jeszcze nie wystartował. Wróć do lobby i ustaw gotowość.";
+      const launch = document.createElement("button");
+      launch.type = "button";
+      launch.className = "primary";
+      launch.textContent = "Uruchom CGFClient";
+      launch.addEventListener("click", () => {
+        if (window.CGFClient) window.CGFClient.launch(lobbyId);
+      });
+      const hint = document.createElement("p");
+      hint.className = "muted";
+      hint.textContent = "Jeśli klient się nie otworzy, zainstaluj go ze strony /klient. Token konta nie idzie w adresie.";
       const manifest = document.createElement("a");
       manifest.href = map.previewUrl.replace(/preview\.png$/, "manifest.json");
       manifest.textContent = "Manifest paczki";
@@ -340,7 +396,8 @@
       back.href = "/lobby";
       back.className = "button";
       back.textContent = "Wróć do kanału";
-      panel.append(title, preview, mapName, view, hash, status, manifest, back);
+      panel.append(title, preview, mapName, view, hash, status, launch, hint, manifest, back);
+      if (window.CGFClient) window.CGFClient.launch(lobbyId);
       const beat = setInterval(() => {
         fetch(api + "/lobbies/" + encodeURIComponent(lobbyId) + "/heartbeat", {
           method: "POST",
@@ -418,6 +475,10 @@
     }
     if (path === "/admin") {
       renderAdmin();
+      return;
+    }
+    if (path === "/klient") {
+      renderClient();
       return;
     }
     renderHome();
