@@ -73,6 +73,8 @@ Pula użytkowników jest jedna. Klienci aplikacji są osobni, oba publiczne, oba
 
 Ten sam człowiek, ten sam `sub` w tokenie. Strona i gra nie mają osobnych kont. Po zalogowaniu na stronie przycisk uruchamia CGFClient. Klient nie dostaje tokenów strony: robi własne PKCE klientem `game` z `prompt=none`, korzystając z sesji managed login. Token nie wchodzi do `cgfclient://`.
 
+Kolejność startu: telefon dostaje komunikat i nie startuje gry. Na Windows brak klienta pokazuje pobranie z `/pobierz/`. Starsza wersja klienta musi się zaktualizować przed pokojem. Lista gier, pokój, utworzenie, dołączenie, gotowość i start są wspólne dla strony i klienta.
+
 Access token przyda się, gdy powstanie API. API Gateway sprawdzi go jako JWT wystawione przez tę pulę. Do tego czasu token tylko mówi stronie, jakiego e-maila pokazać.
 
 Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowany autor ma dostać krótki dostęp do wrzucenia pliku na S3, bez stałych kluczy AWS w grze.
@@ -100,7 +102,7 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 2. Domena managed login `https://customgamesfactory.auth.eu-central-1.amazoncognito.com`.
 3. Przyciski na landingu, `/callback`, `/account`, wylogowanie i usunięcie konta.
 4. Lokalny test: `docker compose up --build`, potem `http://localhost:8088`.
-5. Push na `main` wgrywa `apps/web` na S3 i czyści cache CloudFront.
+5. Push na `main` wgrywa `apps/web` na S3, zostawia prefiks `pobierz/` i czyści cache CloudFront. Instalator wgrywa `infra/aws/publish-client.ps1`.
 6. Klient `game` wraca na lokalne porty CGFClient: 17890, a gdy ten jest zajęty, 8088.
 
 ## Co zostaje

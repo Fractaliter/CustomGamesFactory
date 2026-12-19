@@ -257,13 +257,24 @@
     steps.className = "muted";
     steps.textContent = "Zainstaluj CGFClient-Setup.exe. Instalator nie wymaga administratora, rejestruje protokół cgfclient:// i kładzie klienta w %LOCALAPPDATA%\\CGFClient.";
     panel.append(title, text, steps);
-    if (currentUser() && window.CGFClient) {
-      const launch = document.createElement("button");
-      launch.type = "button";
-      launch.className = "primary";
-      launch.textContent = "Uruchom CGFClient";
-      launch.addEventListener("click", () => window.CGFClient.launch());
-      panel.append(launch);
+    if (window.CGFClient && window.CGFClient.isPhone()) {
+      const phone = document.createElement("p");
+      phone.textContent = window.CGFClient.phoneMessage;
+      panel.append(phone);
+    } else {
+      const download = document.createElement("a");
+      download.href = "/pobierz/CGFClient-Setup.exe";
+      download.className = "button primary";
+      download.textContent = "Pobierz CGFClient";
+      panel.append(download);
+      if (currentUser() && window.CGFClient) {
+        const launch = document.createElement("button");
+        launch.type = "button";
+        launch.className = "primary";
+        launch.textContent = "Uruchom CGFClient";
+        launch.addEventListener("click", () => window.CGFClient.launch());
+        panel.append(launch);
+      }
     }
     const home = document.createElement("a");
     home.href = "/";
@@ -388,7 +399,7 @@
       });
       const hint = document.createElement("p");
       hint.className = "muted";
-      hint.textContent = "Jeśli klient się nie otworzy, zainstaluj go ze strony /klient. Token konta nie idzie w adresie.";
+      hint.textContent = "Token konta nie idzie w adresie. Mapa zostaje na tej stronie.";
       const manifest = document.createElement("a");
       manifest.href = map.previewUrl.replace(/preview\.png$/, "manifest.json");
       manifest.textContent = "Manifest paczki";

@@ -263,7 +263,7 @@ def ensure_api(function_arn):
                     "http://localhost:8088",
                     "http://127.0.0.1:8088",
                 ],
-                "AllowHeaders": ["authorization", "content-type"],
+                "AllowHeaders": ["authorization", "content-type", "x-cgf-client-version"],
                 "AllowMethods": ["GET", "POST", "OPTIONS"],
             }),
         )
