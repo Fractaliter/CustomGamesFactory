@@ -61,6 +61,20 @@ img.logo {
 }
 .muted { color: #b7aea3; }
 .error { color: #e7a0a0; }
+.account-nick {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+  text-align: left;
+}
+.account-nick input {
+  background: #141210;
+  color: #f3efe8;
+  border: 1px solid #c4b49a;
+  padding: 8px 10px;
+  font: inherit;
+}
+.account-nick button { justify-self: start; }
 .client-gate {
   position: fixed;
   right: 16px;

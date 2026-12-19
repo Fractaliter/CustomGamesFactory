@@ -4,7 +4,7 @@ Jedno HTTP API, jedna Lambda `customgamesfactory-lobby`, jedna tabela DynamoDB `
 
 CloudFront `E3J785N4DLVDWF` kieruje `/api/*` na to API. Zapisy wymagają access tokena Cognito. Listy map, gier i czat kanału są publiczne.
 
-Wdrożenie zasobów: `python infra/aws/provision-lobby.py`.
+Wdrożenie zasobów: `python infra/aws/provision-lobby.py`. Push na `main` wgrywa kod Lambdy. Nowe trasy HTTP API, w tym `/api/account`, powstają przy ponownym uruchomieniu tego skryptu.
 
 Ścieżki:
 
@@ -13,6 +13,7 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`.
 - `GET /api/lobbies`, `POST /api/lobbies`
 - `GET /api/lobbies/{id}` oraz `POST` `join`, `leave`, `ready`, `race`, `chat`, `start`, `heartbeat`
 - `GET /api/channel`, `POST /api/channel`
+- `GET /api/account`, `GET /api/account/nickname`, `POST /api/account/nickname`, `POST /api/account/release`
 - `/api/admin/*` tylko dla grupy `admin` z MFA: użytkownicy, półka map, pokoje, klucze write-only, dziennik
 
 Pokój wygasa po 120 sekundach bez heartbeat. Lista sama odrzuca wygasłe rekordy. TTL tylko sprząta.
