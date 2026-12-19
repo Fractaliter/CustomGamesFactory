@@ -1,0 +1,414 @@
+const {
+  CognitoIdentityProviderClient,
+  AdminGetUserCommand,
+  AdminListGroupsForUserCommand,
+  ListUsersCommand,
+  AdminDisableUserCommand,
+  AdminEnableUserCommand,
+  AdminAddUserToGroupCommand,
+  AdminRemoveUserFromGroupCommand,
+  AdminSetUserMFAPreferenceCommand,
+  AdminUserGlobalSignOutCommand,
+} = require("@aws-sdk/client-cognito-identity-provider");
+const {
+  SecretsManagerClient,
+  DescribeSecretCommand,
+  CreateSecretCommand,
+  PutSecretValueCommand,
+} = require("@aws-sdk/client-secrets-manager");
+const {
+  QueryCommand,
+  PutCommand,
+  DeleteCommand,
+  UpdateCommand,
+  GetCommand,
+} = require("@aws-sdk/lib-dynamodb");
+
+const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
+const TABLE = process.env.TABLE_NAME;
+const KEYS = {
+  tripo: "customgamesfactory/tripo",
+  "ai-agent": "customgamesfactory/ai-agent",
+};
+
+const cognito = new CognitoIdentityProviderClient({});
+const secrets = new SecretsManagerClient({});
+
+function fail(status, message, extra) {
+  const error = new Error(message);
+  error.status = status;
+  if (extra) error.extra = extra;
+  throw error;
+}
+
+function groupsFromClaims(claims) {
+  const raw = claims["cognito:groups"];
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map(String);
+  const text = String(raw).trim();
+  if (text.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) return parsed.map(String);
+    } catch {
+      return [];
+    }
+  }
+  return text.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+function usernameOf(claims) {
+  return claims["cognito:username"] || claims.username || claims.sub;
+}
+
+async function requireAdmin(claims) {
+  if (!claims || !claims.sub) fail(401, "Wymagane logowanie.");
+  const username = usernameOf(claims);
+  let record;
+  try {
+    record = await cognito.send(new AdminGetUserCommand({
+      UserPoolId: USER_POOL,
+      Username: username,
+    }));
+  } catch {
+    fail(401, "Wymagane logowanie.");
+  }
+  const listed = await cognito.send(new AdminListGroupsForUserCommand({
+    UserPoolId: USER_POOL,
+    Username: username,
+  }));
+  const groups = (listed.Groups || []).map((item) => item.GroupName);
+  const claimGroups = groupsFromClaims(claims);
+  if (!groups.includes("admin") && !claimGroups.includes("admin")) {
+    fail(401, "Ta strona jest tylko dla administratora.");
+  }
+  if (!groups.includes("admin")) fail(401, "Ta strona jest tylko dla administratora.");
+  const mfa = record.UserMFASettingList || [];
+  if (!mfa.includes("SOFTWARE_TOKEN_MFA")) {
+    fail(401, "Admin wymaga MFA.", { mfaRequired: true });
+  }
+  if (record.Enabled === false) fail(401, "Konto jest zablokowane.");
+  const email = (record.UserAttributes || []).find((item) => item.Name === "email");
+  return {
+    sub: claims.sub,
+    username,
+    email: email ? email.Value : "",
+  };
+}
+
+async function writeAudit(ddb, actor, action, target) {
+  const at = Date.now();
+  const id = at.toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  await ddb.send(new PutCommand({
+    TableName: TABLE,
+    Item: {
+      pk: "AUDIT",
+      sk: String(at).padStart(16, "0") + "#" + id,
+      gsi1pk: "AUDIT",
+      gsi1sk: String(at).padStart(16, "0") + "#" + id,
+      at,
+      actorSub: actor.sub,
+      action,
+      target: String(target || "").slice(0, 120),
+    },
+  }));
+}
+
+async function listAudit(ddb) {
+  const result = await ddb.send(new QueryCommand({
+    TableName: TABLE,
+    KeyConditionExpression: "pk = :pk",
+    ExpressionAttributeValues: { ":pk": "AUDIT" },
+    ScanIndexForward: false,
+    Limit: 80,
+  }));
+  return (result.Items || []).map((item) => ({
+    at: item.at,
+    actorSub: item.actorSub,
+    action: item.action,
+    target: item.target,
+  }));
+}
+
+function attr(user, name) {
+  const found = (user.Attributes || user.UserAttributes || []).find((item) => item.Name === name);
+  return found ? found.Value : "";
+}
+
+async function listUsers() {
+  const users = [];
+  let token;
+  for (let page = 0; page < 5; page += 1) {
+    const result = await cognito.send(new ListUsersCommand({
+      UserPoolId: USER_POOL,
+      Limit: 60,
+      PaginationToken: token,
+    }));
+    for (const user of result.Users || []) {
+      const [groups, detail] = await Promise.all([
+        cognito.send(new AdminListGroupsForUserCommand({
+          UserPoolId: USER_POOL,
+          Username: user.Username,
+        })),
+        cognito.send(new AdminGetUserCommand({
+          UserPoolId: USER_POOL,
+          Username: user.Username,
+        })),
+      ]);
+      users.push({
+        username: user.Username,
+        email: attr(user, "email"),
+        status: user.UserStatus,
+        enabled: user.Enabled !== false,
+        mfa: (detail.UserMFASettingList || []).includes("SOFTWARE_TOKEN_MFA"),
+        groups: (groups.Groups || []).map((item) => item.GroupName),
+        createdAt: user.UserCreateDate,
+      });
+    }
+    token = result.PaginationToken;
+    if (!token) break;
+  }
+  return users;
+}
+
+async function setBlocked(username, blocked) {
+  if (blocked) {
+    await cognito.send(new AdminDisableUserCommand({ UserPoolId: USER_POOL, Username: username }));
+    await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: USER_POOL, Username: username }));
+  } else {
+    await cognito.send(new AdminEnableUserCommand({ UserPoolId: USER_POOL, Username: username }));
+  }
+}
+
+async function setGroup(username, group, enabled) {
+  if (!["admin", "author"].includes(group)) fail(400, "Nieznana grupa.");
+  const command = enabled ? AdminAddUserToGroupCommand : AdminRemoveUserFromGroupCommand;
+  await cognito.send(new command({
+    UserPoolId: USER_POOL,
+    Username: username,
+    GroupName: group,
+  }));
+}
+
+async function forceMfa(username) {
+  await cognito.send(new AdminSetUserMFAPreferenceCommand({
+    UserPoolId: USER_POOL,
+    Username: username,
+    SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
+  }));
+}
+
+async function secretSet(name) {
+  try {
+    await secrets.send(new DescribeSecretCommand({ SecretId: KEYS[name] }));
+    return true;
+  } catch (error) {
+    if (error.name === "ResourceNotFoundException") return false;
+    throw error;
+  }
+}
+
+async function keyStatus() {
+  return {
+    tripo: { set: await secretSet("tripo") },
+    "ai-agent": { set: await secretSet("ai-agent") },
+  };
+}
+
+async function writeKey(name, value) {
+  if (!KEYS[name]) fail(400, "Nieznany klucz.");
+  const secret = String(value || "").trim();
+  if (secret.length < 8) fail(400, "Klucz jest za krótki.");
+  if (secret.length > 4096) fail(400, "Klucz jest za długi.");
+  try {
+    await secrets.send(new PutSecretValueCommand({
+      SecretId: KEYS[name],
+      SecretString: secret,
+    }));
+  } catch (error) {
+    if (error.name !== "ResourceNotFoundException") throw error;
+    await secrets.send(new CreateSecretCommand({
+      Name: KEYS[name],
+      SecretString: secret,
+    }));
+  }
+}
+
+function adminMap(item) {
+  return {
+    id: item.id,
+    name: item.name,
+    official: Boolean(item.official),
+    listed: item.listed !== false,
+    view: item.view || "",
+    players: Number(item.players) || 0,
+    hash: item.hash || "",
+    bytes: item.bytes || 0,
+    previewUrl: item.previewUrl || "",
+  };
+}
+
+async function listAdminMaps(ddb) {
+  const result = await ddb.send(new QueryCommand({
+    TableName: TABLE,
+    IndexName: "gsi1",
+    KeyConditionExpression: "gsi1pk = :pk",
+    ExpressionAttributeValues: { ":pk": "MAPS" },
+  }));
+  return (result.Items || [])
+    .filter((item) => item.official && item.hash)
+    .map(adminMap)
+    .sort((a, b) => a.name.localeCompare(b.name, "pl"));
+}
+
+async function setMapListed(ddb, id, listed) {
+  const item = await ddb.send(new GetCommand({
+    TableName: TABLE,
+    Key: { pk: "MAP#" + id, sk: "META" },
+  }));
+  if (!item.Item || !item.Item.official || !item.Item.hash) fail(400, "Nie ma takiej mapy.");
+  await ddb.send(new UpdateCommand({
+    TableName: TABLE,
+    Key: { pk: "MAP#" + id, sk: "META" },
+    UpdateExpression: "SET listed = :listed",
+    ExpressionAttributeValues: { ":listed": Boolean(listed) },
+  }));
+}
+
+async function listAdminRooms(ddb) {
+  const now = Math.floor(Date.now() / 1000);
+  const rooms = [];
+  for (const pk of ["OPEN", "CLOSED"]) {
+    const result = await ddb.send(new QueryCommand({
+      TableName: TABLE,
+      IndexName: "gsi1",
+      KeyConditionExpression: "gsi1pk = :pk",
+      ExpressionAttributeValues: { ":pk": pk },
+    }));
+    for (const item of result.Items || []) {
+      if (item.expiresAt <= now) continue;
+      rooms.push({
+        id: item.id,
+        name: item.name,
+        mapName: item.mapName,
+        hostName: item.hostName,
+        players: (item.players || []).length,
+        slots: item.slots,
+        status: item.status,
+        expiresAt: item.expiresAt,
+      });
+    }
+  }
+  return rooms.sort((a, b) => String(a.name).localeCompare(String(b.name), "pl"));
+}
+
+async function closeRoom(ddb, id) {
+  const item = await ddb.send(new GetCommand({
+    TableName: TABLE,
+    Key: { pk: "LOBBY#" + id, sk: "META" },
+  }));
+  if (!item.Item) fail(400, "Nie ma takiego pokoju.");
+  await ddb.send(new DeleteCommand({
+    TableName: TABLE,
+    Key: { pk: "LOBBY#" + id, sk: "META" },
+  }));
+}
+
+async function overview(ddb) {
+  const [users, maps, rooms, keys, audit] = await Promise.all([
+    listUsers(),
+    listAdminMaps(ddb),
+    listAdminRooms(ddb),
+    keyStatus(),
+    listAudit(ddb),
+  ]);
+  return {
+    users: users.length,
+    maps: maps.length,
+    listedMaps: maps.filter((item) => item.listed).length,
+    rooms: rooms.length,
+    keys,
+    recent: audit.slice(0, 8),
+  };
+}
+
+async function handleAdmin(event, ddb, claims, body, reply) {
+  const method = event.requestContext?.http?.method || "GET";
+  const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
+  if (!path.startsWith("/api/admin")) return null;
+
+  const actor = await requireAdmin(claims);
+
+  if (method === "GET" && path === "/api/admin/overview") {
+    return reply(200, { overview: await overview(ddb) });
+  }
+  if (method === "GET" && path === "/api/admin/users") {
+    return reply(200, { users: await listUsers() });
+  }
+  if (method === "GET" && path === "/api/admin/maps") {
+    return reply(200, { maps: await listAdminMaps(ddb) });
+  }
+  if (method === "GET" && path === "/api/admin/rooms") {
+    return reply(200, { rooms: await listAdminRooms(ddb) });
+  }
+  if (method === "GET" && path === "/api/admin/keys") {
+    return reply(200, { keys: await keyStatus() });
+  }
+  if (method === "GET" && path === "/api/admin/audit") {
+    return reply(200, { audit: await listAudit(ddb) });
+  }
+
+  const userMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/(block|unblock|group|mfa)$/);
+  if (method === "POST" && userMatch) {
+    const username = decodeURIComponent(userMatch[1]);
+    const action = userMatch[2];
+    if (action === "block") {
+      if (username === actor.username) fail(400, "Nie blokujesz własnego konta.");
+      await setBlocked(username, true);
+      await writeAudit(ddb, actor, "user.block", username);
+    } else if (action === "unblock") {
+      await setBlocked(username, false);
+      await writeAudit(ddb, actor, "user.unblock", username);
+    } else if (action === "group") {
+      const group = String(body.group || "");
+      const enabled = Boolean(body.enabled);
+      if (username === actor.username && group === "admin" && !enabled) {
+        fail(400, "Nie zdejmujesz sobie grupy admin.");
+      }
+      await setGroup(username, group, enabled);
+      await writeAudit(ddb, actor, enabled ? "user.group.add" : "user.group.remove", username + ":" + group);
+    } else if (action === "mfa") {
+      await forceMfa(username);
+      await writeAudit(ddb, actor, "user.mfa", username);
+    }
+    return reply(200, { users: await listUsers() });
+  }
+
+  const mapMatch = path.match(/^\/api\/admin\/maps\/([^/]+)\/(publish|unpublish)$/);
+  if (method === "POST" && mapMatch) {
+    const id = decodeURIComponent(mapMatch[1]);
+    const listed = mapMatch[2] === "publish";
+    await setMapListed(ddb, id, listed);
+    await writeAudit(ddb, actor, listed ? "map.publish" : "map.unpublish", id);
+    return reply(200, { maps: await listAdminMaps(ddb) });
+  }
+
+  const roomMatch = path.match(/^\/api\/admin\/rooms\/([^/]+)\/close$/);
+  if (method === "POST" && roomMatch) {
+    const id = decodeURIComponent(roomMatch[1]);
+    await closeRoom(ddb, id);
+    await writeAudit(ddb, actor, "room.close", id);
+    return reply(200, { rooms: await listAdminRooms(ddb) });
+  }
+
+  if (method === "POST" && path === "/api/admin/keys") {
+    const name = String(body.name || "");
+    await writeKey(name, body.value);
+    await writeAudit(ddb, actor, "key.replace", name);
+    return reply(200, { keys: await keyStatus() });
+  }
+
+  fail(400, "Nieznana ścieżka.");
+}
+
+module.exports = { handleAdmin };

@@ -4,6 +4,7 @@
     verifier: "cgf.pkce.verifier",
     state: "cgf.pkce.state",
     tokens: "cgf.tokens",
+    afterAuth: "cgf.afterAuth",
   };
 
   const app = document.getElementById("app");
@@ -133,7 +134,9 @@
     writeTokens(tokens);
     sessionStorage.removeItem(STORE.verifier);
     sessionStorage.removeItem(STORE.state);
-    window.location.replace("/lobby");
+    const next = sessionStorage.getItem(STORE.afterAuth);
+    sessionStorage.removeItem(STORE.afterAuth);
+    window.location.replace(next === "/admin" ? "/admin" : "/lobby");
   }
 
   function signOut() {
@@ -413,8 +416,24 @@
       renderPlay(path.slice("/play/".length));
       return;
     }
+    if (path === "/admin") {
+      renderAdmin();
+      return;
+    }
     renderHome();
   }
+
+  function renderAdmin() {
+    document.body.classList.add("admin-mode");
+    document.body.classList.remove("bnet-mode");
+    if (!window.CGFAdmin) {
+      renderError("Panel admina nie wstał.");
+      return;
+    }
+    window.CGFAdmin.render(app);
+  }
+
+  window.CGFApp = { currentUser, startAuth };
 
   route();
 })();

@@ -6,6 +6,7 @@ const {
   DeleteCommand,
   QueryCommand,
 } = require("@aws-sdk/lib-dynamodb");
+const { handleAdmin } = require("./admin");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
@@ -31,6 +32,11 @@ exports.handler = async (event) => {
     if (method === "GET" && path === "/api/lobbies") return reply(200, { lobbies: await listLobbies() });
     if (method === "GET" && path === "/api/channel") return reply(200, { chat: await channelChat() });
 
+    if (path.startsWith("/api/admin")) {
+      const adminReply = await handleAdmin(event, ddb, claims, body, reply);
+      if (adminReply) return adminReply;
+    }
+
     if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
     const user = identity(claims);
 
@@ -55,7 +61,7 @@ exports.handler = async (event) => {
     return reply(400, { error: "Nieznana ścieżka." });
   } catch (error) {
     const status = error.status || 500;
-    return reply(status, { error: error.message || "Błąd serwera." });
+    return reply(status, { error: error.message || "Błąd serwera.", ...(error.extra || {}) });
   }
 };
 
@@ -109,14 +115,14 @@ async function listMaps() {
     ExpressionAttributeValues: { ":pk": "MAPS" },
   }));
   return (result.Items || [])
-    .filter((item) => item.official && item.hash)
+    .filter((item) => item.official && item.hash && item.listed !== false)
     .map(publicMap)
     .sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
 async function readMap(id) {
   const item = await getItem("MAP#" + id, "META");
-  if (!item || !item.official || !item.hash) fail(400, "Nie ma takiej mapy.");
+  if (!item || !item.official || !item.hash || item.listed === false) fail(400, "Nie ma takiej mapy.");
   return publicMap(item);
 }
 
@@ -156,7 +162,7 @@ async function createLobby(user, body) {
   if (!name) fail(400, "Podaj nazwę gry.");
   if (![2, 4, 8].includes(slots)) fail(400, "Gra ma 2, 4 albo 8 miejsc.");
   const map = await getItem("MAP#" + mapId, "META");
-  if (!map || !map.official || !map.hash) fail(400, "Nie ma takiej oficjalnej mapy.");
+  if (!map || !map.official || !map.hash || map.listed === false) fail(400, "Nie ma takiej oficjalnej mapy.");
   if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
   const hosted = (await listLobbies()).filter((lobby) => lobby.hostSub === user.sub);
