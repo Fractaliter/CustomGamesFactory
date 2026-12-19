@@ -3,7 +3,7 @@
 Public brand: **Custom Games Factory**.  
 Credit: provided by **ZróbPostęp**.
 
-Custom games in the Warcraft III sense. This repo is the website: browse maps, see open games, sign in, and host a room. The match client, probably Unity, will live in another repo. First mode is isometric strategy. Third-person 3D comes later. Packs are data, addressed by hash.
+Custom games in the Warcraft III sense. This repo is the website: browse maps, preview open games and chat, sign in, and download or launch CGFClient. Rooms are created, joined, readied, and started in CGFClient. First mode is isometric strategy. Third-person 3D comes later. Packs are data, addressed by hash.
 
 ## Open in Cursor
 

@@ -10,7 +10,11 @@ Ta sama zasada dotyczy pozostałych ścieżek: `/lobby`, `/account`, `/admin`, `
 
 Po zalogowaniu. Bez sesji `/resources` prosi o logowanie, tak jak `/lobby`. Landing nadal nie wymaga konta.
 
-## Co jest na półce
+## Mapy
+
+Lista oficjalnych map pochodzi z `GET /api/maps`. Dziś API zwraca tylko `two-camps` / Dwa obozy. Karta pokazuje `previewUrl` z tej odpowiedzi. Adres podglądu mapy: `/resources/maps/{id}`.
+
+## Co jest na półce modeli
 
 Pięć modeli fabryki z HeavenFall, przygotowanych do przeglądarki jako GLB:
 

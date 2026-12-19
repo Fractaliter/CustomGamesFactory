@@ -345,7 +345,7 @@ body.bnet-mode main {
   border: 1px solid #6e5830;
   cursor: pointer;
 }
-.bnet-map .bnet-preview { height: 72px; }
+.bnet-map .bnet-preview { height: 72px; object-fit: contain; background: #0b1a33; }
 .bnet-map .bnet-meta, .bnet-map .bnet-hash, .bnet-mapcard .bnet-hash { padding: 0; }
 .bnet-map-name { font-size: 13px; }
 .bnet-hash { margin: 0; color: #c6a56a; font-size: 11px; word-break: break-all; }
@@ -404,6 +404,25 @@ body.resources-mode main {
 }
 .resources-gate { margin: 48px auto; text-align: center; }
 .resources-gate button { margin: 0 6px; }
+.resources h2 { margin: 12px 0 0; font-size: 1.15rem; font-weight: normal; }
+.resources-map-card { padding: 10px; }
+.resources-map-preview,
+.resources-map-hero {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+  border: 1px solid #2a2622;
+  background: #12100e;
+}
+.resources-maps { grid-template-columns: repeat(auto-fit, minmax(220px, 280px)); }
+.resources-map-preview {
+  height: auto;
+  aspect-ratio: 8 / 5;
+  object-fit: contain;
+  background: #0b1a33;
+}
+.resources-map-hero { max-width: 640px; height: auto; }
+.resources-map-hash { word-break: break-all; }
 
 body.admin-mode {
   background: #0b0a09;
