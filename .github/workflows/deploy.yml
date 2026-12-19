@@ -42,6 +42,7 @@ jobs:
           curl -fsS http://127.0.0.1:8088/download/klient.json | grep -q "/download/"
           curl -sSI http://127.0.0.1:8088/pobierz/klient.json | grep -q "301"
           curl -sSI http://127.0.0.1:8088/pobierz/klient.json | grep -qi "location: .*/download/klient.json"
+          curl -sSI http://127.0.0.1:8088/pobierz/klient.json | grep -qi "location: /download/klient.json"
           curl -fsSL http://127.0.0.1:8088/pobierz/klient.json | grep -q "\"required\""
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "code_challenge_method"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "Sprawdź dostępność"
