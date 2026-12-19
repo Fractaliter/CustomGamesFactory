@@ -1,7 +1,7 @@
-const INACTIVE_MAP_IDS = new Set(["two-camps"]);
+const ACTIVE_MAP_IDS = new Set(["two-camps"]);
 
 function isInactiveMapId(id) {
-  return INACTIVE_MAP_IDS.has(String(id || ""));
+  return !ACTIVE_MAP_IDS.has(String(id || ""));
 }
 
 function mapIsOffered(item) {
@@ -19,7 +19,7 @@ function lobbyMapIsOffered(lobby) {
 }
 
 module.exports = {
-  INACTIVE_MAP_IDS,
+  ACTIVE_MAP_IDS,
   isInactiveMapId,
   mapIsOffered,
   lobbyMapIsOffered,

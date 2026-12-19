@@ -32,7 +32,7 @@ COLORS = {
     "m": (196, 164, 48),
 }
 OFFICIAL = ("ash-valley", "two-camps")
-INACTIVE = {"two-camps"}
+INACTIVE = {"ash-valley"}
 
 
 def aws(*args, check=True):

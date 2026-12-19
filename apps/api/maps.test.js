@@ -15,20 +15,21 @@ const twoCamps = {
 };
 
 describe("official map offering", () => {
-  it("keeps the first map ash-valley selectable", () => {
-    assert.equal(isInactiveMapId("ash-valley"), false);
-    assert.equal(mapIsOffered(ashValley), true);
-    assert.equal(lobbyMapIsOffered({ mapId: "ash-valley" }), true);
+  it("keeps the Castle Fight map two-camps selectable", () => {
+    assert.equal(isInactiveMapId("two-camps"), false);
+    assert.equal(mapIsOffered(twoCamps), true);
+    assert.equal(lobbyMapIsOffered({ mapId: "two-camps" }), true);
   });
 
-  it("keeps the second map two-camps inactive", () => {
-    assert.equal(isInactiveMapId("two-camps"), true);
-    assert.equal(mapIsOffered(twoCamps), false);
-    assert.equal(mapIsOffered({ ...twoCamps, listed: true }), false);
-    assert.equal(lobbyMapIsOffered({ mapId: "two-camps" }), false);
+  it("keeps every other map inactive", () => {
+    assert.equal(isInactiveMapId("ash-valley"), true);
+    assert.equal(mapIsOffered(ashValley), false);
+    assert.equal(mapIsOffered({ ...ashValley, listed: true }), false);
+    assert.equal(lobbyMapIsOffered({ mapId: "ash-valley" }), false);
+    assert.equal(isInactiveMapId("unknown-map"), true);
   });
 
   it("still hides unpublished official maps", () => {
-    assert.equal(mapIsOffered({ ...ashValley, listed: false }), false);
+    assert.equal(mapIsOffered({ ...twoCamps, listed: false }), false);
   });
 });

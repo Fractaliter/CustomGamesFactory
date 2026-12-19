@@ -336,8 +336,8 @@
             api("/channel", { auth: false }),
             api("/account").catch(() => null),
           ]);
-          state.maps = (maps.maps || []).filter((item) => item.id !== "two-camps");
-          state.games = (lobbies.lobbies || []).filter((game) => game.mapId !== "two-camps");
+          state.maps = (maps.maps || []).filter((item) => item.id === "two-camps");
+          state.games = (lobbies.lobbies || []).filter((game) => game.mapId === "two-camps");
           state.chat = channel.chat || [];
           if (account && account.account && account.account.nickname) {
             state.nickname = account.account.nickname;
@@ -366,7 +366,7 @@
       }
 
       async function createGame(name, mapId, slots) {
-        if (mapId === "two-camps") {
+        if (mapId !== "two-camps") {
           state.notice = "Ta mapa jest teraz nieaktywna.";
           paint();
           return;
@@ -452,7 +452,7 @@
       }
 
       async function startGame() {
-        if (state.room && state.room.mapId === "two-camps") {
+        if (state.room && state.room.mapId !== "two-camps") {
           state.notice = "Ta mapa jest teraz nieaktywna.";
           paint();
           return;
