@@ -299,7 +299,7 @@
       panel.append(phone);
     } else {
       const download = document.createElement("a");
-      download.href = "/pobierz/CGFClient-Setup.exe";
+      download.href = "/download/CGFClient-Setup.exe";
       download.className = "button primary";
       download.textContent = "Pobierz CGFClient";
       panel.append(download);
