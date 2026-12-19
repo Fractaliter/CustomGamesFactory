@@ -153,10 +153,40 @@
     window.location.assign(AUTH.domain + "/logout?" + params.toString());
   }
 
+  function apiBase() {
+    return ((window.CGF_AUTH && window.CGF_AUTH.apiBase) || "/api").replace(/\/+$/, "");
+  }
+
+  function accessToken(user) {
+    return user && user.tokens && (user.tokens.id_token || user.tokens.access_token);
+  }
+
+  async function api(path, options) {
+    const settings = options || {};
+    const user = currentUser();
+    const headers = { "content-type": "application/json" };
+    const token = accessToken(user);
+    if (!token) throw new Error("Brak sesji.");
+    headers.authorization = "Bearer " + token;
+    const response = await fetch(apiBase() + path, {
+      method: settings.method || "GET",
+      headers,
+      body: settings.body ? JSON.stringify(settings.body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || data.message || ("Serwer odrzucił żądanie (" + response.status + ")."));
+    return data;
+  }
+
   async function deleteAccount() {
     const user = currentUser();
     if (!user) return;
     if (!window.confirm("Usunąć konto i adres e-mail z puli logowania?")) return;
+    try {
+      await api("/account/release", { method: "POST", body: {} });
+    } catch {
+      // Konto Cognito i tak ma zniknąć, nawet gdy nick nie da się zwolnić.
+    }
     const response = await fetch("https://cognito-idp." + AUTH.region + ".amazonaws.com/", {
       method: "POST",
       headers: {
@@ -310,9 +340,36 @@
     title.textContent = "Konto";
     const email = document.createElement("p");
     email.textContent = user.email;
+    const nickLine = document.createElement("p");
+    nickLine.id = "account-nickname";
+    nickLine.textContent = "Nick: wczytuję…";
     const hint = document.createElement("p");
     hint.className = "muted";
     hint.textContent = "Hasło zostaje w Amazon Cognito. Ta strona go nie widzi.";
+    const form = document.createElement("form");
+    form.className = "account-nick";
+    form.setAttribute("aria-label", "Zmiana nicku");
+    const label = document.createElement("label");
+    label.htmlFor = "nickname-input";
+    label.textContent = "Nowy nick";
+    const input = document.createElement("input");
+    input.id = "nickname-input";
+    input.name = "nickname";
+    input.type = "text";
+    input.maxLength = 16;
+    input.autocomplete = "nickname";
+    input.placeholder = "3–16 znaków";
+    const status = document.createElement("p");
+    status.id = "nickname-status";
+    status.className = "muted";
+    const check = document.createElement("button");
+    check.type = "button";
+    check.textContent = "Sprawdź dostępność";
+    const save = document.createElement("button");
+    save.type = "submit";
+    save.className = "primary";
+    save.textContent = "Zapisz nick";
+    form.append(label, input, check, save, status);
     const channel = document.createElement("a");
     channel.href = "/lobby";
     channel.className = "button primary";
@@ -325,8 +382,76 @@
     remove.type = "button";
     remove.textContent = "Usuń konto";
     remove.addEventListener("click", deleteAccount);
-    panel.append(title, email, hint, channel, out, remove);
+    panel.append(title, email, nickLine, hint, form, channel, out, remove);
     app.append(panel);
+
+    function showNickname(name) {
+      nickLine.textContent = "Nick: " + name;
+      if (!input.value) input.value = name;
+    }
+
+    async function loadAccount() {
+      try {
+        const data = await api("/account");
+        const nickname = data.account && data.account.nickname;
+        if (nickname) showNickname(nickname);
+        else nickLine.textContent = "Nick: brak";
+      } catch (error) {
+        nickLine.textContent = "Nick: " + fallbackNickname(user);
+        status.className = "error";
+        status.textContent = error.message;
+      }
+    }
+
+    async function checkAvailability() {
+      status.className = "muted";
+      status.textContent = "Sprawdzam nick…";
+      try {
+        const data = await api("/account/nickname?nickname=" + encodeURIComponent(input.value.trim()));
+        if (data.available) {
+          status.textContent = "Nick " + data.nickname + " jest wolny.";
+          return data;
+        }
+        status.className = "error";
+        status.textContent = "Nick " + data.nickname + " jest zajęty.";
+        return data;
+      } catch (error) {
+        status.className = "error";
+        status.textContent = error.message;
+        return null;
+      }
+    }
+
+    check.addEventListener("click", () => {
+      checkAvailability();
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const checked = await checkAvailability();
+      if (!checked) return;
+      if (!checked.available) return;
+      status.className = "muted";
+      status.textContent = "Zapisuję nick…";
+      try {
+        const saved = await api("/account/nickname", {
+          method: "POST",
+          body: { nickname: input.value.trim() },
+        });
+        input.value = saved.nickname;
+        showNickname(saved.nickname);
+        status.textContent = "Zapisano nick " + saved.nickname + ".";
+      } catch (error) {
+        status.className = "error";
+        status.textContent = error.message;
+      }
+    });
+    loadAccount();
+  }
+
+  function fallbackNickname(user) {
+    const email = user.email || "gracz";
+    const name = email.split("@")[0];
+    return name.slice(0, 16) || "gracz";
   }
 
   function renderError(message) {

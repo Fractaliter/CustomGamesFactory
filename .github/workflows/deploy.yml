@@ -40,6 +40,8 @@ jobs:
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
           curl -fsS http://127.0.0.1:8088/pobierz/klient.json | grep -q "\"required\""
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "code_challenge_method"
+          curl -fsS http://127.0.0.1:8088/app.js | grep -q "Sprawdź dostępność"
+          curl -fsS http://127.0.0.1:8088/app.js | grep -q "/account/nickname"
           curl -fsS http://127.0.0.1:8088/admin.js | grep -q "Panel fabryki"
           curl -fsS http://127.0.0.1:8088/config.js | grep -q "CGF_AUTH"
       - name: Stop
@@ -69,5 +71,5 @@ jobs:
         run: |
           cd apps/api
           npm install --omit=dev
-          zip -r function.zip index.js admin.js package.json node_modules
+          zip -r function.zip index.js admin.js account.js package.json node_modules
           aws lambda update-function-code --function-name customgamesfactory-lobby --zip-file fileb://function.zip

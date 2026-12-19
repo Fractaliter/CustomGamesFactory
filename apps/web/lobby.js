@@ -16,6 +16,7 @@
         pickedMapId: null,
         notice: "",
         busy: false,
+        nickname: playerName(user),
       };
       let pollTimer = null;
       let beatTimer = null;
@@ -73,7 +74,7 @@
         const channel = el("div", "bnet-channel");
         channel.textContent = state.room ? "Gra: " + state.room.name : "Kanał: Custom Games";
         const who = el("div", "bnet-who");
-        who.textContent = playerName(user);
+        who.textContent = state.nickname || playerName(user);
         bar.append(channel, who);
         return bar;
       }
@@ -329,14 +330,18 @@
 
       async function refreshList() {
         try {
-          const [maps, lobbies, channel] = await Promise.all([
+          const [maps, lobbies, channel, account] = await Promise.all([
             api("/maps", { auth: false }),
             api("/lobbies", { auth: false }),
             api("/channel", { auth: false }),
+            api("/account").catch(() => null),
           ]);
           state.maps = maps.maps || [];
           state.games = lobbies.lobbies || [];
           state.chat = channel.chat || [];
+          if (account && account.account && account.account.nickname) {
+            state.nickname = account.account.nickname;
+          }
           if (state.view === "list" && !state.dialog) paint();
         } catch (error) {
           state.notice = error.message;

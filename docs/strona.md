@@ -61,7 +61,7 @@ Kolejność, w jakiej mają zacząć działać:
 3. **Mapa.** Jedna karta. Przycisk „Hostuj” dla zalogowanego. Niezalogowany widzi „Zaloguj, żeby hostować”.
 4. **Otwarte gry.** Nazwa pokoju, mapa, miejsca, gospodarz. Wejście w pokój. Adres `/games`.
 5. **Pokój.** Gospodarz, mapa, hash. Liczby graczy w meczu jeszcze nie ma: API nie zapisuje dołączenia do rozgrywki. Przycisk „Graj” otwiera klienta albo mówi, że klient jeszcze nie jest podłączony.
-6. **Konto.** E-mail z Cognito i wylogowanie. Adres `/account`.
+6. **Konto.** E-mail z Cognito, nick gracza, wylogowanie. Zapis nicku przechodzi tylko wtedy, gdy nick jest wolny. Adres `/account`.
 7. **Zasoby.** Po zalogowaniu półka modeli fabryki. Adres `/resources`. Opis: `docs/resources.md`.
 
 Edytora mapy na tych ekranach nie ma. To ustalenie: najpierw oficjalne mapy.
