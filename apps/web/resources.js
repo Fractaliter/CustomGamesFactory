@@ -6,7 +6,6 @@
     { id: "cyclops", name: "Cyklop", note: "Boss HeavenFall", file: "cyclops.glb" },
     { id: "seraphine", name: "Seraphine", note: "Grywalna postać", file: "seraphine.glb" },
   ];
-
   let viewer = null;
 
   function el(tag, className, text) {
@@ -31,6 +30,36 @@
     return "/models/" + model.file;
   }
 
+  function mapIdFromPath(pathId) {
+    if (!pathId) return "";
+    if (pathId === "maps") return "";
+    if (pathId.startsWith("maps/")) return decodeURIComponent(pathId.slice("maps/".length));
+    return "";
+  }
+
+  async function loadMaps() {
+    const response = await fetch("/api/maps");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Nie udało się wczytać map.");
+    return data.maps || [];
+  }
+
+  async function loadMap(id) {
+    const response = await fetch("/api/maps/" + encodeURIComponent(id));
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Nie ma tej mapy.");
+    return data.map;
+  }
+
+  function previewImage(url, alt, className) {
+    if (!url) return el("div", className || "resources-map-preview", "");
+    const img = document.createElement("img");
+    img.className = className || "resources-map-preview";
+    img.src = url;
+    img.alt = alt || "Podgląd mapy";
+    return img;
+  }
+
   function renderGate(root) {
     stopViewer();
     document.body.classList.add("resources-mode");
@@ -38,7 +67,7 @@
     root.innerHTML = "";
     const panel = el("section", "panel resources-gate");
     panel.append(el("h1", "", "Zasoby"));
-    panel.append(el("p", "", "Półka modeli fabryki jest dostępna po zalogowaniu."));
+    panel.append(el("p", "", "Półka modeli i map jest dostępna po zalogowaniu."));
     const login = el("button", "primary", "Zaloguj");
     login.type = "button";
     login.addEventListener("click", () => {
@@ -55,13 +84,19 @@
     root.append(panel);
   }
 
-  function renderList(root) {
+  async function renderList(root) {
     stopViewer();
     document.body.classList.add("resources-mode");
     document.body.classList.remove("bnet-mode", "admin-mode");
     root.innerHTML = "";
     const wrap = el("section", "resources");
     wrap.append(el("h1", "", "Zasoby"));
+    wrap.append(el("h2", "", "Mapy"));
+    const mapStatus = el("p", "muted", "Wczytuję oficjalne mapy…");
+    wrap.append(mapStatus);
+    const mapGrid = el("div", "resources-grid resources-maps");
+    wrap.append(mapGrid);
+    wrap.append(el("h2", "", "Modele"));
     wrap.append(el("p", "muted", "Modele fabryki. Otwórz kartę, obróć model i pobierz GLB."));
     const grid = el("div", "resources-grid");
     MODELS.forEach((model) => {
@@ -73,6 +108,55 @@
     });
     wrap.append(grid);
     root.append(wrap);
+
+    try {
+      const maps = await loadMaps();
+      mapGrid.replaceChildren();
+      if (!maps.length) {
+        mapStatus.textContent = "Nie ma jeszcze oficjalnej mapy z hashem.";
+        return;
+      }
+      mapStatus.textContent = "Oficjalne mapy z listy serwera.";
+      maps.forEach((map) => {
+        const card = el("a", "resources-card resources-map-card");
+        card.href = "/resources/maps/" + encodeURIComponent(map.id);
+        card.append(previewImage(map.previewUrl, map.name));
+        card.append(el("strong", "", map.name));
+        card.append(el("span", "muted", (map.players || "?") + " graczy · " + (map.view || "isometric")));
+        mapGrid.append(card);
+      });
+    } catch (error) {
+      mapStatus.className = "error";
+      mapStatus.textContent = error.message;
+    }
+  }
+
+  async function renderMap(root, mapId) {
+    stopViewer();
+    document.body.classList.add("resources-mode");
+    document.body.classList.remove("bnet-mode", "admin-mode");
+    root.innerHTML = "";
+    const wrap = el("section", "resources");
+    const back = el("a", "button", "Wróć do zasobów");
+    back.href = "/resources";
+    wrap.append(back);
+    wrap.append(el("p", "muted", "Wczytuję mapę…"));
+    root.append(wrap);
+    try {
+      const map = await loadMap(mapId);
+      wrap.replaceChildren();
+      wrap.append(back);
+      wrap.append(el("h1", "", map.name));
+      wrap.append(previewImage(map.previewUrl, map.name, "resources-map-hero"));
+      wrap.append(el("p", "", "Widok: " + (map.view || "isometric") + " · " + map.players + " graczy · " + map.bytes + " B"));
+      const hash = el("p", "muted resources-map-hash", "Hash: " + map.hash);
+      wrap.append(hash);
+    } catch (error) {
+      wrap.replaceChildren();
+      wrap.append(back);
+      const text = el("p", "error", error.message);
+      wrap.append(text);
+    }
   }
 
   async function renderModel(root, model) {
@@ -110,16 +194,25 @@
   }
 
   window.CGFResources = {
-    render(root, user, modelId) {
+    render(root, user, pathId) {
       if (!user) {
         renderGate(root);
         return;
       }
-      if (!modelId) {
+      if (!pathId) {
         renderList(root);
         return;
       }
-      const model = modelById(modelId);
+      const mapId = mapIdFromPath(pathId);
+      if (pathId === "maps" || mapId) {
+        if (!mapId) {
+          renderList(root);
+          return;
+        }
+        renderMap(root, mapId);
+        return;
+      }
+      const model = modelById(pathId);
       if (!model) {
         renderList(root);
         return;

@@ -239,7 +239,7 @@ async function listLobbies() {
 
 async function channelChat() {
   const item = await getItem("CHANNEL", "META");
-  return item?.chat || [{ from: "Kanał", text: "Custom Games. Wybierz oficjalną mapę i załóż grę." }];
+  return item?.chat || [{ from: "Kanał", text: "Custom Games. Podgląd kanału. Pokoje są w CGFClient." }];
 }
 
 async function sayChannel(user, body, quiet) {

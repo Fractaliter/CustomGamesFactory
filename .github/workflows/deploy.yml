@@ -37,7 +37,15 @@ jobs:
           curl -fsS http://127.0.0.1:8088/models/cyclops.glb -o /tmp/cyclops.glb
           head -c 4 /tmp/cyclops.glb | grep -q "glTF"
           head -c 4 /tmp/bonebeast.glb | grep -q "glTF"
-          curl -fsS http://127.0.0.1:8088/klient | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/download | grep -q "Custom Games Factory"
+          curl -sSI http://127.0.0.1:8088/klient | grep -q "301"
+          curl -sSI http://127.0.0.1:8088/klient | grep -qi "location: /download"
+          curl -fsS http://127.0.0.1:8088/app.js | grep -q "Pobierz CGFClient"
+          curl -fsS http://127.0.0.1:8088/lobby.js | grep -q "Podgląd"
+          if curl -fsS http://127.0.0.1:8088/lobby.js | grep -q "Utwórz grę"; then exit 1; fi
+          if curl -fsS http://127.0.0.1:8088/lobby.js | grep -q "Dołącz"; then exit 1; fi
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/api/maps"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "previewUrl"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
           curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "\"required\""

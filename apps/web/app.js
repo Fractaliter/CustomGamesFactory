@@ -224,6 +224,10 @@
       client.addEventListener("click", () => {
         if (window.CGFClient) window.CGFClient.launch();
       });
+      const download = document.createElement("a");
+      download.href = "/download";
+      download.className = path === "/download" ? "button primary" : "button";
+      download.textContent = "Pobierz";
       const account = document.createElement("a");
       account.href = "/account";
       account.className = path === "/account" ? "button primary" : "button";
@@ -232,7 +236,7 @@
       out.type = "button";
       out.textContent = "Wyloguj";
       out.addEventListener("click", signOut);
-      nav.append(email, channel, resources, client, account, out);
+      nav.append(email, channel, resources, client, download, account, out);
       return;
     }
     nav.innerHTML = "";
@@ -245,7 +249,11 @@
     register.className = "primary";
     register.textContent = "Zarejestruj";
     register.addEventListener("click", () => startAuth("/signup"));
-    nav.append(login, register);
+    const download = document.createElement("a");
+    download.href = "/download";
+    download.className = "button";
+    download.textContent = "Pobierz";
+    nav.append(login, register, download);
   }
 
   function renderHome() {
@@ -254,31 +262,19 @@
     logo.className = "logo";
     logo.src = "/logo-rock.jpg";
     logo.alt = "Custom Games Factory";
-    const note = document.createElement("p");
-    note.className = "muted panel";
-    note.textContent = currentUser()
-      ? "Jesteś zalogowany. Kanał gier jest w stylu pokoju Battle.net."
-      : "Przeglądanie landingu nie wymaga konta. Kanał gier otwiera się po zalogowaniu.";
-    app.append(logo, note);
-    if (currentUser()) {
-      const enter = document.createElement("a");
-      enter.href = "/lobby";
-      enter.className = "button primary";
-      enter.textContent = "Wejdź do kanału";
-      app.append(enter);
-      const launch = document.createElement("button");
-      launch.type = "button";
-      launch.className = "primary";
-      launch.textContent = "Uruchom CGFClient";
-      launch.addEventListener("click", () => {
-        if (window.CGFClient) window.CGFClient.launch();
-      });
-      const install = document.createElement("a");
-      install.href = "/klient";
-      install.className = "button";
-      install.textContent = "Instalacja klienta";
-      app.append(launch, install);
-    }
+    app.append(logo);
+    const launch = document.createElement("button");
+    launch.type = "button";
+    launch.className = "primary";
+    launch.textContent = "Uruchom CGFClient";
+    launch.addEventListener("click", () => {
+      if (window.CGFClient) window.CGFClient.launch();
+    });
+    const install = document.createElement("a");
+    install.href = "/download";
+    install.className = "button";
+    install.textContent = "Pobierz CGFClient";
+    app.append(launch, install);
   }
 
   function renderClient() {
@@ -287,22 +283,23 @@
     panel.className = "panel";
     const title = document.createElement("h1");
     title.textContent = "CGFClient";
-    const text = document.createElement("p");
-    text.textContent = "Klient Windows liczy mecz. Upload i hosting map zostają na tej stronie. Po zalogowaniu przycisk uruchamia zainstalowany klient na tym samym koncie Cognito.";
     const steps = document.createElement("p");
     steps.className = "muted";
     steps.textContent = "Zainstaluj CGFClient-Setup.exe. Instalator nie wymaga administratora, rejestruje protokół cgfclient:// i kładzie klienta w %LOCALAPPDATA%\\CGFClient.";
-    panel.append(title, text, steps);
+    panel.append(title, steps);
     if (window.CGFClient && window.CGFClient.isPhone()) {
       const phone = document.createElement("p");
       phone.textContent = window.CGFClient.phoneMessage;
       panel.append(phone);
     } else {
       const download = document.createElement("a");
-      download.href = "/download/CGFClient-Setup.exe";
+      download.href = "/download/CGFClient-Setup-0.6.1.exe";
       download.className = "button primary";
       download.textContent = "Pobierz CGFClient";
       panel.append(download);
+      fetch("/download/client.json", { cache: "no-store" }).then((response) => response.json()).then((manifest) => {
+        if (manifest && manifest.installer) download.href = manifest.installer;
+      }).catch(() => {});
       if (currentUser() && window.CGFClient) {
         const launch = document.createElement("button");
         launch.type = "button";
@@ -373,7 +370,7 @@
     const channel = document.createElement("a");
     channel.href = "/lobby";
     channel.className = "button primary";
-    channel.textContent = "Kanał gier";
+    channel.textContent = "Kanał";
     const out = document.createElement("button");
     out.type = "button";
     out.textContent = "Wyloguj";
@@ -490,7 +487,7 @@
       app.append(panel);
       return;
     }
-    panel.innerHTML = "<p class='muted'>Wczytuję pokój i mapę…</p>";
+    panel.innerHTML = "<p class='muted'>Wczytuję pokój…</p>";
     app.append(panel);
     const token = user.tokens.id_token || user.tokens.access_token;
     const api = ((window.CGF_AUTH && window.CGF_AUTH.apiBase) || "/api").replace(/\/+$/, "");
@@ -518,9 +515,7 @@
       hash.className = "play-hash";
       hash.textContent = "Hash: " + map.hash;
       const status = document.createElement("p");
-      status.textContent = lobby.status === "started"
-        ? "Pokój wystartował. Uruchom CGFClient na tym samym koncie, żeby wejść do meczu."
-        : "Pokój jeszcze nie wystartował. Wróć do lobby i ustaw gotowość.";
+      status.textContent = "Pokój prowadzi CGFClient. Uruchom klienta na tym samym koncie.";
       const launch = document.createElement("button");
       launch.type = "button";
       launch.className = "primary";
@@ -528,26 +523,12 @@
       launch.addEventListener("click", () => {
         if (window.CGFClient) window.CGFClient.launch(lobbyId);
       });
-      const hint = document.createElement("p");
-      hint.className = "muted";
-      hint.textContent = "Token konta nie idzie w adresie. Mapa zostaje na tej stronie.";
-      const manifest = document.createElement("a");
-      manifest.href = map.previewUrl.replace(/preview\.png$/, "manifest.json");
-      manifest.textContent = "Manifest paczki";
       const back = document.createElement("a");
       back.href = "/lobby";
       back.className = "button";
       back.textContent = "Wróć do kanału";
-      panel.append(title, preview, mapName, view, hash, status, launch, hint, manifest, back);
+      panel.append(title, preview, mapName, view, hash, status, launch, back);
       if (window.CGFClient) window.CGFClient.launch(lobbyId);
-      const beat = setInterval(() => {
-        fetch(api + "/lobbies/" + encodeURIComponent(lobbyId) + "/heartbeat", {
-          method: "POST",
-          headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-          body: "{}",
-        }).catch(() => {});
-      }, 30000);
-      window.addEventListener("pagehide", () => clearInterval(beat), { once: true });
     }).catch((error) => {
       panel.innerHTML = "";
       const text = document.createElement("p");
@@ -572,7 +553,7 @@
       title.className = "bnet-room-title";
       title.textContent = "Custom Games";
       const text = document.createElement("p");
-      text.textContent = "Kanał gier jest dostępny po zalogowaniu.";
+      text.textContent = "Podgląd kanału jest dostępny po zalogowaniu.";
       const login = document.createElement("button");
       login.type = "button";
       login.className = "bnet-btn";
@@ -627,7 +608,10 @@
       renderResources(path === "/resources" ? "" : path.slice("/resources/".length));
       return;
     }
-    if (path === "/klient") {
+    if (path === "/download" || path === "/klient") {
+      if (path === "/klient") {
+        window.history.replaceState({}, "", "/download");
+      }
       renderClient();
       return;
     }

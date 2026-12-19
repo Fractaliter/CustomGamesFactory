@@ -73,7 +73,7 @@ Pula użytkowników jest jedna. Klienci aplikacji są osobni, oba publiczne, oba
 
 Ten sam człowiek, ten sam `sub` w tokenie. Strona i gra nie mają osobnych kont. Po zalogowaniu na stronie przycisk uruchamia CGFClient. Klient nie dostaje tokenów strony: robi własne PKCE klientem `game` z `prompt=none`, korzystając z sesji managed login. Token nie wchodzi do `cgfclient://`.
 
-Kolejność startu: telefon dostaje komunikat i nie startuje gry. Na Windows brak klienta pokazuje pobranie z `/download/`. Starsza wersja klienta musi się zaktualizować przed pokojem. Lista gier, pokój, utworzenie, dołączenie, gotowość i start są wspólne dla strony i klienta.
+Kolejność startu: telefon dostaje komunikat i nie startuje gry. Na Windows brak klienta pokazuje pobranie z `/download`. Starsza wersja klienta musi się zaktualizować przed pokojem. Strona pokazuje podgląd listy gier, map i czatu. Utworzenie, dołączenie, gotowość i start są w CGFClient.
 
 Access token przyda się, gdy powstanie API. API Gateway sprawdzi go jako JWT wystawione przez tę pulę. Do tego czasu token tylko mówi stronie, jakiego e-maila pokazać.
 

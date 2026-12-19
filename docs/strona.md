@@ -2,13 +2,13 @@
 
 Ustalone 18 grudnia 2026, Europe/Warsaw.
 
-`customgamesfactory.com` jest miejscem, w którym człowiek przegląda mapy i otwarte gry, loguje się i zakłada pokój. Nie liczy tu tury, strzału ani ruchu jednostki. To robi klient gry w osobnym repozytorium, prawdopodobnie Unity.
+`customgamesfactory.com` jest miejscem, w którym człowiek przegląda mapy, otwarte gry i czat, loguje się oraz pobiera albo uruchamia CGFClient. Pokój zakłada, dołącza, ustawia gotowość i startuje w CGFClient. Strona nie liczy tury, strzału ani ruchu jednostki.
 
 Dwa produkty, jeden kontrakt:
 
 | | To repo, strona | Osobne repo, gra |
 |--|-----------------|------------------|
-| Co robi | Katalog, konto, lista gier, założenie pokoju | Odpalenie mapy i multiplayer meczu |
+| Co robi | Katalog, konto, podgląd map, gier i czatu | Pokój, odpalenie mapy i multiplayer meczu |
 | Gdzie żyje | `customgamesfactory.com` | Klient na komputerze gracza |
 | Czego nie robi | Nie symuluje meczu i nie przenosi pakietów rozgrywki | Nie jest katalogiem i nie trzyma haseł |
 | Wspólne | Pula Cognito, hash paczki, id pokoju | To samo |
@@ -43,13 +43,13 @@ Region API i tabel: `eu-central-1`, to samo konto `000475613569`.
 | Adres | Ekran |
 |-------|--------|
 | `/` | Start |
-| `/lobby` | Kanał gier |
-| `/resources` | Zasoby, po zalogowaniu |
+| `/lobby` | Podgląd kanału: gry, mapy, czat |
+| `/resources` | Zasoby, po zalogowaniu: mapy i modele |
 | `/download` | Instalator CGFClient |
 | `/account` | Konto |
 | `/admin` | Panel admina |
 | `/callback` | Powrót z Cognito |
-| `/play/{lobbyId}` | Pokój przed startem klienta |
+| `/play/{lobbyId}` | Podgląd pokoju i uruchomienie CGFClient |
 | `/maps` | Lista map, gdy wejdzie osobny ekran |
 | `/games` | Lista gier, gdy wejdzie osobny ekran |
 
@@ -57,13 +57,11 @@ Region API i tabel: `eu-central-1`, to samo konto `000475613569`.
 
 Kolejność, w jakiej mają zacząć działać:
 
-1. **Start.** Znak i wejście do katalogu. Logowanie nie jest bramką.
-2. **Mapy.** Lista oficjalnych map strategii: nazwa, rodzaj gry, rozmiar, hash, podgląd. Na start dwie, złożone przez nas. Adres `/maps`.
-3. **Mapa.** Jedna karta. Przycisk „Hostuj” dla zalogowanego. Niezalogowany widzi „Zaloguj, żeby hostować”.
-4. **Otwarte gry.** Nazwa pokoju, mapa, miejsca, gospodarz. Wejście w pokój. Adres `/games`.
-5. **Pokój.** Gospodarz, mapa, hash. Liczby graczy w meczu jeszcze nie ma: API nie zapisuje dołączenia do rozgrywki. Przycisk „Graj” otwiera klienta albo mówi, że klient jeszcze nie jest podłączony.
-6. **Konto.** E-mail z Cognito, nick gracza, wylogowanie. Zapis nicku przechodzi tylko wtedy, gdy nick jest wolny. Adres `/account`.
-7. **Zasoby.** Po zalogowaniu półka modeli fabryki. Adres `/resources`. Opis: `docs/resources.md`.
+1. **Start.** Znak, logowanie, pobranie i uruchomienie CGFClient. Logowanie nie jest bramką landingu.
+2. **Kanał.** Po zalogowaniu podgląd listy gier, oficjalnych map i czatu. Adres `/lobby`. Tworzenie, dołączanie, gotowość i start zostają w CGFClient.
+3. **Konto.** E-mail z Cognito, nick gracza, wylogowanie. Zapis nicku przechodzi tylko wtedy, gdy nick jest wolny. Adres `/account`.
+4. **Zasoby.** Po zalogowaniu oficjalne mapy z `GET /api/maps` i podgląd każdej mapy, plus półka modeli fabryki. Adres `/resources`. Opis: `docs/resources.md`.
+5. **Pobranie.** Instalator CGFClient. Adres `/download`.
 
 Edytora mapy na tych ekranach nie ma. To ustalenie: najpierw oficjalne mapy.
 
@@ -96,7 +94,7 @@ Przycisk „Graj” buduje adres, który rozumie przyszły klient:
 https://customgamesfactory.com/play/{lobbyId}
 ```
 
-Na stronie ten adres pokazuje pokój i, gdy klient jest zainstalowany, prosi system o jego otwarcie. W adresie jest id pokoju. Hash mapa bierze z API. Plik mapy bierze z CloudFront paczek po hashu. Token konta, jeśli gra ma wiedzieć kto gra, pochodzi z tej samej puli Cognito, z osobnego klienta aplikacji `game`. Opis logowania: `docs/logowanie.md`.
+Na stronie ten adres pokazuje podgląd pokoju i, gdy klient jest zainstalowany, prosi system o jego otwarcie przez `cgfclient://play/{lobbyId}`. W adresie jest id pokoju. Hash mapa bierze z API. Plik mapy bierze z CloudFront paczek po hashu. Token konta, jeśli gra ma wiedzieć kto gra, pochodzi z tej samej puli Cognito, z osobnego klienta aplikacji `game`. Opis logowania: `docs/logowanie.md`.
 
 Multiplayer meczu — kto jest hostem symulacji, jak idą rozkazy, co się dzieje przy opóźnieniu — zostaje w repo gry. Ta strona pamięta tylko, że pokój istnieje i na jakiej mapie.
 
@@ -115,5 +113,5 @@ Koniec meczu może kiedyś wrócić do API jako wynik. Nie jest potrzebny, żeby
 1. Aplikacja zamiast samej grafiki: start, lista map, lista gier, pusty stan.
 2. Cognito i przycisk konta, jak w `docs/logowanie.md`.
 3. Tabela map i dwie oficjalne pozycje, gdy pierwsza paczka ma hash.
-4. Zakładanie i zamykanie pokoju.
+4. Podgląd listy gier i czatu. Pokój powstaje w CGFClient.
 5. Adres `/play/{lobbyId}` gotowy na klienta z drugiego repo.
