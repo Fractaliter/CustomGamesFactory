@@ -8,14 +8,15 @@ const {
 } = require("@aws-sdk/lib-dynamodb");
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
+const { isInactiveMapId, mapIsOffered, lobbyMapIsOffered } = require("./maps");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
 const COUNTDOWN_MS = 5000;
 const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
 const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/download/client.json";
-const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.6.0";
-const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup.exe";
+const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.6.1";
+const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-0.6.1.exe";
 const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
 const RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
 
@@ -204,15 +205,22 @@ async function listMaps() {
     ExpressionAttributeValues: { ":pk": "MAPS" },
   }));
   return (result.Items || [])
-    .filter((item) => item.official && item.hash && item.listed !== false)
+    .filter(mapIsOffered)
     .map(publicMap)
     .sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
 async function readMap(id) {
   const item = await getItem("MAP#" + id, "META");
-  if (!item || !item.official || !item.hash || item.listed === false) fail(400, "Nie ma takiej mapy.");
+  if (!mapIsOffered(item)) fail(400, "Nie ma takiej mapy.");
   return publicMap(item);
+}
+
+async function requireOfferedMap(mapId) {
+  if (isInactiveMapId(mapId)) fail(400, "Ta mapa jest teraz nieaktywna.");
+  const map = await getItem("MAP#" + mapId, "META");
+  if (!mapIsOffered(map)) fail(400, "Nie ma takiej oficjalnej mapy.");
+  return map;
 }
 
 async function listLobbies() {
@@ -224,7 +232,7 @@ async function listLobbies() {
   }));
   const now = nowSec();
   return (result.Items || [])
-    .filter((item) => item.expiresAt > now && item.status === "open")
+    .filter((item) => item.expiresAt > now && item.status === "open" && lobbyMapIsOffered(item))
     .map(publicLobbySummary)
     .sort((a, b) => b.createdAt - a.createdAt);
 }
@@ -250,8 +258,7 @@ async function createLobby(user, body) {
   const slots = Number(body.slots);
   if (!name) fail(400, "Podaj nazwę gry.");
   if (![2, 4, 8].includes(slots)) fail(400, "Gra ma 2, 4 albo 8 miejsc.");
-  const map = await getItem("MAP#" + mapId, "META");
-  if (!map || !map.official || !map.hash || map.listed === false) fail(400, "Nie ma takiej oficjalnej mapy.");
+  const map = await requireOfferedMap(mapId);
   if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
   const hosted = (await listLobbies()).filter((lobby) => lobby.hostSub === user.sub);
@@ -305,6 +312,7 @@ async function joinLobby(id, user) {
       seated(lobby, user);
       return lobby;
     }
+    await requireOfferedMap(lobby.mapId);
     if (lobby.players.length >= lobby.slots) fail(400, "Brak wolnego miejsca.");
     lobby.players.push(seat(user, lobby.players.length));
     pushChat(lobby, "Gra", user.name + " dołączył.");
@@ -367,6 +375,7 @@ async function sayRoom(id, user, body) {
 async function startLobby(id, user) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.hostSub !== user.sub) fail(400, "Rozpocząć może tylko gospodarz.");
+    await requireOfferedMap(lobby.mapId);
     if (lobby.status !== "open") return settleCountdown(lobby);
     if (!lobby.players.length || lobby.players.some((player) => !player.ready)) {
       pushChat(lobby, "Gra", "Nie wszyscy są gotowi.");
@@ -399,6 +408,7 @@ async function touchIfSeated(lobby, user) {
 
 async function settleCountdown(lobby) {
   if (lobby.status !== "counting" || Date.now() < lobby.countdownEndsAt) return lobby;
+  if (isInactiveMapId(lobby.mapId)) return lobby;
   lobby.status = "started";
   lobby.gsi1pk = "CLOSED";
   lobby.gsi1sk = String(lobby.createdAt).padStart(16, "0") + "#" + lobby.id;

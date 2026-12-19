@@ -23,6 +23,7 @@ const {
   UpdateCommand,
   GetCommand,
 } = require("@aws-sdk/lib-dynamodb");
+const { isInactiveMapId } = require("./maps");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
 const TABLE = process.env.TABLE_NAME;
@@ -239,7 +240,7 @@ function adminMap(item) {
     id: item.id,
     name: item.name,
     official: Boolean(item.official),
-    listed: item.listed !== false,
+    listed: item.listed !== false && !isInactiveMapId(item.id),
     view: item.view || "",
     players: Number(item.players) || 0,
     hash: item.hash || "",
@@ -267,6 +268,7 @@ async function setMapListed(ddb, id, listed) {
     Key: { pk: "MAP#" + id, sk: "META" },
   }));
   if (!item.Item || !item.Item.official || !item.Item.hash) fail(400, "Nie ma takiej mapy.");
+  if (listed && isInactiveMapId(id)) fail(400, "Ta mapa jest teraz nieaktywna.");
   await ddb.send(new UpdateCommand({
     TableName: TABLE,
     Key: { pk: "MAP#" + id, sk: "META" },

@@ -32,6 +32,7 @@ COLORS = {
     "m": (196, 164, 48),
 }
 OFFICIAL = ("ash-valley", "two-camps")
+INACTIVE = {"ash-valley"}
 
 
 def aws(*args, check=True):
@@ -250,6 +251,7 @@ def record(pack):
         "id": {"S": pack["id"]},
         "name": {"S": pack["name"]},
         "official": {"BOOL": True},
+        "listed": {"BOOL": pack["id"] not in INACTIVE},
         "view": {"S": pack["view"]},
         "kind": {"S": pack["kind"]},
         "players": {"N": str(pack["players"])},
