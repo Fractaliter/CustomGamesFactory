@@ -7,6 +7,7 @@ const {
   QueryCommand,
 } = require("@aws-sdk/lib-dynamodb");
 const { handleAdmin } = require("./admin");
+const { displayName, handleAccount } = require("./account");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
@@ -37,8 +38,13 @@ exports.handler = async (event) => {
       if (adminReply) return adminReply;
     }
 
+    if (path.startsWith("/api/account")) {
+      const accountReply = await handleAccount(event, ddb, TABLE, claims, body, reply);
+      if (accountReply) return accountReply;
+    }
+
     if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
-    const user = identity(claims);
+    const user = await identity(claims);
 
     if (method === "POST" && path === "/api/maps") fail(400, "Gracz jeszcze nie wgrywa map. Na półce są dwie oficjalne.");
     if (method === "POST" && path === "/api/channel") return reply(200, await sayChannel(user, body));
@@ -65,11 +71,8 @@ exports.handler = async (event) => {
   }
 };
 
-function identity(claims) {
-  const raw = claims.email || claims.username || claims.sub || "gracz";
-  const local = String(raw).includes("@") ? String(raw).split("@")[0] : String(raw);
-  const name = local.slice(0, 16) || "gracz";
-  return { sub: claims.sub, name };
+async function identity(claims) {
+  return { sub: claims.sub, name: await displayName(ddb, TABLE, claims) };
 }
 
 function parseBody(event) {
@@ -212,7 +215,10 @@ async function readLobby(id, user) {
 async function joinLobby(id, user) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Ta gra już nie przyjmuje graczy.");
-    if (lobby.players.some((player) => player.sub === user.sub)) return lobby;
+    if (lobby.players.some((player) => player.sub === user.sub)) {
+      seated(lobby, user);
+      return lobby;
+    }
     if (lobby.players.length >= lobby.slots) fail(400, "Brak wolnego miejsca.");
     lobby.players.push(seat(user, lobby.players.length));
     pushChat(lobby, "Gra", user.name + " dołączył.");
@@ -366,6 +372,8 @@ function seat(user, index) {
 function seated(lobby, user) {
   const player = lobby.players.find((item) => item.sub === user.sub);
   if (!player) fail(400, "Nie jesteś w tym pokoju.");
+  player.name = user.name;
+  if (lobby.hostSub === user.sub) lobby.hostName = user.name;
   return player;
 }
 
