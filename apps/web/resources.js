@@ -6,8 +6,6 @@
     { id: "cyclops", name: "Cyklop", note: "Boss HeavenFall", file: "cyclops.glb" },
     { id: "seraphine", name: "Seraphine", note: "Grywalna postać", file: "seraphine.glb" },
   ];
-  const API = ((window.CGF_AUTH && window.CGF_AUTH.apiBase) || "/api").replace(/\/+$/, "");
-
   let viewer = null;
 
   function el(tag, className, text) {
@@ -40,14 +38,14 @@
   }
 
   async function loadMaps() {
-    const response = await fetch(API + "/maps");
+    const response = await fetch("/api/maps");
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Nie udało się wczytać map.");
     return data.maps || [];
   }
 
   async function loadMap(id) {
-    const response = await fetch(API + "/maps/" + encodeURIComponent(id));
+    const response = await fetch("/api/maps/" + encodeURIComponent(id));
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Nie ma tej mapy.");
     return data.map;
