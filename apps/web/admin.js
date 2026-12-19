@@ -1,0 +1,336 @@
+(function () {
+  const AUTH = window.CGF_AUTH || {};
+  const API = ((AUTH.apiBase) || "/api").replace(/\/+$/, "");
+  const MENU = [
+    ["overview", "Przegląd"],
+    ["users", "Użytkownicy"],
+    ["maps", "Mapy"],
+    ["rooms", "Pokoje"],
+    ["keys", "Klucze"],
+    ["audit", "Dziennik"],
+  ];
+
+  function token() {
+    const user = window.CGFApp && window.CGFApp.currentUser && window.CGFApp.currentUser();
+    return user && user.tokens && (user.tokens.id_token || user.tokens.access_token);
+  }
+
+  function accessToken() {
+    const user = window.CGFApp && window.CGFApp.currentUser && window.CGFApp.currentUser();
+    return user && user.tokens && user.tokens.access_token;
+  }
+
+  async function api(path, options) {
+    const settings = options || {};
+    const headers = { "content-type": "application/json" };
+    const access = token();
+    if (!access) throw Object.assign(new Error("Brak sesji."), { status: 401 });
+    headers.authorization = "Bearer " + access;
+    const response = await fetch(API + path, {
+      method: settings.method || "GET",
+      headers,
+      body: settings.body ? JSON.stringify(settings.body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.error || "Żądanie nie wyszło.");
+      error.status = response.status;
+      error.mfaRequired = Boolean(data.mfaRequired);
+      throw error;
+    }
+    return data;
+  }
+
+  async function cognito(target, payload) {
+    const response = await fetch("https://cognito-idp." + AUTH.region + ".amazonaws.com/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amz-Target": "AWSCognitoIdentityProviderService." + target,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || "Cognito odrzuciło żądanie.");
+    return data;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function button(label, onClick, primary) {
+    const node = el("button", primary ? "primary" : "", label);
+    node.type = "button";
+    node.addEventListener("click", onClick);
+    return node;
+  }
+
+  window.CGFAdmin = {
+    render(root) {
+      document.body.classList.add("admin-mode");
+      document.body.classList.remove("bnet-mode");
+      root.innerHTML = "";
+      const user = window.CGFApp && window.CGFApp.currentUser && window.CGFApp.currentUser();
+      if (!user) {
+        const gate = el("section", "admin-gate");
+        gate.append(el("h1", "", "Panel fabryki"));
+        gate.append(el("p", "muted", "Wejdź kontem z grupy admin. MFA jest obowiązkowe."));
+        gate.append(button("Zaloguj", () => {
+          sessionStorage.setItem("cgf.afterAuth", "/admin");
+          window.CGFApp.startAuth("/oauth2/authorize");
+        }, true));
+        root.append(gate);
+        return;
+      }
+
+      const shell = el("div", "admin-shell");
+      const nav = el("nav", "admin-nav");
+      const main = el("section", "admin-main");
+      shell.append(nav, main);
+      root.append(shell);
+
+      let view = "overview";
+      MENU.forEach(([id, label]) => {
+        const item = button(label, () => {
+          view = id;
+          paintNav();
+          load();
+        });
+        item.dataset.view = id;
+        nav.append(item);
+      });
+
+      function paintNav() {
+        Array.from(nav.children).forEach((item) => {
+          item.classList.toggle("active", item.dataset.view === view);
+        });
+      }
+
+      function notice(text, isError) {
+        main.innerHTML = "";
+        main.append(el("p", isError ? "error" : "muted", text));
+      }
+
+      async function setupMfa() {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Włącz MFA"));
+        main.append(el("p", "muted", "Grupa admin wymaga aplikacji TOTP. Sekret pojawia się raz, przy konfiguracji."));
+        try {
+          const started = await cognito("AssociateSoftwareToken", { AccessToken: accessToken() });
+          const secret = started.SecretCode || "";
+          const box = el("p", "admin-secret", secret);
+          main.append(el("p", "", "Dodaj konto w aplikacji i przepisz sekret:"));
+          main.append(box);
+          const input = document.createElement("input");
+          input.placeholder = "Kod z aplikacji";
+          input.autocomplete = "one-time-code";
+          const go = button("Potwierdź", async () => {
+            try {
+              await cognito("VerifySoftwareToken", {
+                AccessToken: accessToken(),
+                UserCode: input.value.trim(),
+              });
+              await cognito("SetUserMFAPreference", {
+                AccessToken: accessToken(),
+                SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
+              });
+              notice("MFA włączone. Wyloguj się i zaloguj ponownie.");
+            } catch (error) {
+              notice(error.message, true);
+            }
+          }, true);
+          main.append(input, go);
+        } catch (error) {
+          notice(error.message, true);
+        }
+      }
+
+      async function load() {
+        paintNav();
+        notice("Wczytuję…");
+        try {
+          if (view === "overview") {
+            const data = await api("/admin/overview");
+            renderOverview(data.overview);
+          } else if (view === "users") {
+            const data = await api("/admin/users");
+            renderUsers(data.users || []);
+          } else if (view === "maps") {
+            const data = await api("/admin/maps");
+            renderMaps(data.maps || []);
+          } else if (view === "rooms") {
+            const data = await api("/admin/rooms");
+            renderRooms(data.rooms || []);
+          } else if (view === "keys") {
+            const data = await api("/admin/keys");
+            renderKeys(data.keys || {});
+          } else {
+            const data = await api("/admin/audit");
+            renderAudit(data.audit || []);
+          }
+        } catch (error) {
+          if (error.mfaRequired || /MFA/i.test(error.message)) {
+            setupMfa();
+            return;
+          }
+          notice(error.message, true);
+        }
+      }
+
+      function renderOverview(overview) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Przegląd"));
+        const grid = el("div", "admin-cards");
+        [
+          ["Użytkownicy", overview.users],
+          ["Mapy na półce", overview.listedMaps + " / " + overview.maps],
+          ["Pokoje", overview.rooms],
+          ["Klucz Tripo", overview.keys.tripo.set ? "ustawiony" : "brak"],
+          ["Klucz agentów", overview.keys["ai-agent"].set ? "ustawiony" : "brak"],
+        ].forEach(([label, value]) => {
+          const card = el("div", "admin-card");
+          card.append(el("span", "muted", label), el("strong", "", String(value)));
+          grid.append(card);
+        });
+        main.append(grid);
+      }
+
+      function renderUsers(users) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Użytkownicy"));
+        const table = el("table", "admin-table");
+        table.innerHTML = "<thead><tr><th>E-mail</th><th>Stan</th><th>MFA</th><th>Grupy</th><th></th></tr></thead>";
+        const body = document.createElement("tbody");
+        users.forEach((user) => {
+          const row = document.createElement("tr");
+          row.append(
+            cell(user.email || user.username),
+            cell(user.enabled ? user.status : "zablokowany"),
+            cell(user.mfa ? "tak" : "nie"),
+            cell((user.groups || []).join(", ") || "—"),
+          );
+          const actions = document.createElement("td");
+          actions.append(button(user.enabled ? "Zablokuj" : "Odblokuj", async () => {
+            await api("/admin/users/" + encodeURIComponent(user.username) + (user.enabled ? "/block" : "/unblock"), { method: "POST", body: {} });
+            load();
+          }));
+          actions.append(button(user.groups.includes("admin") ? "Zdejmij admin" : "Nadaj admin", async () => {
+            await api("/admin/users/" + encodeURIComponent(user.username) + "/group", {
+              method: "POST",
+              body: { group: "admin", enabled: !user.groups.includes("admin") },
+            });
+            load();
+          }));
+          actions.append(button("Wymuś MFA", async () => {
+            await api("/admin/users/" + encodeURIComponent(user.username) + "/mfa", { method: "POST", body: {} });
+            load();
+          }));
+          row.append(actions);
+          body.append(row);
+        });
+        table.append(body);
+        main.append(table);
+      }
+
+      function renderMaps(maps) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Półka oficjalna"));
+        main.append(el("p", "muted", "Zdjęcie z półki nie kasuje paczki pod hashem."));
+        const table = el("table", "admin-table");
+        table.innerHTML = "<thead><tr><th>Mapa</th><th>Gracze</th><th>Półka</th><th>Hash</th><th></th></tr></thead>";
+        const body = document.createElement("tbody");
+        maps.forEach((map) => {
+          const row = document.createElement("tr");
+          row.append(cell(map.name), cell(String(map.players)), cell(map.listed ? "widoczna" : "zdjęta"), cell(map.hash));
+          const actions = document.createElement("td");
+          actions.append(button(map.listed ? "Zdejmij" : "Przywróć", async () => {
+            await api("/admin/maps/" + encodeURIComponent(map.id) + (map.listed ? "/unpublish" : "/publish"), { method: "POST", body: {} });
+            load();
+          }));
+          row.append(actions);
+          body.append(row);
+        });
+        table.append(body);
+        main.append(table);
+      }
+
+      function renderRooms(rooms) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Pokoje"));
+        if (!rooms.length) {
+          main.append(el("p", "muted", "Nie ma otwartych pokoi."));
+          return;
+        }
+        const table = el("table", "admin-table");
+        table.innerHTML = "<thead><tr><th>Pokój</th><th>Mapa</th><th>Gracze</th><th>Stan</th><th></th></tr></thead>";
+        const body = document.createElement("tbody");
+        rooms.forEach((room) => {
+          const row = document.createElement("tr");
+          row.append(cell(room.name), cell(room.mapName), cell(room.players + "/" + room.slots), cell(room.status));
+          const actions = document.createElement("td");
+          actions.append(button("Zamknij", async () => {
+            await api("/admin/rooms/" + encodeURIComponent(room.id) + "/close", { method: "POST", body: {} });
+            load();
+          }));
+          row.append(actions);
+          body.append(row);
+        });
+        table.append(body);
+        main.append(table);
+      }
+
+      function renderKeys(keys) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Klucze"));
+        main.append(el("p", "muted", "Zapis idzie do Secrets Manager. Przeglądarka nie dostaje zapisanej wartości."));
+        [["tripo", "Tripo"], ["ai-agent", "Agenci AI"]].forEach(([id, label]) => {
+          const row = el("div", "admin-key");
+          const state = keys[id] && keys[id].set ? "ustawiony" : "brak";
+          row.append(el("strong", "", label), el("span", "muted", state));
+          const input = document.createElement("input");
+          input.type = "password";
+          input.placeholder = "Nowy klucz";
+          input.autocomplete = "off";
+          row.append(input, button("Zapisz", async () => {
+            await api("/admin/keys", { method: "POST", body: { name: id, value: input.value } });
+            input.value = "";
+            load();
+          }, true));
+          main.append(row);
+        });
+      }
+
+      function renderAudit(rows) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Dziennik"));
+        if (!rows.length) {
+          main.append(el("p", "muted", "Nie ma jeszcze wpisów."));
+          return;
+        }
+        const table = el("table", "admin-table");
+        table.innerHTML = "<thead><tr><th>Czas</th><th>Akcja</th><th>Cel</th><th>Kto</th></tr></thead>";
+        const body = document.createElement("tbody");
+        rows.forEach((item) => {
+          const row = document.createElement("tr");
+          const when = item.at ? new Date(item.at).toLocaleString("pl-PL") : "";
+          row.append(cell(when), cell(item.action), cell(item.target), cell(item.actorSub));
+          body.append(row);
+        });
+        table.append(body);
+        main.append(table);
+      }
+
+      function cell(text) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        return td;
+      }
+
+      load();
+    },
+  };
+})();

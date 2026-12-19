@@ -13,5 +13,6 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`.
 - `GET /api/lobbies`, `POST /api/lobbies`
 - `GET /api/lobbies/{id}` oraz `POST` `join`, `leave`, `ready`, `race`, `chat`, `start`, `heartbeat`
 - `GET /api/channel`, `POST /api/channel`
+- `/api/admin/*` tylko dla grupy `admin` z MFA: użytkownicy, półka map, pokoje, klucze write-only, dziennik
 
 Pokój wygasa po 120 sekundach bez heartbeat. Lista sama odrzuca wygasłe rekordy. TTL tylko sprząta.

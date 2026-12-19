@@ -69,7 +69,7 @@ Pula użytkowników jest jedna. Klienci aplikacji są osobni, oba publiczne, oba
 | Klient | Kto | Callback |
 |--------|-----|----------|
 | `web` | landing | `https://customgamesfactory.com/callback`, plus `http://localhost:8088/callback` do testu w Dockerze |
-| `game` | CGFClient | `http://127.0.0.1:8765/callback` i `http://localhost:8765/callback`, dopóki gra nie dostanie własnego adresu powrotu |
+| `game` | CGFClient | `http://127.0.0.1:17890/callback`, `http://localhost:17890/callback`, `http://127.0.0.1:8088/callback` i `http://localhost:8088/callback` |
 
 Ten sam człowiek, ten sam `sub` w tokenie. Strona i gra nie mają osobnych kont.
 
@@ -82,8 +82,8 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 - Region: `eu-central-1`.
 - Login: e-mail. Adres trzeba potwierdzić, zanim konto jest aktywne.
 - Hasło: polityka Cognito, nie własny regulator.
-- MFA: włączone jako opcja (aplikacja TOTP), nie jako obowiązek dla każdego gracza. Obowiązek zostaje na później dla roli admina.
-- Grupy: na start wszyscy są graczami. `author` i `admin` dopisujemy, gdy jest co nimi chronić.
+- MFA: włączone jako opcja (aplikacja TOTP), nie jako obowiązek dla każdego gracza. Grupa `admin` wymaga MFA.
+- Grupy: gracze nie dostają grupy przy rejestracji. `admin` otwiera `/admin`. `author` jest na później.
 - Google albo Apple: później, jako dostawca w tej samej puli. Nie jako osobny system kont.
 - Ochrona adaptacyjna Cognito (nietypowe logowania): warta włączenia, gdy pojawią się prawdziwi użytkownicy. Nie blokuje postawienia przycisku.
 
@@ -101,8 +101,9 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 3. Przyciski na landingu, `/callback`, `/account`, wylogowanie i usunięcie konta.
 4. Lokalny test: `docker compose up --build`, potem `http://localhost:8088`.
 5. Push na `main` wgrywa `apps/web` na S3 i czyści cache CloudFront.
+6. Klient `game` wraca na lokalne porty CGFClient: 17890, a gdy ten jest zajęty, 8088.
 
 ## Co zostaje
 
-1. Własny adres powrotu CGFClient, gdy gra wstanie. Do tego czasu klient `game` wraca na lokalny port 8765.
-2. Grupy `author` i `admin`, MFA obowiązkowe dla admina, Identity Pool przy uploadzie.
+1. Identity Pool przy uploadzie pliku prosto do S3.
+2. Panel `/admin` jest opisany w `docs/admin.md`.

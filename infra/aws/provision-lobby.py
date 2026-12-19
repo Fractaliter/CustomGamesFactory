@@ -155,6 +155,33 @@ def ensure_role():
                 "Action": ["s3:PutObject"],
                 "Resource": f"arn:aws:s3:::{UPLOADS}/maps/*",
             },
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "cognito-idp:AdminGetUser",
+                    "cognito-idp:AdminListGroupsForUser",
+                    "cognito-idp:ListUsers",
+                    "cognito-idp:AdminDisableUser",
+                    "cognito-idp:AdminEnableUser",
+                    "cognito-idp:AdminAddUserToGroup",
+                    "cognito-idp:AdminRemoveUserFromGroup",
+                    "cognito-idp:AdminSetUserMFAPreference",
+                    "cognito-idp:AdminUserGlobalSignOut",
+                ],
+                "Resource": f"arn:aws:cognito-idp:{REGION}:{ACCOUNT}:userpool/{USER_POOL}",
+            },
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "secretsmanager:DescribeSecret",
+                    "secretsmanager:CreateSecret",
+                    "secretsmanager:PutSecretValue",
+                ],
+                "Resource": [
+                    f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:customgamesfactory/tripo*",
+                    f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:customgamesfactory/ai-agent*",
+                ],
+            },
         ],
     }
     policy_path = Path(__file__).resolve().parent / ".tmp-lobby-policy.json"
@@ -173,6 +200,7 @@ def zip_lambda():
         zip_path.unlink()
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(API_DIR / "index.js", "index.js")
+        archive.write(API_DIR / "admin.js", "admin.js")
         archive.write(API_DIR / "package.json", "package.json")
         for path in (API_DIR / "node_modules").rglob("*"):
             if path.is_file():
@@ -182,7 +210,7 @@ def zip_lambda():
 
 def ensure_lambda(role_arn, zip_path):
     existing = aws("lambda", "get-function", "--function-name", FUNCTION, check=False)
-    env = f"Variables={{TABLE_NAME={TABLE},UPLOADS_BUCKET={UPLOADS}}}"
+    env = f"Variables={{TABLE_NAME={TABLE},UPLOADS_BUCKET={UPLOADS},USER_POOL_ID={USER_POOL}}}"
     if existing.returncode != 0:
         for attempt in range(6):
             created = aws(
@@ -300,6 +328,20 @@ def ensure_api(function_arn):
         "POST /api/lobbies/{id}/chat": True,
         "POST /api/lobbies/{id}/start": True,
         "POST /api/lobbies/{id}/heartbeat": True,
+        "GET /api/admin/overview": True,
+        "GET /api/admin/users": True,
+        "GET /api/admin/maps": True,
+        "GET /api/admin/rooms": True,
+        "GET /api/admin/keys": True,
+        "GET /api/admin/audit": True,
+        "POST /api/admin/users/{username}/block": True,
+        "POST /api/admin/users/{username}/unblock": True,
+        "POST /api/admin/users/{username}/group": True,
+        "POST /api/admin/users/{username}/mfa": True,
+        "POST /api/admin/maps/{id}/publish": True,
+        "POST /api/admin/maps/{id}/unpublish": True,
+        "POST /api/admin/rooms/{id}/close": True,
+        "POST /api/admin/keys": True,
     }
     routes = {item["RouteKey"]: item for item in aws_json("apigatewayv2", "get-routes", "--api-id", api_id).get("Items", [])}
     target = "integrations/" + integration_id
