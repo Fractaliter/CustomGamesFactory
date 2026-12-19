@@ -27,8 +27,33 @@ function handler(event) {
   }
 
   var uri = request.uri;
+  if (uri === "/download/klient.json" || uri === "/pobierz/klient.json") {
+    var manifestLocation = "https://customgamesfactory.com/download/client.json";
+    var manifestQuery = request.querystring;
+    var manifestParts = [];
+    for (var manifestKey in manifestQuery) {
+      if (!Object.prototype.hasOwnProperty.call(manifestQuery, manifestKey)) continue;
+      var manifestItem = manifestQuery[manifestKey];
+      if (manifestItem.multiValue) {
+        for (var manifestIndex = 0; manifestIndex < manifestItem.multiValue.length; manifestIndex++) {
+          manifestParts.push(encodeURIComponent(manifestKey) + "=" + encodeURIComponent(manifestItem.multiValue[manifestIndex].value));
+        }
+      } else if (manifestItem.value === "") {
+        manifestParts.push(encodeURIComponent(manifestKey));
+      } else {
+        manifestParts.push(encodeURIComponent(manifestKey) + "=" + encodeURIComponent(manifestItem.value));
+      }
+    }
+    if (manifestParts.length) manifestLocation += "?" + manifestParts.join("&");
+    return {
+      statusCode: 301,
+      statusDescription: "Moved Permanently",
+      headers: { location: { value: manifestLocation } }
+    };
+  }
   if (uri === "/pobierz" || uri.indexOf("/pobierz/") === 0) {
     var downloadPath = uri === "/pobierz" ? "/download/" : "/download/" + uri.substring("/pobierz/".length);
+    if (downloadPath === "/download/klient.json") downloadPath = "/download/client.json";
     var downloadLocation = "https://customgamesfactory.com" + downloadPath;
     var downloadQuery = request.querystring;
     var downloadParts = [];

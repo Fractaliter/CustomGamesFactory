@@ -160,9 +160,23 @@ Write-JsonFile $versioning '{"Status":"Enabled"}'
 Invoke-Aws s3api put-bucket-versioning --bucket $PacksBucket --versioning-configuration "file://$versioning" | Out-Null
 
 Invoke-Aws s3 sync $WebRoot "s3://$WebBucket" --delete --exclude "pobierz/*" --exclude "download/*" --cache-control "no-cache" | Out-Null
-Invoke-Aws s3 cp "s3://$WebBucket/pobierz/" "s3://$WebBucket/download/" --recursive --cache-control "no-cache" | Out-Null
-$Manifest = Join-Path $Root "downloads\klient.json"
+# Download and upload installers. A bucket-to-bucket copy asks for s3:GetObjectTagging.
+$InstallerDir = Join-Path $env:TEMP "cgf-installers"
+New-Item -ItemType Directory -Force -Path $InstallerDir | Out-Null
+$InstallerKeys = (Invoke-Aws s3api list-objects-v2 --bucket $WebBucket --prefix "pobierz/" --query "Contents[].Key" --output text).Trim()
+if ($InstallerKeys -and $InstallerKeys -ne "None") {
+    foreach ($Key in ($InstallerKeys -split "\s+")) {
+        if (-not $Key.EndsWith(".exe")) { continue }
+        $Name = $Key.Substring("pobierz/".Length)
+        $Local = Join-Path $InstallerDir $Name
+        Invoke-Aws s3 cp "s3://$WebBucket/$Key" $Local | Out-Null
+        Invoke-Aws s3 cp $Local "s3://$WebBucket/download/$Name" --cache-control "no-cache" --content-type "application/octet-stream" | Out-Null
+    }
+}
+$Manifest = Join-Path $Root "downloads\client.json"
+Invoke-Aws s3 cp $Manifest "s3://$WebBucket/download/client.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8" | Out-Null
 Invoke-Aws s3 cp $Manifest "s3://$WebBucket/download/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8" | Out-Null
+Invoke-Aws s3 cp $Manifest "s3://$WebBucket/pobierz/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8" | Out-Null
 
 $webOac = Get-OacId "customgamesfactory-web"
 $packsOac = Get-OacId "customgamesfactory-packs"

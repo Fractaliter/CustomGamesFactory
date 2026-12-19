@@ -1,6 +1,6 @@
 (function () {
   const PORTS = [17890, 8088];
-  const MANIFEST_URL = "/download/klient.json";
+  const MANIFEST_URL = "/download/client.json";
   const PHONE_MESSAGE = "CGFClient na telefonie nie jest jeszcze dostępny. Mecz uruchamia się na komputerze z Windows. Wersja na Androida będzie później.";
 
   function launchUrl(lobbyId) {
