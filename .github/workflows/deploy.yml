@@ -38,12 +38,15 @@ jobs:
           curl -fsS http://127.0.0.1:8088/klient | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
-          curl -fsS http://127.0.0.1:8088/download/klient.json | grep -q "\"required\""
-          curl -fsS http://127.0.0.1:8088/download/klient.json | grep -q "/download/"
+          curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "\"required\""
+          curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "/download/"
+          curl -sSI http://127.0.0.1:8088/download/klient.json | grep -q "301"
+          curl -sSI http://127.0.0.1:8088/download/klient.json | grep -qi "location: /download/client.json"
+          curl -fsSL http://127.0.0.1:8088/download/klient.json | grep -q "\"required\""
           curl -sSI http://127.0.0.1:8088/pobierz/klient.json | grep -q "301"
-          curl -sSI http://127.0.0.1:8088/pobierz/klient.json | grep -qi "location: .*/download/klient.json"
-          curl -sSI http://127.0.0.1:8088/pobierz/klient.json | grep -qi "location: /download/klient.json"
+          curl -sSI http://127.0.0.1:8088/pobierz/klient.json | grep -qi "location: /download/client.json"
           curl -fsSL http://127.0.0.1:8088/pobierz/klient.json | grep -q "\"required\""
+          curl -fsS http://127.0.0.1:8088/client.js | grep -q "/download/client.json"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "code_challenge_method"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "Sprawdź dostępność"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "/account/nickname"
@@ -69,9 +72,26 @@ jobs:
           aws-region: eu-central-1
       - name: Publish apps/web
         run: |
+          set -euo pipefail
           aws s3 sync apps/web "s3://customgamesfactory-web-000475613569" --delete --exclude "pobierz/*" --exclude "download/*" --cache-control "no-cache"
-          aws s3 cp "s3://customgamesfactory-web-000475613569/pobierz/" "s3://customgamesfactory-web-000475613569/download/" --recursive --cache-control "no-cache"
-          aws s3 cp downloads/klient.json "s3://customgamesfactory-web-000475613569/download/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8"
+          # Download and upload installers. A bucket-to-bucket copy asks for s3:GetObjectTagging, which this role does not have.
+          mkdir -p /tmp/cgf-installers
+          aws s3api list-objects-v2 --bucket customgamesfactory-web-000475613569 --prefix "pobierz/" --query "Contents[].Key" --output text | tr '\t' '\n' > /tmp/cgf-pobierz-keys.txt
+          while read -r key; do
+            if [ -z "$key" ] || [ "$key" = "None" ]; then
+              continue
+            fi
+            name="${key#pobierz/}"
+            case "$name" in
+              *.exe)
+                aws s3 cp "s3://customgamesfactory-web-000475613569/$key" "/tmp/cgf-installers/$name"
+                aws s3 cp "/tmp/cgf-installers/$name" "s3://customgamesfactory-web-000475613569/download/$name" --cache-control "no-cache" --content-type "application/octet-stream"
+                ;;
+            esac
+          done < /tmp/cgf-pobierz-keys.txt
+          aws s3 cp downloads/client.json "s3://customgamesfactory-web-000475613569/download/client.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8"
+          aws s3 cp downloads/client.json "s3://customgamesfactory-web-000475613569/download/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8"
+          aws s3 cp downloads/client.json "s3://customgamesfactory-web-000475613569/pobierz/klient.json" --cache-control "no-cache" --content-type "application/json; charset=utf-8"
           aws cloudfront create-invalidation --distribution-id E3J785N4DLVDWF --paths "/*"
       - name: Publish lobby Lambda
         run: |

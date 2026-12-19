@@ -102,7 +102,7 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 2. Domena managed login `https://customgamesfactory.auth.eu-central-1.amazoncognito.com`.
 3. Przyciski na landingu, `/callback`, `/account`, `/resources`, uruchomienie CGFClient, wylogowanie i usunięcie konta.
 4. Lokalny test: `docker compose up --build`, potem `http://localhost:8088`.
-5. Push na `main` wgrywa `apps/web` na S3, zostawia prefiksy `download/` i `pobierz/`, kopiuje instalator z `pobierz/` do `download/` i czyści cache CloudFront. Instalator wgrywa `infra/aws/publish-client.ps1` pod `/download/`. Stare adresy `/pobierz/` przekierowują na `/download/`.
+5. Push na `main` wgrywa `apps/web` na S3, zostawia prefiksy `download/` i `pobierz/`, pobiera instalator z `pobierz/` i wgrywa go do `download/`, publikuje `/download/client.json` oraz stare nazwy `klient.json`, i czyści cache CloudFront. Instalator wgrywa `infra/aws/publish-client.ps1` pod `/download/`. Stare adresy `/pobierz/` i `klient.json` przekierowują na `/download/` i `/download/client.json`.
 6. Klient `game` wraca na lokalne porty CGFClient: 17890, a gdy ten jest zajęty, 8088.
 
 ## Co zostaje
