@@ -136,7 +136,8 @@
     sessionStorage.removeItem(STORE.state);
     const next = sessionStorage.getItem(STORE.afterAuth);
     sessionStorage.removeItem(STORE.afterAuth);
-    window.location.replace(next === "/admin" ? "/admin" : "/lobby");
+    const allowed = next === "/admin" || next === "/resources" || (next && next.startsWith("/resources/"));
+    window.location.replace(allowed ? next : "/lobby");
   }
 
   function signOut() {
@@ -208,10 +209,15 @@
       const email = document.createElement("span");
       email.className = "muted";
       email.textContent = user.email;
+      const path = window.location.pathname.replace(/\/+$/, "") || "/";
       const channel = document.createElement("a");
       channel.href = "/lobby";
-      channel.className = "button primary";
+      channel.className = path === "/lobby" || path.startsWith("/play/") ? "button primary" : "button";
       channel.textContent = "Kanał";
+      const resources = document.createElement("a");
+      resources.href = "/resources";
+      resources.className = path === "/resources" || path.startsWith("/resources/") ? "button primary" : "button";
+      resources.textContent = "Zasoby";
       const client = document.createElement("button");
       client.type = "button";
       client.textContent = "Uruchom CGFClient";
@@ -220,13 +226,13 @@
       });
       const account = document.createElement("a");
       account.href = "/account";
-      account.className = "button";
+      account.className = path === "/account" ? "button primary" : "button";
       account.textContent = "Konto";
       const out = document.createElement("button");
       out.type = "button";
       out.textContent = "Wyloguj";
       out.addEventListener("click", signOut);
-      nav.append(email, channel, client, account, out);
+      nav.append(email, channel, resources, client, account, out);
       return;
     }
     nav.innerHTML = "";
@@ -592,6 +598,10 @@
     renderNav();
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
     document.body.classList.toggle("bnet-mode", path === "/lobby" || path.startsWith("/play/"));
+    document.body.classList.toggle("resources-mode", path === "/resources" || path.startsWith("/resources/"));
+    if (!(path === "/resources" || path.startsWith("/resources/"))) {
+      document.body.classList.remove("resources-mode");
+    }
     if (path === "/callback") {
       app.innerHTML = "<p class='muted'>Kończę logowanie…</p>";
       finishCallback().catch(() => renderError("Logowanie nie powiodło się."));
@@ -613,11 +623,25 @@
       renderAdmin();
       return;
     }
+    if (path === "/resources" || path.startsWith("/resources/")) {
+      renderResources(path === "/resources" ? "" : path.slice("/resources/".length));
+      return;
+    }
     if (path === "/klient") {
       renderClient();
       return;
     }
     renderHome();
+  }
+
+  function renderResources(modelId) {
+    document.body.classList.add("resources-mode");
+    document.body.classList.remove("bnet-mode", "admin-mode");
+    if (!window.CGFResources) {
+      renderError("Półka zasobów nie wstała.");
+      return;
+    }
+    window.CGFResources.render(app, currentUser(), modelId);
   }
 
   function renderAdmin() {

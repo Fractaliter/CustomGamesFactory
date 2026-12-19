@@ -64,8 +64,8 @@ Repo: to. Kształt serwera: `docs/serwer.md`.
 
 | Task | Zrobione, gdy |
 |------|----------------|
-| `/mapy` i karta mapy | Pusta lista mówi, że oficjalnych map jeszcze nie ma |
-| `/gry` i widok pokoju | Widać gospodarza, mapę i hash. Nie widać „ile osób w meczu” |
+| `/maps` i karta mapy | Pusta lista mówi, że oficjalnych map jeszcze nie ma |
+| `/games` i widok pokoju | Widać gospodarza, mapę i hash. Nie widać „ile osób w meczu” |
 | `/play/{id}` | Pokazuje pokój i zdanie, że klient gry nie jest podłączony |
 | Konto zostaje jak jest | E-mail, wylogowanie, usunięcie |
 

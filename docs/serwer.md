@@ -67,7 +67,7 @@ Mapa wchodzi do tabeli tylko razem z plikiem na dystrybucji paczek. Na start rob
 Dwa zachowania, w tej kolejności:
 
 1. `/api/*` do HTTP API. Listy map można trzymać w cache 60 sekund. `/api/lobbies` bez cache.
-2. Reszta do S3. Funkcja na żądaniu widza: `www` przekierowuje na apex, a ścieżka bez rozszerzenia (`/play/...`, `/callback`, `/mapy`) idzie na `/index.html`. Inaczej S3 zwróci 404.
+2. Reszta do S3. Funkcja na żądaniu widza: `www` przekierowuje na apex, a ścieżka bez rozszerzenia (`/play/...`, `/callback`, `/resources`, `/klient`, `/maps`) idzie na `/index.html`. Inaczej S3 zwróci 404.
 3. Instalator CGFClient leży poza `apps/web`, pod `https://customgamesfactory.com/pobierz/`. Deploy strony nie kasuje prefiksu `pobierz/`. Manifest: `/pobierz/klient.json`.
 
 Logowanie zostaje na `https://customgamesfactory.com`. `www` nie trzyma sesji.

@@ -36,16 +36,33 @@ Aplikacja i API wiszą na tej samej domenie. Kształt serwera: `docs/serwer.md`.
 
 Region API i tabel: `eu-central-1`, to samo konto `000475613569`.
 
+## Adresy
+
+Ścieżka w URL jest zawsze po angielsku. Napis na przycisku może być po polsku. Przykład: menu **Zasoby** prowadzi na `/resources`, nie na `/zasoby`.
+
+| Adres | Ekran |
+|-------|--------|
+| `/` | Start |
+| `/lobby` | Kanał gier |
+| `/resources` | Zasoby, po zalogowaniu |
+| `/account` | Konto |
+| `/admin` | Panel admina |
+| `/callback` | Powrót z Cognito |
+| `/play/{lobbyId}` | Pokój przed startem klienta |
+| `/maps` | Lista map, gdy wejdzie osobny ekran |
+| `/games` | Lista gier, gdy wejdzie osobny ekran |
+
 ## Ekrany
 
 Kolejność, w jakiej mają zacząć działać:
 
 1. **Start.** Znak i wejście do katalogu. Logowanie nie jest bramką.
-2. **Mapy.** Lista oficjalnych map strategii: nazwa, rodzaj gry, rozmiar, hash, podgląd. Na start dwie, złożone przez nas.
+2. **Mapy.** Lista oficjalnych map strategii: nazwa, rodzaj gry, rozmiar, hash, podgląd. Na start dwie, złożone przez nas. Adres `/maps`.
 3. **Mapa.** Jedna karta. Przycisk „Hostuj” dla zalogowanego. Niezalogowany widzi „Zaloguj, żeby hostować”.
-4. **Otwarte gry.** Nazwa pokoju, mapa, miejsca, gospodarz. Wejście w pokój.
+4. **Otwarte gry.** Nazwa pokoju, mapa, miejsca, gospodarz. Wejście w pokój. Adres `/games`.
 5. **Pokój.** Gospodarz, mapa, hash. Liczby graczy w meczu jeszcze nie ma: API nie zapisuje dołączenia do rozgrywki. Przycisk „Graj” otwiera klienta albo mówi, że klient jeszcze nie jest podłączony.
-6. **Konto.** E-mail z Cognito, nick gracza, wylogowanie. Zapis nicku przechodzi tylko wtedy, gdy nick jest wolny.
+6. **Konto.** E-mail z Cognito, nick gracza, wylogowanie. Zapis nicku przechodzi tylko wtedy, gdy nick jest wolny. Adres `/account`.
+7. **Zasoby.** Po zalogowaniu półka modeli fabryki. Adres `/resources`. Opis: `docs/resources.md`.
 
 Edytora mapy na tych ekranach nie ma. To ustalenie: najpierw oficjalne mapy.
 
