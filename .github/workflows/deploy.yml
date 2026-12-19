@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js
+        run: node --test apps/api/maps.test.js apps/api/chat.test.js
       - name: Build and start the local site
         run: docker compose up --build -d
       - name: Check landing, callback route, and auth assets
@@ -107,5 +107,5 @@ jobs:
         run: |
           cd apps/api
           npm install --omit=dev
-          zip -r function.zip index.js admin.js account.js maps.js package.json node_modules
+          zip -r function.zip index.js admin.js account.js maps.js chat.js package.json node_modules
           aws lambda update-function-code --function-name customgamesfactory-lobby --zip-file fileb://function.zip
