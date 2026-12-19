@@ -1,0 +1,197 @@
+# Plan wdrożenia
+
+18 grudnia 2026, Europe/Warsaw. Kolejność prac, nie kalendarz. Źródło ustaleń: `docs/decyzje.md`.
+
+Dom software'owy nie zaczyna od silnika, edytora i generatora modeli naraz. Zaczyna od rzeczy, którą da się oddać i przestać: najpierw półka z mapami i pokój, potem jedna rozgrywka na jednej maszynie, dopiero potem sieć. Unity nie startuje, dopóki jedna paczka nie przechodzi walidatora. Edytor i Tripo nie startują, dopóki dwie oficjalne mapy nie wiszą w katalogu i da się na nich założyć pokój.
+
+## Jak dzielimy robotę
+
+| Poziom | Znaczenie |
+|--------|-----------|
+| Epic | Wynik, który można pokazać i na nim stanąć. Następny epic nie zaczyna się, dopóki brama tego nie jest spełniona. |
+| Feature | Kawałek epica, który da się kliknąć albo odrzucić testem. |
+| Task | Jedna zmiana w repo, w AWS albo w nowym repo gry. |
+
+Dwa repozytoria. To repo zostaje stroną i serwerem przeglądania. Repo gry, prawdopodobnie Unity, liczy mecz. Wspólne są: pula Cognito, hash paczki, id pokoju.
+
+## Kolejność
+
+```text
+E0 Fundament          oddane
+E1 Katalog i pokoje   to repo, następne
+E2 Kontrakt strategii to repo, brama przed grą
+E3 Dwie mapy na półce to repo
+        |
+        +-- dopiero tu otwiera się repo gry
+        v
+E4 Mecz na jednej maszynie
+E5 Multiplayer meczu
+E6 Most: przycisk Graj otwiera klienta
+E7 Po pierwszej rozgrywce: edytor, worker, Tripo, 3D, znak
+```
+
+E1 i E2 mogą iść obok siebie. E1 wolno skończyć na pustej liście. E3 wymaga obu. E4 wymaga E2 i jednej mapy z E3. E5 nie zaczyna się, dopóki E4 nie wygrywa meczu bez sieci.
+
+## Epic 0. Fundament. Oddane
+
+Strona, konto i droga z `main` na produkcję.
+
+| Feature | Co jest |
+|---------|---------|
+| Domena i pliki | `customgamesfactory.com`, certyfikat, CloudFront, prywatne buckety strony, uploadów i paczek |
+| Konto | Cognito, authorization code z PKCE, rejestracja, wylogowanie, usunięcie konta |
+| Ścieżki | `www` schodzi na apex. Ścieżka bez pliku oddaje `index.html` |
+| Dostawa | Push na `main` wgrywa `apps/web`. Lokalnie `docker compose` na porcie 8088 |
+
+Brama spełniona: nieznajomy otwiera stronę, zakłada konto, widzi e-mail, kasuje konto.
+
+## Epic 1. Katalog i pokoje
+
+Cel: człowiek widzi mapy i otwarte gry, zalogowany zakłada pokój, pokój znika sam. Mapy mogą być jeszcze puste. Gra nie jest potrzebna.
+
+Repo: to. Kształt serwera: `docs/serwer.md`.
+
+### Feature 1.1. API
+
+| Task | Zrobione, gdy |
+|------|----------------|
+| HTTP API, jedna Lambda, jedna tabela DynamoDB, `eu-central-1` | `GET /api/maps` zwraca JSON, także pustą listę |
+| CloudFront puszcza `/api/*` na to API. Lista map może mieć cache 60 s. Lista pokoi nie | Wywołanie idzie na `customgamesfactory.com/api/...` |
+| Authorizer JWT na `POST` i `DELETE`. `GET` publiczny | Brak tokenu na zapisie daje 401 |
+| Skrypt albo workflow, który stawia API tak samo jak strona | Drugi przebieg nie dubluje tabeli |
+
+### Feature 1.2. Ekrany
+
+| Task | Zrobione, gdy |
+|------|----------------|
+| `/mapy` i karta mapy | Pusta lista mówi, że oficjalnych map jeszcze nie ma |
+| `/gry` i widok pokoju | Widać gospodarza, mapę i hash. Nie widać „ile osób w meczu” |
+| `/play/{id}` | Pokazuje pokój i zdanie, że klient gry nie jest podłączony |
+| Konto zostaje jak jest | E-mail, wylogowanie, usunięcie |
+
+### Feature 1.3. Życie pokoju
+
+| Task | Zrobione, gdy |
+|------|----------------|
+| `POST /api/lobbies` na wybranej mapie | Rekord ma gospodarza (`sub`), mapę, hash, `expiresAt` |
+| Heartbeat co kilkadziesiąt sekund, życie 2 minuty | Zamknięcie karty usuwa pokój z listy bez osobnego sprzątania |
+| Lista filtruje `expiresAt`, TTL tylko kasuje wiersz po dniach | Wygasły pokój nie jest na liście od razu |
+| Limit pięciu otwartych pokoi na konto | Szósty dostaje odmowę |
+| `DELETE` tylko dla gospodarza | Obcy dostaje odmowę |
+
+Brama E1: dwóch ludzi. Jeden zakłada pokój na mapie (albo na sztucznym rekordzie testowym, jeśli E3 jeszcze nie ma mapy). Drugi widzi go bez logowania. Po zamknięciu karty pokój znika w ciągu dwóch minut. Szósty pokój tego samego konta nie powstaje.
+
+## Epic 2. Kontrakt mapy strategii
+
+Cel: da się opisać mapę, na której kiedyś pójdzie mecz, i odrzucić plik, który mapą nie jest. Bez Unity.
+
+To jest brama. Dopóki schemat nie jest zamrożony, repo gry nie powstaje. Inaczej gra i strona rozjadą się w pierwszym tygodniu.
+
+### Feature 2.1. Co jest w paczce
+
+Manifest dziś ma nazwę, widok, hash i limit trójkątów. Nie ma terenu. Dopisujemy wersję schematu i pola strategii, nic ponad to:
+
+| Task | Zrobione, gdy |
+|------|----------------|
+| Siatka kafelków: co jest chodzone, co jest przeszkodą | Walidator przyjmuje małą mapę i odrzuca kafelek spoza słownika |
+| Sloty startowe graczy | Mapa bez slotu nie przechodzi |
+| Katalog jednostek po id z gry, nie po własnym klipie animacji | Plik nie wnosi FBX, klipów ani skryptu |
+| Warunek wygranej: wytępienie. Nic więcej w wersji 1 | Inny warunek nie przechodzi schematu |
+
+Czasowniki rozkazu (idź, atakuj) są w kliencie, nie w pliku mapy. Plik mówi, gdzie się zaczyna i kiedy mecz się kończy.
+
+### Feature 2.2. Walidator i publikacja
+
+| Task | Zrobione, gdy |
+|------|----------------|
+| Walidator: schemat, 32 MB, 20 000 trójkątów na model, hash SHA-256 | Zły plik kończy się komunikatem, nie cichym wrzutem |
+| Skrypt publikacji: hash, wgranie na dystrybucję paczek, dopiero potem rekord w DynamoDB | `GET` paczki po hashu zwraca plik, a lista map nie obiecuje hasha, którego nie ma |
+| Podgląd wchodzi do hasha | Zmiana obrazka zmienia adres |
+
+Worker i Tripo tu nie wchodzą. Pierwsze mapy składa skrypt, nie generator.
+
+Brama E2: jedna paczka przechodzi walidator, leży pod hashem, jest na `GET /api/maps`. Druga, świadomie zepsuta, nie wchodzi na półkę.
+
+## Epic 3. Dwie oficjalne mapy
+
+Cel: szablon nie jest jedną mapą.
+
+| Feature | Task | Zrobione, gdy |
+|---------|------|----------------|
+| Mapa A | Dwa starty, mała siatka, jeden typ jednostki, wytępienie, widok `isometric` | Widać ją w katalogu i da się na niej założyć pokój |
+| Mapa B | Inny rozmiar albo inna liczba startów. Ten sam schemat | Nie jest kopią pliku A z inną nazwą |
+| Półka | Oba hashe na CloudFront paczek, oba rekordy w tabeli | Odświeżenie strony pokazuje obie |
+
+Brama E3: nieznajomy otwiera katalog, widzi dwie mapy, zalogowany hostuje jedną. To jest moment, w którym wolno otworzyć repo gry.
+
+## Epic 4. Mecz na jednej maszynie
+
+Cel: ta sama paczka daje ten sam mecz bez sieci. Osobne repozytorium.
+
+| Feature | Task | Zrobione, gdy |
+|---------|------|----------------|
+| Repo gry | Pusty projekt Unity, izometria, bez konta na start | Odpala się lokalnie na pliku `.gpack` |
+| Wczytanie | Pobranie po hashu albo z dysku, sprawdzenie SHA-256 | Inny bajt przerywa start |
+| Plansza | Kafelki, sloty, jednostki z manifestu | Mapa A i mapa B wyglądają inaczej |
+| Rozkaz | Zaznaczenie, ruch, atak. Animacja: stoi, idzie, atakuje, umiera. Klipy są w grze | Jednostka dochodzi i ginie według warunku z paczki |
+| Koniec | Wytępienie kończy mecz | Nie ma sieci i nie ma wyniku wysyłanego na stronę |
+
+Brama E4: jedna maszyna, dwie mapy, wygrana bez drugiego gracza w sieci. Dopiero wtedy ruszamy multiplayer.
+
+## Epic 5. Multiplayer meczu
+
+Cel: dwóch ludzi gra tę samą mapę. Strona tego nie przenosi.
+
+Zanim poleci pierwszy pakiet, zamykamy jedną decyzję, której dziś nie ma: gospodarz pokoju na stronie nie jest automatycznie procesem, który liczy mecz. W wersji 1 liczy ten, kto uruchomił klienta i kliknął Graj jako host symulacji. Gdy ten proces znika, mecz się kończy, a pokój na stronie jest zamykany. Nie ma cichego przejęcia.
+
+| Feature | Task | Zrobione, gdy |
+|---------|------|----------------|
+| Host symulacji | Jeden proces liczy stan. Drugi przysyła rozkazy | Dwie maszyny widzą ten sam ruch |
+| Spóźnienie | Rozkaz ma czas. Spóźniony nie cofa stanu w nieskończoność | Zasada jest zapisana w repo gry i da się ją złamać testem |
+| Wejście w trakcie | W wersji 1 nie ma | Trzeci nie wchodzi do trwającego meczu |
+| Konto w grze | Klient aplikacji Cognito `game`, ten sam `sub` | Gra wie, kto wydał rozkaz, strona nadal nie liczy tury |
+| Koniec hosta | Mecz się kończy, `DELETE` pokoju | Lista gier nie trzyma ducha |
+
+Brama E5: dwie maszyny, mapa A, rozkaz dochodzi, zamknięcie hosta kasuje pokój.
+
+## Epic 6. Most
+
+Cel: przycisk na stronie otwiera właściwą mapę w kliencie.
+
+| Feature | Task | Zrobione, gdy |
+|---------|------|----------------|
+| Adres | `https://customgamesfactory.com/play/{id}` jest zrozumiały dla zainstalowanego klienta | Klik otwiera grę na hashu z tego pokoju |
+| Brak klienta | Strona mówi, że klient nie jest podłączony | Przeglądarka bez gry nie udaje meczu |
+| Pobranie | Klient bierze hash z API, plik z CloudFront paczek | Nie ciągnie GLB przez Lambdę |
+
+Brama E6: z listy gier na stronie da się wejść w mecz, który E5 już umie policzyć.
+
+## Epic 7. Po pierwszej rozgrywce
+
+Nie zaczynamy tego, dopóki E6 nie stoi. Kolejność wewnątrz też jest kolejką, nie workiem.
+
+| Feature | Po co | Czego nie ruszamy wcześniej |
+|---------|--------|-----------------------------|
+| WebSocket pokoju | Lista ma być natychmiastowa | Nie przenosi rozkazów meczu |
+| Grupy `author` i `admin`, MFA dla admina | Jest co chronić | Zwykły gracz zostaje bez obowiązkowego MFA |
+| Edytor albo upload community | Ktoś poza nami składa mapę | Ten sam walidator co w E2 |
+| Worker i Tripo | Model spoza paczki oficjalnej | Klucz tylko na workerze, kopia GLB od razu do naszego bucketa |
+| Identity Pool | Autor wrzuca plik prosto do S3 | Bez stałych kluczy AWS w grze |
+| Wynik meczu w API | Katalog kiedyś pokaże, kto wygrał | Nie jest potrzebny do E6 |
+| Widok `action3d` | Drugi szablon kamery | Nie w tym samym meczu co izometria |
+| Własna domena paczek, znak towarowy | Porządek marki | Nie blokuje rozgrywki |
+
+## Poza zakresem
+
+Importer `.w3x`. Lua, JASS, C# od gracza. FBX, DLL, własny silnik. Hasła w naszej bazie. Symulacja meczu na Lambdzie. Patent formatu pliku.
+
+## Co świadomie zostaje dziurą do swojego epica
+
+| Dziura | Gdzie się zamyka |
+|--------|------------------|
+| Pokój-duch i zalanie listy | E1 |
+| Mapa strategii nie ma z czego powstać | E2, potem E3 |
+| Rekord mapy bez pliku | E2, skrypt publikacji |
+| Dwóch gospodarzy | E5, zanim poleci pakiet |
+| Przycisk Graj nie otwiera programu | E6 |
+| Pięć dokumentów mówi to samo | Przy zmianie decyzji najpierw `docs/decyzje.md`, potem ten plik. Nie odwrotnie |

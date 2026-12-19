@@ -20,6 +20,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `infra/aws` | Planned S3 and CloudFront layout |
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/decyzje.md` | Locked decisions, feature slices, and the architecture review |
+| `docs/plan.md` | Delivery order: epics, features, tasks, and the gate before each next step |
 | `docs/architecture.md` | File-hosting architecture |
 | `docs/strona.md` | Website as the catalog and lobby server; game client is another repo |
 | `docs/serwer.md` | Recommended browse-server shape: HTTP API, Lambda, DynamoDB |
