@@ -17,3 +17,5 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`. Push na `main` wgryw
 - `/api/admin/*` tylko dla grupy `admin` z MFA: użytkownicy, półka map, pokoje, klucze write-only, dziennik
 
 Pokój wygasa po 120 sekundach bez heartbeat. Lista sama odrzuca wygasłe rekordy. TTL tylko sprząta.
+
+Czat pokoju i kanału zapisuje `at` (czas wysłania w milisekundach). Przy `status=counting` serwer dopisuje `Start za 5.` … `Start za 1.` jako osobne linie.

@@ -9,6 +9,7 @@ const {
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, mapIsOffered, lobbyMapIsOffered } = require("./maps");
+const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
@@ -246,7 +247,7 @@ async function sayChannel(user, body, quiet) {
   const text = String(body.text || "").trim().slice(0, 120);
   if (!text) fail(400, "Pusta wiadomość.");
   const item = (await getItem("CHANNEL", "META")) || { pk: "CHANNEL", sk: "META", chat: [] };
-  item.chat = (item.chat || []).concat([{ from: user.name, text }]).slice(-40);
+  item.chat = appendChat(item.chat, user.name, text);
   await ddb.send(new PutCommand({ TableName: TABLE, Item: item }));
   if (quiet) return { chat: item.chat };
   return { chat: item.chat };
@@ -283,7 +284,7 @@ async function createLobby(user, body) {
     hostName: user.name,
     slots,
     players: [seat(user, 0)],
-    chat: [{ from: "Gra", text: user.name + " utworzył grę. Ustaw gotowość." }],
+    chat: [chatLine("Gra", user.name + " utworzył grę. Ustaw gotowość.")],
     status: "open",
     countdownEndsAt: 0,
     createdAt,
@@ -385,7 +386,7 @@ async function startLobby(id, user) {
     lobby.status = "counting";
     lobby.countdownEndsAt = Date.now() + COUNTDOWN_MS;
     lobby.gsi1pk = "OPEN";
-    pushChat(lobby, "Gra", "Start za 5.");
+    applyCountdownTicks(lobby, Date.now());
     lobby.expiresAt = freshExpiry();
     return lobby;
   }));
@@ -407,8 +408,16 @@ async function touchIfSeated(lobby, user) {
 }
 
 async function settleCountdown(lobby) {
-  if (lobby.status !== "counting" || Date.now() < lobby.countdownEndsAt) return lobby;
-  if (isInactiveMapId(lobby.mapId)) return lobby;
+  if (lobby.status !== "counting") return lobby;
+  const ticksChanged = applyCountdownTicks(lobby, Date.now());
+  if (Date.now() < lobby.countdownEndsAt) {
+    if (ticksChanged) await saveLobby(lobby);
+    return lobby;
+  }
+  if (isInactiveMapId(lobby.mapId)) {
+    if (ticksChanged) await saveLobby(lobby);
+    return lobby;
+  }
   lobby.status = "started";
   lobby.gsi1pk = "CLOSED";
   lobby.gsi1sk = String(lobby.createdAt).padStart(16, "0") + "#" + lobby.id;
@@ -474,7 +483,7 @@ function seated(lobby, user) {
 }
 
 function pushChat(lobby, from, text) {
-  lobby.chat = (lobby.chat || []).concat([{ from, text }]).slice(-40);
+  lobby.chat = appendChat(lobby.chat, from, text);
 }
 
 function publicMap(item) {

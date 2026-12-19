@@ -88,12 +88,22 @@
         const log = el("div", "bnet-log");
         (state.chat || []).forEach((line) => {
           const row = el("p", "bnet-line");
+          const stamp = formatChatTime(line.at);
+          if (stamp) row.append(el("span", "bnet-time", stamp));
           const from = el("span", "bnet-from", line.from + ":");
           row.append(from, document.createTextNode(" " + line.text));
           log.append(row);
         });
         side.append(label, log);
         return side;
+      }
+
+      function formatChatTime(at) {
+        const value = Number(at);
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        return date.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
       }
 
       function commandBar() {
