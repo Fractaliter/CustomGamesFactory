@@ -33,14 +33,14 @@
     "schema2TwoCamps": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop"],
+      "required": ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "mines"],
       "properties": {
         "schema": { "const": 2 },
         "mode": { "const": "two-camps" },
         "verbs": {
           "type": "array",
-          "minItems": 10,
-          "maxItems": 10,
+          "minItems": 12,
+          "maxItems": 12,
           "uniqueItems": true,
           "items": {
             "enum": [
@@ -53,7 +53,9 @@
               "spawn",
               "march",
               "auto-fight",
-              "bounty"
+              "bounty",
+              "recruit",
+              "mine"
             ]
           }
         },
@@ -79,14 +81,17 @@
         "economy": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["startingGold", "startingLumber", "baseIncome", "baseLumber", "incomeInterval", "incomeModel"],
+          "required": ["startingGold", "startingLumber", "baseIncome", "baseLumber", "incomeInterval", "incomeModel", "mineIncome", "recruitCost", "mineCapacity"],
           "properties": {
             "startingGold": { "type": "integer", "minimum": 0, "maximum": 10000 },
             "startingLumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
-            "baseIncome": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "baseIncome": { "type": "number", "minimum": 0, "maximum": 1000 },
             "baseLumber": { "type": "integer", "minimum": 0, "maximum": 1000 },
             "incomeInterval": { "type": "number", "minimum": 0.1, "maximum": 120 },
-            "incomeModel": { "enum": ["flat", "buildings", "base-and-buildings"] }
+            "incomeModel": { "enum": ["flat", "buildings", "base-and-buildings"] },
+            "mineIncome": { "type": "number", "minimum": 0, "maximum": 1000 },
+            "recruitCost": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "mineCapacity": { "type": "integer", "minimum": 1, "maximum": 8 }
           }
         },
         "sell": {
@@ -115,6 +120,32 @@
           "required": ["rule"],
           "properties": {
             "rule": { "enum": ["own-zone"] }
+          }
+        },
+        "builder": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["move"],
+          "properties": {
+            "move": { "enum": ["own-half"] }
+          }
+        },
+        "march": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "tile", "leaveRadius"],
+          "properties": {
+            "rule": { "enum": ["lanes"] },
+            "tile": { "type": "string", "pattern": "^[gfpwrm]$" },
+            "leaveRadius": { "type": "integer", "minimum": 0, "maximum": 8 }
+          }
+        },
+        "mines": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ownHalf"],
+          "properties": {
+            "ownHalf": { "const": true }
           }
         },
         "shop": {

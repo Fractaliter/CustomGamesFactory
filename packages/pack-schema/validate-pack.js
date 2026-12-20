@@ -4,7 +4,7 @@
   if (root) root.CGFPackValidator = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   const MAX_BYTES = 32 * 1024 * 1024;
-  const MAX_TRIS = 20000;
+  const MAX_TRIS = 40000;
   const MAX_SPRITE_SIDE = 256;
   const SCHEMA1_FILES = new Set(["manifest.json", "map.json", "logic.json", "preview.png"]);
   const SCHEMA2_FILES = new Set(["manifest.json", "map.json", "logic.json", "preview.png", "catalog.json", "paths.json"]);
@@ -12,7 +12,11 @@
   const SCHEMA1_VERBS = ["select", "move", "attack", "hold", "gather", "train"];
   const TWO_CAMPS_VERBS = [
     "select-builder", "move-builder", "build", "stop-production", "sell",
-    "income", "spawn", "march", "auto-fight", "bounty",
+    "income", "spawn", "march", "auto-fight", "bounty", "recruit", "mine",
+  ];
+  const CATALOG_SHEETS = [
+    ["walkSheet", "walkFrames"], ["attackSheet", "attackFrames"], ["mineSheet", "mineFrames"],
+    ["idleSheet", "idleFrames"], ["workSheet", "workFrames"],
   ];
   const KNOWN_MODES = new Set(["two-camps"]);
   const KNOWN_WINS = new Set(["eliminate-starts", "destroy-life"]);
@@ -267,26 +271,37 @@
         entries.push(item);
         requireKeys(item, [
           "id", "label", "role", "texture", "hp", "damage", "range", "attackPeriod",
-          "mobile", "canAttack", "ranged", "size", "life", "cost", "lumber", "spawn",
-          "spawnPeriod", "buildTime", "projectileSpeed", "bounty", "income", "air",
+          "mobile", "canAttack", "ranged", "size", "life", "cost", "spawn",
+          "spawnPeriod", "buildTime", "projectileSpeed", "bounty",
         ], "catalog " + item.id, errors);
         if (!CATALOG_ROLES.has(item.role)) errors.push(item.id + ": nieznana rola");
         if (typeof item.texture !== "string" || !TEXTURE_RE.test(item.texture)) errors.push(item.id + ": zła tekstura");
         checkNumber(item.hp, 0, 10000, item.id + ".hp", errors, true);
         checkNumber(item.cost, 0, 10000, item.id + ".cost", errors, true);
-        checkNumber(item.lumber, 0, 10000, item.id + ".lumber", errors, true);
+        if ("lumber" in item) checkNumber(item.lumber, 0, 10000, item.id + ".lumber", errors, true);
         checkNumber(item.bounty, 0, 1000, item.id + ".bounty", errors, true);
-        checkNumber(item.income, 0, 1000, item.id + ".income", errors, false);
+        if ("income" in item) checkNumber(item.income, 0, 1000, item.id + ".income", errors, false);
         checkNumber(item.spawnPeriod, 0, 600, item.id + ".spawnPeriod", errors, false);
         checkNumber(item.damage, 0, 1000, item.id + ".damage", errors, false);
+        CATALOG_SHEETS.forEach((pair) => {
+          if (pair[0] in item && (typeof item[pair[0]] !== "string" || !TEXTURE_RE.test(item[pair[0]]))) {
+            errors.push(item.id + ": zły " + pair[0]);
+          }
+          if (pair[1] in item) checkNumber(item[pair[1]], 1, 16, item.id + "." + pair[1], errors, true);
+        });
+        ["model", "model2"].forEach((key) => {
+          if (key in item && (typeof item[key] !== "string" || !MODEL_RE.test(item[key]))) errors.push(item.id + ": zły " + key);
+        });
       });
     });
     return { entries, ids };
   }
 
   function checkTwoCampsLogic(logic, gameMap, ids, byId, errors) {
-    const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop"];
+    const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "mines"];
     if (!requireKeys(logic, required, "logic", errors)) return;
+    const extra = Object.keys(logic).filter((key) => !required.includes(key) && key !== "modes");
+    if (extra.length) errors.push("logic schema 2: nieznane pola " + extra.join(","));
     const verbs = Array.isArray(logic.verbs) ? logic.verbs : [];
     const unknown = verbs.find((verb) => !TWO_CAMPS_VERBS.includes(verb));
     if (unknown) errors.push("nieznany czasownik " + unknown);
@@ -321,9 +336,12 @@
     const economy = logic.economy || {};
     checkNumber(economy.startingGold, 0, 10000, "economy.startingGold", errors, true);
     checkNumber(economy.startingLumber, 0, 10000, "economy.startingLumber", errors, true);
-    checkNumber(economy.baseIncome, 0, 1000, "economy.baseIncome", errors, true);
+    checkNumber(economy.baseIncome, 0, 1000, "economy.baseIncome", errors, false);
     checkNumber(economy.baseLumber, 0, 1000, "economy.baseLumber", errors, true);
     checkNumber(economy.incomeInterval, 0.1, 120, "economy.incomeInterval", errors, false);
+    checkNumber(economy.mineIncome, 0, 1000, "economy.mineIncome", errors, false);
+    checkNumber(economy.recruitCost, 0, 10000, "economy.recruitCost", errors, true);
+    checkNumber(economy.mineCapacity, 1, 8, "economy.mineCapacity", errors, true);
     if (!["flat", "buildings", "base-and-buildings"].includes(economy.incomeModel)) errors.push("nieznany model dochodu");
     const sell = logic.sell || {};
     checkNumber(sell.goldRefund, 0, 1, "sell.goldRefund", errors, false);
@@ -333,6 +351,13 @@
       errors.push("bounty wymaga flag enabled i buildings");
     }
     if (!Array.isArray(logic.shop)) errors.push("logic.shop musi być listą");
+    if (!logic.builder || logic.builder.move !== "own-half") errors.push("nieznany ruch budowniczego");
+    if (!logic.march || logic.march.rule !== "lanes") errors.push("nieznana reguła marszu");
+    if (!logic.march || typeof logic.march.tile !== "string" || logic.march.tile.length !== 1 || !TILES.has(logic.march.tile)) {
+      errors.push("march.tile musi być jednym znakiem terenu");
+    }
+    checkNumber(logic.march && logic.march.leaveRadius, 0, 8, "march.leaveRadius", errors, true);
+    if (!logic.mines || logic.mines.ownHalf !== true) errors.push("mines.ownHalf musi być true");
   }
 
   function checkSchema2(manifest, gameMap, logic, catalog, paths, fileMap, errors) {
@@ -340,6 +365,11 @@
     if (!fileMap["paths.json"]) errors.push("paczka schema 2 wymaga paths.json");
     if (!catalog) return;
     if (gameMap.schema !== 2) errors.push("map.schema musi być 2 dla paczki schema 2");
+    (gameMap.paths || []).forEach((lane) => {
+      const points = (lane && (lane.tiles || lane.points)) || [];
+      if (!Array.isArray(points) || points.length < 2) errors.push("map.paths " + ((lane && lane.id) || "") + ": za mało punktów");
+      else points.forEach((point) => cell(gameMap, point.x, point.y, errors, "map path " + lane.id));
+    });
     const zones = Array.isArray(gameMap.buildZones) ? gameMap.buildZones : [];
     if (zones.length < 2) errors.push("schema 2 wymaga stref budowy");
     const teams = new Set((gameMap.starts || []).map((start) => start.team));
@@ -367,6 +397,9 @@
       if (tile && tile !== "m") errors.push("kopalnia nie stoi na znaku m");
     });
     if (catalog.schema !== 2) errors.push("catalog.schema musi być 2");
+    (catalog.decorations || []).forEach((decor) => {
+      if (!decor || typeof decor.texture !== "string" || !TEXTURE_RE.test(decor.texture)) errors.push("catalog.decorations ma złą teksturę");
+    });
     const packed = catalogEntries(catalog, errors);
     const byId = {};
     packed.entries.forEach((item) => {
@@ -382,16 +415,31 @@
         errors.push(place.unit + " nie stoi na przejściu");
       }
     });
-    if (!paths || paths.schema !== 2 || !Array.isArray(paths.paths)) errors.push("paths.json musi mieć schema 2 i listę paths");
+    if (!paths || (paths.schema !== 1 && paths.schema !== 2) || !Array.isArray(paths.paths)) errors.push("paths.json musi mieć schema 1 albo 2 i listę paths");
     else {
       paths.paths.forEach((path) => {
-        (path.points || []).forEach((point) => cell(gameMap, point.x, point.y, errors, "path " + path.id));
+        const points = (path && (path.points || path.tiles)) || [];
+        if (!Array.isArray(points) || (points.length && points.length < 2)) errors.push("path " + ((path && path.id) || "") + ": za mało punktów");
+        else points.forEach((point) => cell(gameMap, point.x, point.y, errors, "path " + path.id));
       });
     }
     if (logic.schema !== 2) errors.push("logic.schema musi być 2 dla paczki schema 2");
     if (logic.mode !== manifest.mode) errors.push("logic.mode musi zgadzać się z manifest.mode");
     if (manifest.mode === "two-camps") checkTwoCampsLogic(logic, gameMap, packed.ids, byId, errors);
-    const texturesNeeded = packed.entries.map((item) => item.texture).filter(Boolean);
+    const texturesNeeded = [];
+    const modelsNeeded = [];
+    packed.entries.forEach((item) => {
+      if (item.texture) texturesNeeded.push(item.texture);
+      CATALOG_SHEETS.forEach((pair) => {
+        if (item[pair[0]]) texturesNeeded.push(item[pair[0]]);
+      });
+      if (item.model) modelsNeeded.push(item.model);
+      if (item.model2) modelsNeeded.push(item.model2);
+    });
+    (catalog.decorations || []).forEach((decor) => {
+      if (decor && decor.texture) texturesNeeded.push(decor.texture);
+    });
+    if (catalog.shop && catalog.shop.wandTexture) texturesNeeded.push(catalog.shop.wandTexture);
     (logic.shop || []).forEach((item) => {
       if (item && item.texture) texturesNeeded.push(item.texture);
     });
@@ -404,6 +452,11 @@
       const size = pngSize(data);
       if (!size) errors.push(texture + " nie jest PNG");
       else if (Math.max(size.width, size.height) > MAX_SPRITE_SIDE) errors.push(texture + " przekracza " + MAX_SPRITE_SIDE + " px");
+    });
+    modelsNeeded.forEach((model) => {
+      const data = fileMap[model];
+      if (!data) errors.push("brak modelu " + model);
+      else if (String.fromCharCode(data[0], data[1], data[2], data[3]) !== "glTF") errors.push(model + " nie jest GLB");
     });
     if (!fileMap["preview.png"] || !pngSize(fileMap["preview.png"])) errors.push("preview.png musi być PNG");
     packed.entries.forEach((item) => {

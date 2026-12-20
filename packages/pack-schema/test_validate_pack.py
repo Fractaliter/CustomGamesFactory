@@ -67,6 +67,28 @@ class PackContractTests(unittest.TestCase):
             self.assertEqual(result["schema"], 2)
             self.assertEqual(result["mode"], "two-camps")
             self.assertEqual(result["id"], "two-camps")
+            logic = json.loads((folder / "logic.json").read_text(encoding="utf-8"))
+            game_map = json.loads((folder / "map.json").read_text(encoding="utf-8"))
+            paths = json.loads((folder / "paths.json").read_text(encoding="utf-8"))
+            catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
+            self.assertEqual(game_map["width"], 48)
+            self.assertEqual(game_map["height"], 28)
+            self.assertEqual([lane["id"] for lane in game_map["lanes"]], ["north", "south"])
+            self.assertEqual([path["id"] for path in paths["paths"]], ["north", "south"])
+            self.assertEqual(logic["economy"]["baseIncome"], 7.5)
+            self.assertEqual(logic["economy"]["incomeInterval"], 10)
+            self.assertEqual(logic["economy"]["mineIncome"], 3.75)
+            self.assertEqual(logic["economy"]["recruitCost"], 50)
+            self.assertIn("recruit", logic["verbs"])
+            self.assertIn("mine", logic["verbs"])
+            self.assertEqual(logic["builder"]["move"], "own-half")
+            self.assertEqual(logic["march"]["rule"], "lanes")
+            self.assertTrue(logic["mines"]["ownHalf"])
+            peasant = next(item for item in catalog["units"] if item["id"] == "peasant")
+            self.assertEqual(peasant["model"], "models/aurelion.glb")
+            self.assertEqual(peasant["model2"], "models/seraphine.glb")
+            self.assertTrue((folder / "textures" / "builder-walk.png").is_file())
+            self.assertTrue((folder / "models" / "aurelion.glb").is_file())
         finally:
             shutil.rmtree(folder)
 
@@ -99,7 +121,7 @@ class PackContractTests(unittest.TestCase):
         folder = copy_pack(TWO_CAMPS)
         try:
             original = reseal(folder)
-            texture = folder / "textures" / "peasant.png"
+            texture = folder / "textures" / "builder.png"
             texture.write_bytes(texture.read_bytes() + b"\x00")
             after_texture = reseal(folder)
             self.assertNotEqual(original, after_texture)

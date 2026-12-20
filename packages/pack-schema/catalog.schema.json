@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://customgamesfactory.com/schemas/catalog.schema.json",
   "title": "Custom Games Factory pack catalog",
-  "description": "Typy trybu: statystyki, koszt złota i drewna, spawn, ulepszenie, bounty, dochód, rola, flaga powietrza i tekstura. Katalog schema 2 jest wymagany dla paczki z mode. Nazwy są oryginalne.",
+  "description": "Typy trybu: statystyki, koszt złota i drewna, spawn, ulepszenie, bounty, dochód, rola, flaga powietrza, tekstura, arkusze animacji i modele budowniczych. Katalog schema 2 jest wymagany dla paczki z mode. Nazwy są oryginalne.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "id", "displayName", "units", "buildings"],
@@ -10,6 +10,43 @@
     "schema": { "const": 2 },
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
     "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "economy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "startingGold": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "goldIncome": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "goldInterval": { "type": "number", "minimum": 0.1, "maximum": 120 },
+        "sellRefund": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "shop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wandCost": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "wandDamage": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "wandRange": { "type": "number", "minimum": 0, "maximum": 32 },
+        "wandPeriod": { "type": "number", "minimum": 0, "maximum": 60 },
+        "wandProjectileSpeed": { "type": "number", "minimum": 0, "maximum": 64 },
+        "maxWeapons": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "inventorySlots": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "wandTexture": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" }
+      }
+    },
+    "movement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "directions": { "type": "integer", "minimum": 4, "maximum": 8 },
+        "blockedTiles": { "type": "string", "pattern": "^[gfpwrm]+$" },
+        "moveSpeed": { "type": "number", "minimum": 0, "maximum": 32 },
+        "aggroRange": { "type": "number", "minimum": 0, "maximum": 32 },
+        "leashRange": { "type": "number", "minimum": 0, "maximum": 32 },
+        "avoidOccupied": { "type": "boolean" }
+      }
+    },
     "units": {
       "type": "array",
       "minItems": 1,
@@ -21,6 +58,19 @@
       "minItems": 1,
       "maxItems": 32,
       "items": { "$ref": "#/$defs/entry" }
+    },
+    "decorations": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "texture"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "texture": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" }
+        }
+      }
     }
   },
   "$defs": {
@@ -29,8 +79,8 @@
       "additionalProperties": false,
       "required": [
         "id", "label", "role", "texture", "hp", "damage", "range", "attackPeriod",
-        "mobile", "canAttack", "ranged", "size", "life", "cost", "lumber", "spawn",
-        "spawnPeriod", "buildTime", "projectileSpeed", "bounty", "income", "air"
+        "mobile", "canAttack", "ranged", "size", "life", "cost", "spawn",
+        "spawnPeriod", "buildTime", "projectileSpeed", "bounty"
       ],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
@@ -61,7 +111,19 @@
         "bounty": { "type": "integer", "minimum": 0, "maximum": 1000 },
         "income": { "type": "number", "minimum": 0, "maximum": 1000 },
         "air": { "type": "boolean" },
-        "upgradeTo": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        "upgradeTo": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+        "walkSheet": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" },
+        "walkFrames": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "attackSheet": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" },
+        "attackFrames": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "mineSheet": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" },
+        "mineFrames": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "idleSheet": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" },
+        "idleFrames": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "workSheet": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" },
+        "workFrames": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "model": { "type": "string", "pattern": "^models/[a-z0-9._-]+\\.glb$" },
+        "model2": { "type": "string", "pattern": "^models/[a-z0-9._-]+\\.glb$" }
       }
     }
   }

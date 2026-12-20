@@ -8,7 +8,7 @@ import struct
 from pathlib import Path
 
 MAX_BYTES = 32 * 1024 * 1024
-MAX_TRIS = 20000
+MAX_TRIS = 40000
 MAX_SPRITE_SIDE = 256
 SCHEMA1_FILES = {"manifest.json", "map.json", "logic.json", "preview.png"}
 SCHEMA2_FILES = SCHEMA1_FILES | {"catalog.json", "paths.json"}
@@ -25,7 +25,16 @@ TWO_CAMPS_VERBS = [
     "march",
     "auto-fight",
     "bounty",
+    "recruit",
+    "mine",
 ]
+CATALOG_SHEETS = (
+    ("walkSheet", "walkFrames"),
+    ("attackSheet", "attackFrames"),
+    ("mineSheet", "mineFrames"),
+    ("idleSheet", "idleFrames"),
+    ("workSheet", "workFrames"),
+)
 KNOWN_MODES = {"two-camps"}
 KNOWN_WINS = {"eliminate-starts", "destroy-life"}
 TILES = set("gfpwrm")
@@ -344,25 +353,42 @@ def _catalog_entries(catalog, errors):
             entries.append(item)
             required = [
                 "id", "label", "role", "texture", "hp", "damage", "range", "attackPeriod",
-                "mobile", "canAttack", "ranged", "size", "life", "cost", "lumber", "spawn",
-                "spawnPeriod", "buildTime", "projectileSpeed", "bounty", "income", "air",
+                "mobile", "canAttack", "ranged", "size", "life", "cost", "spawn",
+                "spawnPeriod", "buildTime", "projectileSpeed", "bounty",
             ]
             _require_keys(item, required, f"catalog {item_id}", errors)
+            extra_item = set(item) - set(required) - {
+                "lumber", "income", "air", "upgradeTo", "model", "model2",
+                "walkSheet", "walkFrames", "attackSheet", "attackFrames",
+                "mineSheet", "mineFrames", "idleSheet", "idleFrames", "workSheet", "workFrames",
+            }
+            if extra_item:
+                errors.append(f"{item_id}: nieznane pola {sorted(extra_item)}")
             if item.get("role") not in CATALOG_ROLES:
                 errors.append(f"{item_id}: nieznana rola")
             if not isinstance(item.get("texture"), str) or not TEXTURE_RE.match(item.get("texture", "")):
                 errors.append(f"{item_id}: zła tekstura")
             _check_number(item.get("hp"), 0, 10000, f"{item_id}.hp", errors, integer=True)
             _check_number(item.get("cost"), 0, 10000, f"{item_id}.cost", errors, integer=True)
-            _check_number(item.get("lumber"), 0, 10000, f"{item_id}.lumber", errors, integer=True)
+            if "lumber" in item:
+                _check_number(item.get("lumber"), 0, 10000, f"{item_id}.lumber", errors, integer=True)
             _check_number(item.get("bounty"), 0, 1000, f"{item_id}.bounty", errors, integer=True)
-            _check_number(item.get("income"), 0, 1000, f"{item_id}.income", errors)
+            if "income" in item:
+                _check_number(item.get("income"), 0, 1000, f"{item_id}.income", errors)
             _check_number(item.get("spawnPeriod"), 0, 600, f"{item_id}.spawnPeriod", errors)
             _check_number(item.get("damage"), 0, 1000, f"{item_id}.damage", errors)
             if item.get("spawn") not in ("", None) and (not isinstance(item.get("spawn"), str) or not ID_RE.match(item.get("spawn", ""))):
                 errors.append(f"{item_id}: zły spawn")
             if "upgradeTo" in item and (not isinstance(item.get("upgradeTo"), str) or not ID_RE.match(item["upgradeTo"])):
                 errors.append(f"{item_id}: zły upgradeTo")
+            for sheet_key, frames_key in CATALOG_SHEETS:
+                if sheet_key in item and (not isinstance(item.get(sheet_key), str) or not TEXTURE_RE.match(item.get(sheet_key, ""))):
+                    errors.append(f"{item_id}: zły {sheet_key}")
+                if frames_key in item:
+                    _check_number(item.get(frames_key), 1, 16, f"{item_id}.{frames_key}", errors, integer=True)
+            for model_key in ("model", "model2"):
+                if model_key in item and (not isinstance(item.get(model_key), str) or not MODEL_RE.match(item.get(model_key, ""))):
+                    errors.append(f"{item_id}: zły {model_key}")
     return entries, ids
 
 
@@ -376,9 +402,20 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
         return
     if game_map.get("schema") != 2:
         errors.append("map.schema musi być 2 dla paczki schema 2")
-    extra_map = set(game_map) - {"schema", "width", "height", "tiles", "starts", "mines", "placements", "buildZones", "lanes"}
+    extra_map = set(game_map) - {"schema", "width", "height", "tiles", "starts", "mines", "placements", "buildZones", "lanes", "paths"}
     if extra_map:
         errors.append(f"map schema 2: nieznane pola {sorted(extra_map)}")
+    for lane in game_map.get("paths") or []:
+        if not isinstance(lane, dict):
+            errors.append("map.paths: zła linia")
+            continue
+        points = lane.get("tiles") or lane.get("points") or []
+        if not isinstance(points, list) or len(points) < 2:
+            errors.append(f"map.paths {lane.get('id')}: za mało punktów")
+            continue
+        for point in points:
+            if isinstance(point, dict):
+                _cell(game_map, point.get("x"), point.get("y"), errors, f"map path {lane.get('id')}")
     zones = game_map.get("buildZones")
     if not isinstance(zones, list) or len(zones) < 2:
         errors.append("schema 2 wymaga stref budowy")
@@ -417,11 +454,18 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
 
     if catalog.get("schema") != 2:
         errors.append("catalog.schema musi być 2")
-    extra_catalog = set(catalog) - {"schema", "id", "displayName", "units", "buildings"}
+    extra_catalog = set(catalog) - {"schema", "id", "displayName", "units", "buildings", "economy", "shop", "movement", "decorations"}
     if extra_catalog:
         errors.append(f"catalog: nieznane pola {sorted(extra_catalog)}")
     entries, ids = _catalog_entries(catalog, errors)
     by_id = {item.get("id"): item for item in entries}
+    decorations = catalog.get("decorations") or []
+    if decorations and not isinstance(decorations, list):
+        errors.append("catalog.decorations musi być listą")
+        decorations = []
+    for decor in decorations:
+        if not isinstance(decor, dict) or not isinstance(decor.get("texture"), str) or not TEXTURE_RE.match(decor.get("texture", "")):
+            errors.append("catalog.decorations ma złą teksturę")
 
     for place in game_map.get("placements", []):
         if not isinstance(place, dict):
@@ -440,14 +484,22 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
     if paths is None:
         errors.append("paczka schema 2 wymaga paths.json")
     else:
-        if paths.get("schema") != 2 or not isinstance(paths.get("paths"), list):
-            errors.append("paths.json musi mieć schema 2 i listę paths")
+        if paths.get("schema") not in (1, 2) or not isinstance(paths.get("paths"), list):
+            errors.append("paths.json musi mieć schema 1 albo 2 i listę paths")
         extra_paths = set(paths) - {"schema", "paths"}
         if extra_paths:
             errors.append(f"paths: nieznane pola {sorted(extra_paths)}")
         for path in paths.get("paths") or []:
-            for point in path.get("points") or []:
-                _cell(game_map, point.get("x"), point.get("y"), errors, f"path {path.get('id')}")
+            if not isinstance(path, dict):
+                errors.append("paths: zła linia")
+                continue
+            points = path.get("points") or path.get("tiles") or []
+            if not isinstance(points, list) or (points and len(points) < 2):
+                errors.append(f"path {path.get('id')}: za mało punktów")
+                continue
+            for point in points:
+                if isinstance(point, dict):
+                    _cell(game_map, point.get("x"), point.get("y"), errors, f"path {path.get('id')}")
 
     if logic.get("schema") != 2:
         errors.append("logic.schema musi być 2 dla paczki schema 2")
@@ -458,10 +510,25 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
         _check_two_camps_logic(logic, game_map, ids, by_id, errors)
 
     textures_needed = []
+    models_needed = []
     for item in entries:
         texture = item.get("texture")
         if isinstance(texture, str):
             textures_needed.append(texture)
+        for sheet_key, _frames_key in CATALOG_SHEETS:
+            sheet = item.get(sheet_key)
+            if isinstance(sheet, str):
+                textures_needed.append(sheet)
+        for model_key in ("model", "model2"):
+            model = item.get(model_key)
+            if isinstance(model, str):
+                models_needed.append(model)
+    for decor in catalog.get("decorations") or []:
+        if isinstance(decor, dict) and isinstance(decor.get("texture"), str):
+            textures_needed.append(decor["texture"])
+    shop = catalog.get("shop") if isinstance(catalog.get("shop"), dict) else {}
+    if isinstance(shop.get("wandTexture"), str):
+        textures_needed.append(shop["wandTexture"])
     for item in logic.get("shop") or []:
         if isinstance(item, dict) and isinstance(item.get("texture"), str):
             textures_needed.append(item["texture"])
@@ -478,6 +545,11 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
             continue
         if max(size) > MAX_SPRITE_SIDE:
             errors.append(f"{texture} przekracza {MAX_SPRITE_SIDE} px")
+    for model in models_needed:
+        if model not in file_map:
+            errors.append(f"brak modelu {model}")
+        elif file_map[model][:4] != b"glTF":
+            errors.append(f"{model} nie jest GLB")
     preview = file_map.get("preview.png")
     if preview is None or png_size(preview) is None:
         errors.append("preview.png musi być PNG")
@@ -492,7 +564,7 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
 
 
 def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
-    required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop"]
+    required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "mines"]
     if not _require_keys(logic, required, "logic", errors):
         return
     extra = set(logic) - set(required) - {"modes"}
@@ -539,9 +611,12 @@ def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
     economy = logic.get("economy") or {}
     _check_number(economy.get("startingGold"), 0, 10000, "economy.startingGold", errors, integer=True)
     _check_number(economy.get("startingLumber"), 0, 10000, "economy.startingLumber", errors, integer=True)
-    _check_number(economy.get("baseIncome"), 0, 1000, "economy.baseIncome", errors, integer=True)
+    _check_number(economy.get("baseIncome"), 0, 1000, "economy.baseIncome", errors)
     _check_number(economy.get("baseLumber"), 0, 1000, "economy.baseLumber", errors, integer=True)
     _check_number(economy.get("incomeInterval"), 0.1, 120, "economy.incomeInterval", errors)
+    _check_number(economy.get("mineIncome"), 0, 1000, "economy.mineIncome", errors)
+    _check_number(economy.get("recruitCost"), 0, 10000, "economy.recruitCost", errors, integer=True)
+    _check_number(economy.get("mineCapacity"), 1, 8, "economy.mineCapacity", errors, integer=True)
     if economy.get("incomeModel") not in ("flat", "buildings", "base-and-buildings"):
         errors.append("nieznany model dochodu")
     sell = logic.get("sell") or {}
@@ -555,6 +630,18 @@ def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
         errors.append("bounty wymaga flag enabled i buildings")
     if not isinstance(logic.get("shop"), list):
         errors.append("logic.shop musi być listą")
+    builder = logic.get("builder") or {}
+    if builder.get("move") != "own-half":
+        errors.append("nieznany ruch budowniczego")
+    march = logic.get("march") or {}
+    if march.get("rule") != "lanes":
+        errors.append("nieznana reguła marszu")
+    if not isinstance(march.get("tile"), str) or len(march.get("tile", "")) != 1 or march.get("tile") not in TILES:
+        errors.append("march.tile musi być jednym znakiem terenu")
+    _check_number(march.get("leaveRadius"), 0, 8, "march.leaveRadius", errors, integer=True)
+    mines = logic.get("mines") or {}
+    if mines.get("ownHalf") is not True:
+        errors.append("mines.ownHalf musi być true")
 
 
 def validate_folder(folder, check_hash=True):

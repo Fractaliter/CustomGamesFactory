@@ -88,6 +88,34 @@
         }
       }
     },
+    "mapPaths": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "tiles": { "$ref": "#/$defs/pathPoints" },
+          "points": { "$ref": "#/$defs/pathPoints" }
+        }
+      }
+    },
+    "pathPoints": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["x", "y"],
+        "properties": {
+          "x": { "type": "integer", "minimum": 0 },
+          "y": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
     "schema1": {
       "type": "object",
       "additionalProperties": false,
@@ -126,7 +154,8 @@
         },
         "placements": { "$ref": "#/$defs/placements" },
         "buildZones": { "$ref": "#/$defs/buildZones" },
-        "lanes": { "$ref": "#/$defs/lanes" }
+        "lanes": { "$ref": "#/$defs/lanes" },
+        "paths": { "$ref": "#/$defs/mapPaths" }
       }
     }
   }

@@ -11,19 +11,35 @@
     "spawn",
     "march",
     "auto-fight",
-    "bounty"
+    "bounty",
+    "recruit",
+    "mine"
   ],
   "win": "eliminate-starts",
-  "life": ["town-hall"],
-  "builders": ["peasant"],
-  "producers": ["barracks", "archery-range", "krag-magow", "sanktuarium", "gniazdo", "warsztat"],
+  "life": [
+    "town-hall"
+  ],
+  "builders": [
+    "peasant"
+  ],
+  "producers": [
+    "barracks",
+    "archery-range",
+    "krag-magow",
+    "sanktuarium",
+    "gniazdo",
+    "warsztat"
+  ],
   "economy": {
-    "startingGold": 100,
+    "startingGold": 160,
     "startingLumber": 0,
-    "baseIncome": 5,
+    "baseIncome": 7.5,
     "baseLumber": 0,
     "incomeInterval": 10,
-    "incomeModel": "base-and-buildings"
+    "incomeModel": "base-and-buildings",
+    "mineIncome": 3.75,
+    "recruitCost": 50,
+    "mineCapacity": 1
   },
   "sell": {
     "goldRefund": 0.5,
@@ -37,6 +53,17 @@
   },
   "build": {
     "rule": "own-zone"
+  },
+  "builder": {
+    "move": "own-half"
+  },
+  "march": {
+    "rule": "lanes",
+    "tile": "p",
+    "leaveRadius": 2
+  },
+  "mines": {
+    "ownHalf": true
   },
   "shop": [
     {

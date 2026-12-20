@@ -2,25 +2,39 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://customgamesfactory.com/schemas/paths.schema.json",
   "title": "Custom Games Factory pack paths",
-  "description": "Opcjonalne nazwane linie marszu. Pusta lista oznacza pathfinding po kafelkach.",
+  "description": "Nazwane linie marszu. Pusta lista oznacza pathfinding po kafelkach. Każda linia niesie points albo tiles.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "paths"],
   "properties": {
-    "schema": { "const": 2 },
+    "schema": { "enum": [1, 2] },
     "paths": {
       "type": "array",
       "maxItems": 16,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "points"],
+        "required": ["id"],
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
           "points": {
             "type": "array",
             "minItems": 2,
-            "maxItems": 64,
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y"],
+              "properties": {
+                "x": { "type": "integer", "minimum": 0 },
+                "y": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "tiles": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 128,
             "items": {
               "type": "object",
               "additionalProperties": false,
