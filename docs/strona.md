@@ -45,7 +45,7 @@ Region API i tabel: `eu-central-1`, to samo konto `000475613569`.
 | `/` | Start |
 | `/lobby` | Podgląd kanału: gry, mapy, czat |
 | `/resources` | Zasoby, po zalogowaniu: mapy i modele |
-| `/editor` | Edytor map: paczka Castle Fight na mapie Dwa obozy |
+| `/editor` | Edytor map, po zalogowaniu: paczka Castle Fight na mapie Dwa obozy |
 | `/download` | Instalator CGFClient |
 | `/account` | Konto |
 | `/admin` | Panel admina |
@@ -63,7 +63,7 @@ Kolejność, w jakiej mają zacząć działać:
 3. **Konto.** E-mail z Cognito, nick gracza, wylogowanie. Zapis nicku przechodzi tylko wtedy, gdy nick jest wolny. Adres `/account`.
 4. **Zasoby.** Po zalogowaniu oficjalne mapy z `GET /api/maps` i podgląd każdej mapy, sprite'y 2D mapy Dwa obozy, półka modeli fabryki oraz prywatny upload własnych zasobów 2D i 3D. Adres `/resources`. Opis: `docs/resources.md`.
 5. **Pobranie.** Instalator CGFClient. Adres `/download`.
-6. **Edytor.** Składa paczkę Castle Fight na mapie Dwa obozy z wyborem sprite'ów. Adres `/editor`. Opis: `docs/editor.md`.
+6. **Edytor.** Po zalogowaniu składa paczkę Castle Fight na mapie Dwa obozy z wyborem sprite'ów. Adres `/editor`. Opis: `docs/editor.md`.
 
 ## Serwer przeglądania
 

@@ -502,6 +502,8 @@ body.editor-mode main {
 }
 .editor-result { display: grid; gap: 8px; justify-items: start; }
 .editor-hash { word-break: break-all; }
+.editor-gate { margin: 48px auto; text-align: center; }
+.editor-gate button { margin: 0 6px; }
 .editor button.primary, .editor .button.primary { justify-self: start; }
 
 body.admin-mode {

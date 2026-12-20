@@ -253,15 +253,11 @@
     register.className = "primary";
     register.textContent = "Zarejestruj";
     register.addEventListener("click", () => startAuth("/signup"));
-    const editor = document.createElement("a");
-    editor.href = "/editor";
-    editor.className = (window.location.pathname.replace(/\/+$/, "") || "/") === "/editor" ? "button primary" : "button";
-    editor.textContent = "Edytor";
     const download = document.createElement("a");
     download.href = "/download";
     download.className = "button";
     download.textContent = "Pobierz";
-    nav.append(login, register, editor, download);
+    nav.append(login, register, download);
   }
 
   function renderHome() {

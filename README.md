@@ -28,6 +28,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `docs/logowanie.md` | Cognito sign-in for the site and the future game |
 | `docs/admin.md` | First admin workshop at `/admin` |
 | `docs/resources.md` | Signed-in factory models at `/resources` |
+| `docs/editor.md` | Signed-in map editor at `/editor` |
 | `docs/research-similar.md` | Research of similar platforms |
 | `docs/publish-domena-pl.md` | Old notes for a registrar host. The domain is on CloudFront now |
 
