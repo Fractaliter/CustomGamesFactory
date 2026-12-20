@@ -7,13 +7,36 @@
     { id: "seraphine", name: "Seraphine", note: "Grywalna postać", file: "seraphine.glb" },
   ];
   const SPRITES = [
+    { id: "castle", name: "Ratusz", note: "Zamek startu Castle Fight", file: "castle.png" },
+    { id: "farm", name: "Farma", note: "Budynek Castle Fight", file: "farm.png" },
+    { id: "barracks", name: "Koszary", note: "Budynek Castle Fight", file: "barracks.png" },
+    { id: "archery-range", name: "Strzelnica", note: "Budynek Castle Fight", file: "archery-range.png" },
+    { id: "gold-mine", name: "Kopalnia", note: "Budynek Castle Fight", file: "gold-mine.png" },
+    { id: "krag-magow", name: "Krąg Magów", note: "Budynek Castle Fight", file: "krag-magow.png" },
+    { id: "sanktuarium", name: "Sanktuarium", note: "Budynek Castle Fight", file: "sanktuarium.png" },
+    { id: "gniazdo", name: "Gniazdo", note: "Budynek Castle Fight", file: "gniazdo.png" },
+    { id: "warsztat", name: "Warsztat", note: "Budynek Castle Fight", file: "warsztat.png" },
+    { id: "baszta", name: "Baszta", note: "Budynek Castle Fight", file: "baszta.png" },
     { id: "builder", name: "Chłop", note: "Budowniczy Castle Fight", file: "builder.png" },
     { id: "warrior", name: "Piechur", note: "Wojownik Castle Fight", file: "warrior.png" },
     { id: "archer", name: "Łucznik", note: "Strzelec Castle Fight", file: "archer.png" },
-    { id: "castle", name: "Ratusz", note: "Zamek startu Castle Fight", file: "castle.png" },
+    { id: "miotacz", name: "Miotacz", note: "Jednostka Castle Fight", file: "miotacz.png" },
+    { id: "swietlisty", name: "Świetlisty", note: "Jednostka Castle Fight", file: "swietlisty.png" },
+    { id: "skrzydlak", name: "Skrzydlak", note: "Jednostka Castle Fight", file: "skrzydlak.png" },
+    { id: "zaklinacz", name: "Zaklinacz", note: "Jednostka Castle Fight", file: "zaklinacz.png" },
+    { id: "tree", name: "Drzewo", note: "Dekoracja mapy Dwa obozy", file: "tree.png" },
+    { id: "wand", name: "Różdżka", note: "Broń budowniczego Castle Fight", file: "wand.png" },
   ];
+  const PAGE_SIZE = 8;
+  const TYPE_LABELS = {
+    all: "Wszystkie",
+    sprite: "Sprite 2D",
+    model: "Model 3D",
+    map: "Mapa",
+  };
   let viewer = null;
   let objectUrls = [];
+  let listHref = "/resources";
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -145,6 +168,99 @@
     return "";
   }
 
+  function fold(text) {
+    return String(text || "")
+      .toLowerCase()
+      .replace(/ł/g, "l")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function readFilters() {
+    const params = new URLSearchParams(window.location.search || "");
+    const type = params.get("type") || "all";
+    const page = Number.parseInt(params.get("page") || "1", 10);
+    return {
+      type: TYPE_LABELS[type] ? type : "all",
+      q: String(params.get("q") || "").trim(),
+      page: Number.isFinite(page) && page > 0 ? page : 1,
+    };
+  }
+
+  function filtersHref(filters) {
+    const params = new URLSearchParams();
+    if (filters.type && filters.type !== "all") params.set("type", filters.type);
+    if (filters.q) params.set("q", filters.q);
+    if (filters.page && filters.page > 1) params.set("page", String(filters.page));
+    const query = params.toString();
+    return query ? "/resources?" + query : "/resources";
+  }
+
+  function writeFilters(filters) {
+    listHref = filtersHref(filters);
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, "", listHref);
+    }
+  }
+
+  function officialItems(maps) {
+    const items = [];
+    (maps || []).forEach((map) => {
+      items.push({
+        type: "map",
+        id: map.id,
+        name: map.name,
+        note: (map.players || "?") + " graczy · " + (map.view || "isometric"),
+        href: "/resources/maps/" + encodeURIComponent(map.id),
+        previewUrl: map.previewUrl || "",
+        search: [map.id, map.name, map.view, "mapa", "map"].join(" "),
+      });
+    });
+    SPRITES.forEach((sprite) => {
+      items.push({
+        type: "sprite",
+        id: sprite.id,
+        name: sprite.name,
+        note: sprite.note,
+        href: "/resources/sprites/" + sprite.id,
+        previewUrl: spriteUrl(sprite),
+        search: [sprite.id, sprite.name, sprite.note, sprite.file, "sprite", "2d"].join(" "),
+      });
+    });
+    MODELS.forEach((model) => {
+      items.push({
+        type: "model",
+        id: model.id,
+        name: model.name,
+        note: model.note,
+        href: "/resources/" + model.id,
+        previewUrl: "",
+        search: [model.id, model.name, model.note, model.file, "model", "3d"].join(" "),
+      });
+    });
+    return items;
+  }
+
+  function filterItems(items, filters) {
+    const needle = fold(filters.q);
+    return items.filter((item) => {
+      if (filters.type !== "all" && item.type !== filters.type) return false;
+      if (!needle) return true;
+      return fold(item.search + " " + item.name + " " + item.note).includes(needle);
+    });
+  }
+
+  function pageSlice(items, page) {
+    const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const current = Math.min(Math.max(page, 1), pages);
+    const start = (current - 1) * PAGE_SIZE;
+    return {
+      pages,
+      page: current,
+      items: items.slice(start, start + PAGE_SIZE),
+    };
+  }
+
   function renderGate(root) {
     stopViewer();
     revokeUrls();
@@ -170,17 +286,30 @@
     root.append(panel);
   }
 
-  function spriteCard(sprite) {
-    const card = el("a", "resources-card resources-sprite-card");
-    card.href = "/resources/sprites/" + sprite.id;
-    const img = document.createElement("img");
-    img.className = "resources-sprite";
-    img.src = spriteUrl(sprite);
-    img.alt = sprite.name;
-    card.append(img);
-    card.append(el("strong", "", sprite.name));
-    card.append(el("span", "muted", sprite.note));
+  function catalogCard(item) {
+    const card = el("a", "resources-card resources-catalog-card");
+    card.href = item.href;
+    if (item.type === "map") {
+      card.className += " resources-map-card";
+      card.append(previewImage(item.previewUrl, item.name));
+    } else if (item.type === "sprite") {
+      card.className += " resources-sprite-card";
+      const img = document.createElement("img");
+      img.className = "resources-sprite";
+      img.src = item.previewUrl;
+      img.alt = item.name;
+      card.append(img);
+    }
+    card.append(el("span", "resources-kind", TYPE_LABELS[item.type]));
+    card.append(el("strong", "", item.name));
+    card.append(el("span", "muted", item.note));
     return card;
+  }
+
+  function backLink() {
+    const back = el("a", "button", "Wróć do zasobów");
+    back.href = listHref || "/resources";
+    return back;
   }
 
   async function renderList(root, user) {
@@ -191,27 +320,44 @@
     root.innerHTML = "";
     const wrap = el("section", "resources");
     wrap.append(el("h1", "", "Zasoby"));
-    wrap.append(el("h2", "", "Mapy"));
-    const mapStatus = el("p", "muted", "Wczytuję oficjalne mapy…");
-    wrap.append(mapStatus);
-    const mapGrid = el("div", "resources-grid resources-maps");
-    wrap.append(mapGrid);
-    wrap.append(el("h2", "", "Sprite'y mapy Dwa obozy"));
-    wrap.append(el("p", "muted", "Sprite'y 2D, których mecz używa na mapie Dwa obozy."));
-    const spriteGrid = el("div", "resources-grid resources-sprites");
-    SPRITES.forEach((sprite) => spriteGrid.append(spriteCard(sprite)));
-    wrap.append(spriteGrid);
-    wrap.append(el("h2", "", "Modele"));
-    wrap.append(el("p", "muted", "Modele fabryki. Otwórz kartę, obróć model i pobierz GLB."));
-    const grid = el("div", "resources-grid");
-    MODELS.forEach((model) => {
-      const card = el("a", "resources-card");
-      card.href = "/resources/" + model.id;
-      card.append(el("strong", "", model.name));
-      card.append(el("span", "muted", model.note));
-      grid.append(card);
+    wrap.append(el("p", "muted", "Oficjalne mapy, sprite'y 2D i modele 3D fabryki. Filtruj po typie albo nazwie."));
+
+    const filters = readFilters();
+    writeFilters(filters);
+    const form = el("form", "resources-filters");
+    form.setAttribute("aria-label", "Filtry zasobów");
+    const typeLabel = el("label", "", "Typ");
+    typeLabel.htmlFor = "resource-type";
+    const typeSelect = document.createElement("select");
+    typeSelect.id = "resource-type";
+    typeSelect.name = "type";
+    ["all", "sprite", "model", "map"].forEach((value) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = TYPE_LABELS[value];
+      if (value === filters.type) option.selected = true;
+      typeSelect.append(option);
     });
+    typeSelect.value = filters.type;
+    const searchLabel = el("label", "", "Szukaj");
+    searchLabel.htmlFor = "resource-search";
+    const searchInput = document.createElement("input");
+    searchInput.id = "resource-search";
+    searchInput.name = "q";
+    searchInput.type = "search";
+    searchInput.placeholder = "Nazwa, plik albo opis";
+    searchInput.value = filters.q;
+    form.append(typeLabel, typeSelect, searchLabel, searchInput);
+    wrap.append(form);
+
+    const status = el("p", "muted", "Wczytuję oficjalne mapy…");
+    wrap.append(status);
+    const grid = el("div", "resources-grid resources-catalog");
     wrap.append(grid);
+    const pager = el("nav", "resources-pager");
+    pager.setAttribute("aria-label", "Strony zasobów");
+    wrap.append(pager);
+
     wrap.append(el("h2", "", "Moje zasoby"));
     wrap.append(el("p", "muted", "Wgraj własny obraz 2D albo model 3D. Widzisz je tylko Ty."));
     const uploadForm = el("form", "resources-upload");
@@ -240,26 +386,59 @@
     wrap.append(uploadGrid);
     root.append(wrap);
 
-    try {
-      const maps = await loadMaps();
-      mapGrid.replaceChildren();
-      if (!maps.length) {
-        mapStatus.textContent = "Nie ma jeszcze oficjalnej mapy z hashem.";
+    let maps = [];
+    let mapsError = "";
+
+    function paintCatalog(nextFilters) {
+      const filtersNow = nextFilters || readFilters();
+      const matched = filterItems(officialItems(maps), filtersNow);
+      const sliced = pageSlice(matched, filtersNow.page);
+      filtersNow.page = sliced.page;
+      writeFilters(filtersNow);
+      grid.replaceChildren();
+      if (!matched.length) {
+        status.className = mapsError ? "error" : "muted";
+        status.textContent = mapsError || "Brak zasobów dla tych filtrów.";
       } else {
-        mapStatus.textContent = "Oficjalne mapy z listy serwera.";
-        maps.forEach((map) => {
-          const card = el("a", "resources-card resources-map-card");
-          card.href = "/resources/maps/" + encodeURIComponent(map.id);
-          card.append(previewImage(map.previewUrl, map.name));
-          card.append(el("strong", "", map.name));
-          card.append(el("span", "muted", (map.players || "?") + " graczy · " + (map.view || "isometric")));
-          mapGrid.append(card);
-        });
+        status.className = mapsError ? "error" : "muted";
+        status.textContent = mapsError
+          ? mapsError
+          : matched.length + " zasobów · strona " + sliced.page + " z " + sliced.pages + ".";
+        sliced.items.forEach((item) => grid.append(catalogCard(item)));
       }
-    } catch (error) {
-      mapStatus.className = "error";
-      mapStatus.textContent = error.message;
+      pager.replaceChildren();
+      const prev = el("button", "", "Poprzednia");
+      prev.type = "button";
+      prev.disabled = sliced.page <= 1;
+      prev.addEventListener("click", () => {
+        paintCatalog({ type: filtersNow.type, q: filtersNow.q, page: sliced.page - 1 });
+      });
+      const next = el("button", "", "Następna");
+      next.type = "button";
+      next.disabled = sliced.page >= sliced.pages;
+      next.addEventListener("click", () => {
+        paintCatalog({ type: filtersNow.type, q: filtersNow.q, page: sliced.page + 1 });
+      });
+      pager.append(prev, el("span", "muted", "Strona " + sliced.page + " z " + sliced.pages), next);
     }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      paintCatalog({ type: typeSelect.value, q: String(searchInput.value || "").trim(), page: 1 });
+    });
+    typeSelect.addEventListener("change", () => {
+      paintCatalog({ type: typeSelect.value, q: String(searchInput.value || "").trim(), page: 1 });
+    });
+    searchInput.addEventListener("input", () => {
+      paintCatalog({ type: typeSelect.value, q: String(searchInput.value || "").trim(), page: 1 });
+    });
+
+    try {
+      maps = await loadMaps();
+    } catch (error) {
+      mapsError = error.message;
+    }
+    paintCatalog(filters);
 
     async function paintUploads() {
       uploadGrid.replaceChildren();
@@ -351,8 +530,7 @@
     document.body.classList.remove("bnet-mode", "admin-mode");
     root.innerHTML = "";
     const wrap = el("section", "resources");
-    const back = el("a", "button", "Wróć do zasobów");
-    back.href = "/resources";
+    const back = backLink();
     wrap.append(back);
     wrap.append(el("p", "muted", "Wczytuję mapę…"));
     root.append(wrap);
@@ -380,8 +558,7 @@
     document.body.classList.remove("bnet-mode", "admin-mode");
     root.innerHTML = "";
     const wrap = el("section", "resources");
-    const back = el("a", "button", "Wróć do zasobów");
-    back.href = "/resources";
+    const back = backLink();
     wrap.append(back);
     wrap.append(el("h1", "", sprite.name));
     wrap.append(el("p", "muted", sprite.note + ". Sprite 2D mapy Dwa obozy."));
@@ -400,8 +577,7 @@
     document.body.classList.remove("bnet-mode", "admin-mode");
     root.innerHTML = "";
     const wrap = el("section", "resources");
-    const back = el("a", "button", "Wróć do zasobów");
-    back.href = "/resources";
+    const back = backLink();
     wrap.append(back);
     wrap.append(el("h1", "", model.name));
     wrap.append(el("p", "muted", model.note + ". Przeciągnij, żeby obrócić. Kółko albo szczypanie przybliża."));
@@ -435,8 +611,7 @@
     document.body.classList.remove("bnet-mode", "admin-mode");
     root.innerHTML = "";
     const wrap = el("section", "resources");
-    const back = el("a", "button", "Wróć do zasobów");
-    back.href = "/resources";
+    const back = backLink();
     wrap.append(back);
     wrap.append(el("p", "muted", "Wczytuję zasób…"));
     root.append(wrap);
@@ -484,6 +659,14 @@
   }
 
   window.CGFResources = {
+    PAGE_SIZE,
+    SPRITES,
+    MODELS,
+    filterItems,
+    pageSlice,
+    officialItems,
+    readFilters,
+    filtersHref,
     render(root, user, pathId) {
       if (!user) {
         renderGate(root);
