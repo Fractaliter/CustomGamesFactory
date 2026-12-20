@@ -96,7 +96,8 @@
       },
       body: settings.body ? JSON.stringify(settings.body) : undefined,
     });
-    const data = await response.json().catch(() => ({}));
+    const data = await response.json().catch(() => null);
+    if (!data) throw new Error("Serwer zasobów nie odpowiedział.");
     if (!response.ok) throw new Error(data.error || data.message || ("Serwer odrzucił żądanie (" + response.status + ")."));
     return data;
   }
