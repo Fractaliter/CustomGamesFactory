@@ -7,8 +7,8 @@
   "license": "official",
   "kind": "strategy",
   "mode": "rts",
-  "players": 6,
+  "players": 2,
   "preview": "preview.png",
-  "hash": "08176c8f0219f8a21f185e259af7fcfa40da266a7946e4f20f829e468faf392a",
-  "bytes": 58292
+  "hash": "52069aad20e2c5c03ad735fda4abe2c31e6eeb7a45cf620af5f818255fb74221",
+  "bytes": 516285
 }

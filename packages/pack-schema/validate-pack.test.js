@@ -67,6 +67,11 @@ describe("schema 2 pack validator", () => {
       assert.equal(logic.economy.baseIncome, 7.5);
       assert.equal(logic.economy.mineIncome, 3.75);
       assert.equal(logic.builder.move, "own-half");
+      const catalog = JSON.parse(fs.readFileSync(path.join(folder, "catalog.json"), "utf8"));
+      const peasant = catalog.units.find((item) => item.id === "peasant");
+      assert.equal(peasant.builderTexture, "textures/budowniczy.png");
+      assert.equal(peasant.attackType, "Normalny");
+      assert.equal(peasant.armorType, "Nieopancerzony");
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }
@@ -80,8 +85,12 @@ describe("schema 2 pack validator", () => {
       assert.equal(result.ok, true, result.errors.join("; "));
       assert.equal(result.mode, "tower-defense");
       const logic = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
+      const gameMap = JSON.parse(fs.readFileSync(path.join(folder, "map.json"), "utf8"));
       assert.equal(logic.win, "survive-waves");
-      assert.equal(logic.waves.count, 20);
+      assert.equal(logic.waves.count, 10);
+      assert.equal(logic.march.rule, "maze");
+      assert.equal(gameMap.width, 42);
+      assert.equal(gameMap.height, 34);
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }
@@ -98,8 +107,8 @@ describe("schema 2 pack validator", () => {
       const logic = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
       assert.equal(gameMap.width, 128);
       assert.equal(gameMap.height, 128);
-      assert.equal(gameMap.starts.length, 6);
-      assert.deepEqual(logic.races.map((race) => race.name), ["Kuźnicy", "Gajnicy"]);
+      assert.equal(gameMap.starts.length, 2);
+      assert.deepEqual(logic.races.map((race) => race.name), ["Anioły", "Demony"]);
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }

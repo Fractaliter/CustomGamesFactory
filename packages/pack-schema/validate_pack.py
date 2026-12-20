@@ -42,14 +42,18 @@ TOWER_DEFENSE_VERBS = [
     "lives",
 ]
 RTS_VERBS = ["select", "move", "attack", "gather", "train", "build"]
-RTS_RACE_NAMES = {"Kuźnicy", "Gajnicy"}
+RTS_RACE_NAMES = {"Anioły", "Demony"}
 CATALOG_SHEETS = (
     ("walkSheet", "walkFrames"),
     ("attackSheet", "attackFrames"),
     ("mineSheet", "mineFrames"),
     ("idleSheet", "idleFrames"),
     ("workSheet", "workFrames"),
+    ("builderWalkSheet", "builderWalkFrames"),
+    ("builderAttackSheet", "builderAttackFrames"),
 )
+ATTACK_TYPES = {"Normalny", "Przebijający", "Oblężniczy", "Magiczny", "Chaos", "Bohater"}
+ARMOR_TYPES = {"Lekki", "Średni", "Ciężki", "Umocniony", "Bohater", "Nieopancerzony"}
 KNOWN_MODES = {"two-camps", "tower-defense", "rts"}
 KNOWN_WINS = {"eliminate-starts", "destroy-life", "survive-waves"}
 TILES = set("gfpwrm")
@@ -229,8 +233,8 @@ def _check_manifest(manifest, errors):
             errors.append("mode two-camps wymaga 2 graczy")
         if mode == "tower-defense" and manifest.get("players") != 2:
             errors.append("mode tower-defense wymaga 2 graczy")
-        if mode == "rts" and manifest.get("players") != 6:
-            errors.append("mode rts wymaga 6 graczy")
+        if mode == "rts" and manifest.get("players") != 2:
+            errors.append("mode rts wymaga 2 graczy")
     models = manifest.get("models") or []
     if models and not isinstance(models, list):
         errors.append("manifest.models musi być listą")
@@ -380,7 +384,10 @@ def _catalog_entries(catalog, errors):
                 "lumber", "income", "air", "upgradeTo", "model", "model2",
                 "walkSheet", "walkFrames", "attackSheet", "attackFrames",
                 "mineSheet", "mineFrames", "idleSheet", "idleFrames", "workSheet", "workFrames",
-                "race", "trains", "trainTime",
+                "race", "trains", "trainTime", "supply",
+                "builderTexture", "builderWalkSheet", "builderWalkFrames",
+                "builderAttackSheet", "builderAttackFrames",
+                "attackType", "armorType",
             }
             if extra_item:
                 errors.append(f"{item_id}: nieznane pola {sorted(extra_item)}")
@@ -409,6 +416,14 @@ def _catalog_entries(catalog, errors):
                     errors.append(f"{item_id}: zły trains")
             if "trainTime" in item:
                 _check_number(item.get("trainTime"), 0, 120, f"{item_id}.trainTime", errors)
+            if "supply" in item:
+                _check_number(item.get("supply"), 0, 100, f"{item_id}.supply", errors, integer=True)
+            if "builderTexture" in item and (not isinstance(item.get("builderTexture"), str) or not TEXTURE_RE.match(item.get("builderTexture", ""))):
+                errors.append(f"{item_id}: zły builderTexture")
+            if "attackType" in item and item.get("attackType") not in ATTACK_TYPES:
+                errors.append(f"{item_id}: nieznany typ ataku")
+            if "armorType" in item and item.get("armorType") not in ARMOR_TYPES:
+                errors.append(f"{item_id}: nieznany typ pancerza")
             for sheet_key, frames_key in CATALOG_SHEETS:
                 if sheet_key in item and (not isinstance(item.get(sheet_key), str) or not TEXTURE_RE.match(item.get(sheet_key, ""))):
                     errors.append(f"{item_id}: zły {sheet_key}")
@@ -556,6 +571,9 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
             sheet = item.get(sheet_key)
             if isinstance(sheet, str):
                 textures_needed.append(sheet)
+        builder_texture = item.get("builderTexture")
+        if isinstance(builder_texture, str):
+            textures_needed.append(builder_texture)
         for model_key in ("model", "model2"):
             model = item.get(model_key)
             if isinstance(model, str):
@@ -767,7 +785,7 @@ def _check_tower_defense_logic(logic, game_map, ids, by_id, errors):
     if builder.get("move") != "own-half":
         errors.append("nieznany ruch budowniczego")
     march = logic.get("march") or {}
-    if march.get("rule") != "lanes":
+    if march.get("rule") not in ("lanes", "maze"):
         errors.append("nieznana reguła marszu")
     if not isinstance(march.get("tile"), str) or len(march.get("tile", "")) != 1 or march.get("tile") not in TILES:
         errors.append("march.tile musi być jednym znakiem terenu")
@@ -800,7 +818,7 @@ def _check_rts_logic(logic, game_map, ids, by_id, catalog, errors):
     required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "races", "economy", "gather", "sell", "bounty", "build", "shop", "builder", "march"]
     if not _require_keys(logic, required, "logic", errors):
         return
-    extra = set(logic) - set(required)
+    extra = set(logic) - set(required) - {"supply"}
     if extra:
         errors.append(f"logic schema 2: nieznane pola {sorted(extra)}")
     verbs = logic.get("verbs")
@@ -818,16 +836,16 @@ def _check_rts_logic(logic, game_map, ids, by_id, catalog, errors):
     if not logic.get("producers"):
         errors.append("mode rts wymaga co najmniej jednego producenta")
     starts = game_map.get("starts") or []
-    if len(starts) != 6:
-        errors.append("mode rts wymaga sześciu startów")
+    if len(starts) != 2:
+        errors.append("mode rts wymaga dwóch startów")
     _check_start_life_and_builders(logic, game_map, errors)
     races = logic.get("races")
     if not isinstance(races, list) or len(races) < 2:
-        errors.append("mode rts wymaga ras Kuźnicy i Gajnicy")
+        errors.append("mode rts wymaga ras Anioły i Demony")
         races = []
     names = {race.get("name") for race in races if isinstance(race, dict)}
     if names != RTS_RACE_NAMES:
-        errors.append("mode rts wymaga ras Kuźnicy i Gajnicy")
+        errors.append("mode rts wymaga ras Anioły i Demony")
     for race in races:
         if not isinstance(race, dict):
             errors.append("zła rasa")
@@ -837,7 +855,18 @@ def _check_rts_logic(logic, game_map, ids, by_id, catalog, errors):
                 errors.append(f"rasa {race.get('id')} wskazuje nieznane id {race.get(field)}")
     catalog_races = catalog.get("races") if isinstance(catalog, dict) else None
     if not isinstance(catalog_races, list) or {race.get("name") for race in catalog_races if isinstance(race, dict)} != RTS_RACE_NAMES:
-        errors.append("catalog rts wymaga ras Kuźnicy i Gajnicy")
+        errors.append("catalog rts wymaga ras Anioły i Demony")
+    supply = logic.get("supply")
+    if supply is not None:
+        if not isinstance(supply, dict):
+            errors.append("logic.supply musi być obiektem")
+        else:
+            extra_supply = set(supply) - {"hall", "house", "farm"}
+            if extra_supply:
+                errors.append(f"logic.supply: nieznane pola {sorted(extra_supply)}")
+            _check_number(supply.get("hall"), 0, 100, "supply.hall", errors, integer=True)
+            _check_number(supply.get("house"), 0, 100, "supply.house", errors, integer=True)
+            _check_number(supply.get("farm"), 0, 100, "supply.farm", errors, integer=True)
     economy = logic.get("economy") or {}
     _check_number(economy.get("startingGold"), 0, 10000, "economy.startingGold", errors, integer=True)
     _check_number(economy.get("startingLumber"), 0, 10000, "economy.startingLumber", errors, integer=True)

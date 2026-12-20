@@ -11,41 +11,43 @@
   ],
   "win": "eliminate-starts",
   "life": [
-    "kuznia-hala",
-    "gaj-hala"
+    "aniol-ratusz",
+    "demon-ratusz"
   ],
   "builders": [
-    "kuznia-kowal",
-    "gaj-zielarz"
+    "aniol-budowniczy",
+    "demon-budowniczy"
   ],
   "producers": [
-    "kuznia-hala",
-    "kuznia-koszary",
-    "kuznia-strzelnica",
-    "gaj-hala",
-    "gaj-chata",
-    "gaj-altana"
+    "aniol-ratusz",
+    "demon-ratusz",
+    "barracks",
+    "archery-range",
+    "krag-magow",
+    "sanktuarium",
+    "gniazdo",
+    "warsztat"
   ],
   "races": [
     {
-      "id": "kuznia",
-      "name": "Kuźnicy",
-      "hall": "kuznia-hala",
-      "worker": "kuznia-kowal",
-      "melee": "kuznia-mlociarz",
-      "ranged": "kuznia-kusznik",
-      "barracks": "kuznia-koszary",
-      "range": "kuznia-strzelnica"
+      "id": "anioly",
+      "name": "Anioły",
+      "hall": "aniol-ratusz",
+      "worker": "aniol-budowniczy",
+      "melee": "footman",
+      "ranged": "archer",
+      "barracks": "barracks",
+      "range": "archery-range"
     },
     {
-      "id": "gaj",
-      "name": "Gajnicy",
-      "hall": "gaj-hala",
-      "worker": "gaj-zielarz",
-      "melee": "gaj-straznik",
-      "ranged": "gaj-lucznik",
-      "barracks": "gaj-chata",
-      "range": "gaj-altana"
+      "id": "demony",
+      "name": "Demony",
+      "hall": "demon-ratusz",
+      "worker": "demon-budowniczy",
+      "melee": "footman",
+      "ranged": "archer",
+      "barracks": "barracks",
+      "range": "archery-range"
     }
   ],
   "economy": {
@@ -60,6 +62,11 @@
     "goldAmount": 10,
     "lumberAmount": 10,
     "period": 1.2
+  },
+  "supply": {
+    "hall": 12,
+    "house": 8,
+    "farm": 4
   },
   "sell": {
     "goldRefund": 0.5,

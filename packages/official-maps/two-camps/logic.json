@@ -16,20 +16,9 @@
     "mine"
   ],
   "win": "eliminate-starts",
-  "life": [
-    "town-hall"
-  ],
-  "builders": [
-    "peasant"
-  ],
-  "producers": [
-    "barracks",
-    "archery-range",
-    "krag-magow",
-    "sanktuarium",
-    "gniazdo",
-    "warsztat"
-  ],
+  "life": ["town-hall"],
+  "builders": ["peasant"],
+  "producers": ["barracks", "archery-range", "krag-magow", "sanktuarium", "gniazdo", "warsztat"],
   "economy": {
     "startingGold": 160,
     "startingLumber": 0,
