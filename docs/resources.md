@@ -1,6 +1,6 @@
 # Zasoby
 
-Ustalone 19 grudnia 2026, Europe/Warsaw. Sprite'y mapy Dwa obozy i prywatny upload gracza: 20 grudnia 2026. Filtry, paginacja i pełna półka sprite'ów Dwa obozy: 20 grudnia 2026. Animacje arkuszy na `/resources`: 20 grudnia 2026.
+Ustalone 19 grudnia 2026, Europe/Warsaw. Sprite'y mapy Dwa obozy i prywatny upload gracza: 20 grudnia 2026. Filtry, paginacja i pełna półka sprite'ów Dwa obozy: 20 grudnia 2026. Animacje arkuszy na `/resources`: 20 grudnia 2026. Kopanie Chłopa na `/resources`: 20 grudnia 2026.
 
 Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Etykieta w menu zostaje po polsku: **Zasoby**. Nie ma adresu `/zasoby`.
 
@@ -48,7 +48,7 @@ Oficjalne sprite'y fabryki leżą w `apps/web/sprites/two-camps/`, pod adresami 
 
 Ratusz, Chłop, Piechur, Łucznik, Kopalnia i Drzewo są w tym samym izometrycznym stylu co wcześniejsze budynki. To oryginalna grafika fabryki. Oficjalna paczka `two-camps` na dystrybucji paczek i manifest klienta w `/download/client.json` zostają bez zmian.
 
-Arkusze animacji leżą obok klatek: `/sprites/two-camps/builder-walk.png` i dalej. Jednostki mają chód (4 klatki) i atak (3 klatki): Chłop, Piechur, Łucznik, Zaklinacz, Świetlisty, Skrzydlak, Miotacz. Budynki mają bezczynność i pracę (po 4 klatki): Ratusz, Farma, Koszary, Strzelnica, Krąg Magów, Sanktuarium, Gniazdo, Warsztat, Baszta, Kopalnia. Drzewo i Różdżka zostają klatką. Na karcie półki jednostka idzie, budynek stoi w bezczynności. Strona `/resources/sprites/{id}` pokazuje oba klipy. W meczu Chłop jest modelem 3D; półka i tak odtwarza arkusze `builder-walk` i `builder-attack`. Źródło arkuszy: CGFClient, gałąź `cursor/dwa-obozy-sprite-anims-4a58`.
+Arkusze animacji leżą obok klatek: `/sprites/two-camps/builder-walk.png` i dalej. Jednostki mają chód (4 klatki) i atak (3 klatki): Chłop, Piechur, Łucznik, Zaklinacz, Świetlisty, Skrzydlak, Miotacz. Chłop ma też kopanie (4 klatki, `/sprites/two-camps/builder-mine.png`). Budynki mają bezczynność i pracę (po 4 klatki): Ratusz, Farma, Koszary, Strzelnica, Krąg Magów, Sanktuarium, Gniazdo, Warsztat, Baszta, Kopalnia. Drzewo i Różdżka zostają klatką. Na karcie półki jednostka idzie, budynek stoi w bezczynności. Strona `/resources/sprites/{id}` pokazuje wszystkie klipy tej postaci. W meczu Chłop jest modelem 3D; półka i tak odtwarza arkusze `builder-walk`, `builder-attack` i `builder-mine`. Źródło arkuszy chodu i ataku: CGFClient, gałąź `cursor/dwa-obozy-sprite-anims-4a58`. Źródło arkusza kopania: CGFClient, gałąź `cursor/dwa-obozy-miner-anims-4a58`. Etykiety typów zostają zwykłe, na przykład Budynek i Budowniczy.
 
 ## Co jest na półce modeli
 
