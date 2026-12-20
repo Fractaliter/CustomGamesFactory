@@ -39,6 +39,16 @@
     { id: "zaklinacz", name: "Zaklinacz", note: "Jednostka", file: "zaklinacz.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "tree", name: "Drzewo", note: "Dekoracja mapy", file: "tree.png" },
     { id: "wand", name: "Różdżka", note: "Broń budowniczego", file: "wand.png", square: true },
+    { id: "straznica", name: "Strażnica", note: "Wieża", file: "straznica.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "lucznicza", name: "Łucznicza", note: "Wieża", file: "lucznicza.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "magiczna", name: "Magiczna", note: "Wieża", file: "magiczna.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "lodowa", name: "Lodowa", note: "Wieża", file: "lodowa.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "ogniowa", name: "Ogniowa", note: "Wieża", file: "ogniowa.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "kamienna", name: "Kamienna", note: "Wieża", file: "kamienna.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "gromowa", name: "Gromowa", note: "Wieża", file: "gromowa.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "jadowa", name: "Jadowa", note: "Wieża", file: "jadowa.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "obleznicza", name: "Oblężnicza", note: "Wieża", file: "obleznicza.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "swieta", name: "Święta", note: "Wieża", file: "swieta.png", folder: "tower-defense", map: "Tower Defense", square: true },
   ];
   const PAGE_SIZE = 8;
   const TYPE_LABELS = {
@@ -71,8 +81,17 @@
     animStops = [];
   }
 
+  function spriteFolder(sprite) {
+    return sprite.folder || "two-camps";
+  }
+
+  function spriteMapName(sprite) {
+    return sprite.map || "Dwa obozy";
+  }
+
   function sheetUrl(sprite, clip) {
-    return "/sprites/two-camps/" + sprite.id + "-" + clip + ".png";
+    if (spriteFolder(sprite) === "two-camps") return "/sprites/two-camps/" + sprite.id + "-" + clip + ".png";
+    return "/sprites/" + spriteFolder(sprite) + "/" + sprite.id + "-" + clip + ".png";
   }
 
   function stillSprite(sprite, className) {
@@ -159,7 +178,8 @@
   }
 
   function spriteUrl(sprite) {
-    return "/sprites/two-camps/" + sprite.file;
+    if (spriteFolder(sprite) === "two-camps") return "/sprites/two-camps/" + sprite.file;
+    return "/sprites/" + spriteFolder(sprite) + "/" + sprite.file;
   }
 
   function mapIdFromPath(pathId) {
@@ -315,7 +335,7 @@
         note: sprite.note,
         href: "/resources/sprites/" + sprite.id,
         previewUrl: spriteUrl(sprite),
-        search: [sprite.id, sprite.name, sprite.note, sprite.file, "sprite", "2d", sprite.previewClip || "", sprite.clips ? Object.keys(sprite.clips).join(" ") : ""].join(" "),
+        search: [sprite.id, sprite.name, sprite.note, sprite.file, spriteFolder(sprite), spriteMapName(sprite), "sprite", "2d", sprite.previewClip || "", sprite.clips ? Object.keys(sprite.clips).join(" ") : ""].join(" "),
       });
     });
     MODELS.forEach((model) => {
@@ -654,7 +674,7 @@
     const back = backLink();
     wrap.append(back);
     wrap.append(el("h1", "", sprite.name));
-    wrap.append(el("p", "muted", sprite.note + ". Sprite 2D mapy Dwa obozy."));
+    wrap.append(el("p", "muted", sprite.note + ". Sprite 2D mapy " + spriteMapName(sprite) + "."));
     if (sprite.id === "builder") {
       wrap.append(el("p", "muted", "W meczu Chłop jest modelem 3D. Tutaj animują się arkusze sprite'ów."));
     }
