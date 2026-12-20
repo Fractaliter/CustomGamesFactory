@@ -2,18 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://customgamesfactory.com/schemas/manifest.schema.json",
   "title": "Custom Games Factory pack manifest",
-  "description": "Paczka strategii. Hash to SHA-256 posortowanych ścieżek i bajtów, łącznie z preview.png. Z hasha wyjęte są pola hash i bytes samego manifestu, bo powstają po policzeniu. Paczka ma najwyżej 32 MB. Model ma najwyżej 20000 tris. Oficjalna mapa strategii ma view isometric.",
+  "description": "Paczka strategii. Hash to SHA-256 posortowanych ścieżek i bajtów. Schema 1 obejmuje manifest, map, logic, preview i models. Schema 2 obejmuje też catalog, paths i textures. Z hasha wyjęte są pola hash i bytes samego manifestu. Paczka ma najwyżej 32 MB. Model ma najwyżej 20000 tris. Schema 1 zostaje czytelna. Schema 2 wymaga pola mode.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "id", "displayName", "author", "view", "license", "kind", "players", "preview", "hash", "bytes"],
   "properties": {
-    "schema": { "type": "integer", "minimum": 1 },
+    "schema": { "type": "integer", "minimum": 1, "maximum": 2 },
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
     "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
     "author": { "type": "string", "minLength": 1, "maxLength": 48 },
     "view": { "enum": ["action3d", "isometric"] },
     "license": { "type": "string", "minLength": 1 },
     "kind": { "enum": ["strategy"] },
+    "mode": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
     "players": { "type": "integer", "minimum": 2, "maximum": 8 },
     "preview": { "const": "preview.png" },
     "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
@@ -30,5 +31,11 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "schema": { "const": 2 } }, "required": ["schema"] },
+      "then": { "required": ["mode"] }
+    }
+  ]
 }

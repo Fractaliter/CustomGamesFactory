@@ -16,7 +16,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `apps/web` | Landing page with sign-in, sign-up, and the rock logo |
 | `apps/api` | Pack metadata, upload, lobby contract |
 | `apps/worker` | Tripo jobs, GLB gate, hash |
-| `packages/pack-schema` | Manifest schema |
+| `packages/pack-schema` | Pack schemas and the shared validator |
 | `infra/aws` | Planned S3 and CloudFront layout |
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/decyzje.md` | Locked decisions, feature slices, and the architecture review |

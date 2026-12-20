@@ -46,9 +46,10 @@ Lista lobby niesie hash, rozmiar i `view` (`action3d` albo `isometric`). Same ba
 
 Jeden plik `.gpack` (zip):
 
-- `manifest.json` — schema, id, autor, view, hash, budżety, licencja
+- `manifest.json` — schema, id, autor, view, `mode` w schema 2, hash, budżety, licencja
 - `map.json`
-- `logic.json` — na start zamknięty graf czasowników
+- `logic.json` — schema 1: czasowniki melee; schema 2: czasowniki trybu
+- `catalog.json`, `paths.json`, `textures/*.png` — wymagane w schema 2
 - `models/*.glb`
 - `preview.png`
 

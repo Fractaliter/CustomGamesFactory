@@ -1,0 +1,134 @@
+"""Schema 2 pack contract tests."""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCHEMA_DIR))
+sys.path.insert(0, str(ROOT / "infra" / "aws"))
+
+from validate_pack import PackError, digest, hashed_files, validate_folder
+import importlib.util
+
+PUBLISH_PATH = ROOT / "infra" / "aws" / "publish-official-maps.py"
+SPEC = importlib.util.spec_from_file_location("publish_official_maps", PUBLISH_PATH)
+publish = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(publish)
+
+TWO_CAMPS = ROOT / "packages" / "official-maps" / "two-camps"
+ASH_VALLEY = ROOT / "packages" / "official-maps" / "ash-valley"
+
+
+def copy_pack(source):
+    folder = Path(tempfile.mkdtemp(prefix="cgf-pack-"))
+    shutil.copytree(source, folder, dirs_exist_ok=True)
+    return folder
+
+
+def reseal(folder):
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    manifest.pop("hash", None)
+    manifest.pop("bytes", None)
+    digest_hex = digest(hashed_files(folder, manifest))
+    manifest["hash"] = digest_hex
+    manifest["bytes"] = 0
+    for _ in range(4):
+        (folder / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        total = sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
+        if total == manifest["bytes"]:
+            break
+        manifest["bytes"] = total
+    (folder / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return manifest["hash"]
+
+
+class PackContractTests(unittest.TestCase):
+    def test_schema1_ash_valley_still_validates(self):
+        folder = copy_pack(ASH_VALLEY)
+        try:
+            reseal(folder)
+            result = validate_folder(folder)
+            self.assertEqual(result["schema"], 1)
+            self.assertEqual(result["id"], "ash-valley")
+            original = validate_folder(ASH_VALLEY, check_hash=False)
+            self.assertEqual(original["schema"], 1)
+        finally:
+            shutil.rmtree(folder)
+
+    def test_good_schema2_pack_validates(self):
+        folder = copy_pack(TWO_CAMPS)
+        try:
+            reseal(folder)
+            result = validate_folder(folder)
+            self.assertEqual(result["schema"], 2)
+            self.assertEqual(result["mode"], "two-camps")
+            self.assertEqual(result["id"], "two-camps")
+        finally:
+            shutil.rmtree(folder)
+
+    def test_missing_catalog_fails(self):
+        folder = copy_pack(TWO_CAMPS)
+        try:
+            (folder / "catalog.json").unlink()
+            reseal(folder)
+            with self.assertRaises(PackError) as raised:
+                validate_folder(folder)
+            self.assertTrue(any("catalog" in item for item in raised.exception.errors))
+        finally:
+            shutil.rmtree(folder)
+
+    def test_unknown_verb_fails(self):
+        folder = copy_pack(TWO_CAMPS)
+        try:
+            logic = json.loads((folder / "logic.json").read_text(encoding="utf-8"))
+            logic["verbs"] = list(logic["verbs"])
+            logic["verbs"][0] = "teleport"
+            (folder / "logic.json").write_text(json.dumps(logic, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            reseal(folder)
+            with self.assertRaises(PackError) as raised:
+                validate_folder(folder)
+            self.assertTrue(any("czasownik" in item for item in raised.exception.errors))
+        finally:
+            shutil.rmtree(folder)
+
+    def test_hash_changes_when_texture_or_cost_changes(self):
+        folder = copy_pack(TWO_CAMPS)
+        try:
+            original = reseal(folder)
+            texture = folder / "textures" / "peasant.png"
+            texture.write_bytes(texture.read_bytes() + b"\x00")
+            after_texture = reseal(folder)
+            self.assertNotEqual(original, after_texture)
+            catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
+            for building in catalog["buildings"]:
+                if building["id"] == "barracks":
+                    building["cost"] = building["cost"] + 1
+            (folder / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            after_cost = reseal(folder)
+            self.assertNotEqual(after_texture, after_cost)
+        finally:
+            shutil.rmtree(folder)
+
+    def test_publisher_hash_includes_catalog_paths_and_textures(self):
+        folder = copy_pack(TWO_CAMPS)
+        try:
+            manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+            files = publish.pack_files(folder, manifest)
+            names = [path for path, _ in files]
+            self.assertIn("catalog.json", names)
+            self.assertIn("paths.json", names)
+            self.assertTrue(any(name.startswith("textures/") for name in names))
+            schema1 = json.loads((ASH_VALLEY / "manifest.json").read_text(encoding="utf-8"))
+            schema1_names = [path for path, _ in publish.pack_files(ASH_VALLEY, schema1)]
+            self.assertNotIn("catalog.json", schema1_names)
+            self.assertFalse(any(name.startswith("textures/") for name in schema1_names))
+        finally:
+            shutil.rmtree(folder)
+
+
+if __name__ == "__main__":
+    unittest.main()

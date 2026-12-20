@@ -1,5 +1,8 @@
-"""Validate, hash, and publish the two official strategy maps. Safe to re-run."""
-import hashlib
+"""Validate, hash, and publish official strategy maps. Safe to re-run.
+
+Schema 2 two-camps is sealed in the source tree and stays unpublished until a
+later stage. Schema 1 packs remain readable and keep the old hash file set.
+"""
 import json
 import struct
 import subprocess
@@ -11,18 +14,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MAPS_DIR = ROOT / "packages" / "official-maps"
-CATALOG = json.loads((ROOT / "packages" / "pack-schema" / "catalog.json").read_text(encoding="utf-8"))
+SCHEMA_DIR = ROOT / "packages" / "pack-schema"
+sys.path.insert(0, str(SCHEMA_DIR))
+from validate_pack import PackError, digest, hashed_files, validate_folder
+
 ACCOUNT = "000475613569"
 REGION = "eu-central-1"
 BUCKET = f"customgamesfactory-packs-{ACCOUNT}"
 PACKS_URL = "https://dcebka9tigz8y.cloudfront.net"
 TABLE = "customgamesfactory-lobby"
 MAX_BYTES = 32 * 1024 * 1024
-MAX_TRIS = 20000
-UNIT_IDS = {item["id"] for item in CATALOG["units"]}
-VERBS = ["select", "move", "attack", "hold", "gather", "train"]
-TILES = set("gfpwrm")
-WALK = set("gp")
 COLORS = {
     "g": (62, 110, 52),
     "p": (138, 106, 58),
@@ -33,6 +34,7 @@ COLORS = {
 }
 OFFICIAL = ("ash-valley", "two-camps")
 INACTIVE = {"ash-valley"}
+UNPUBLISHED = {"two-camps"}
 
 
 def aws(*args, check=True):
@@ -83,101 +85,19 @@ def preview_png(game_map):
     return png_bytes(width, height, rows)
 
 
-def canonical_manifest(manifest):
-    data = {key: manifest[key] for key in manifest if key not in ("hash", "bytes")}
-    return json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
-
-
-def digest(files):
-    hasher = hashlib.sha256()
-    for path, data in sorted(files, key=lambda item: item[0]):
-        hasher.update(path.encode("utf-8"))
-        hasher.update(b"\0")
-        hasher.update(struct.pack(">Q", len(data)))
-        hasher.update(data)
-    return hasher.hexdigest()
-
-
-def cell(game_map, x, y):
-    if x < 0 or y < 0 or x >= game_map["width"] or y >= game_map["height"]:
-        fail(f"komórka poza mapą: {x},{y}")
-    return game_map["tiles"][y][x]
-
-
-def validate(map_id, folder, manifest, game_map, logic):
-    if manifest.get("id") != map_id:
-        fail(f"{map_id}: id manifestu się nie zgadza")
-    if manifest.get("view") != "isometric" or manifest.get("kind") != "strategy":
-        fail(f"{map_id}: oficjalna mapa musi być isometric strategy")
-    if manifest.get("preview") != "preview.png":
-        fail(f"{map_id}: brak preview.png w manifeście")
-    if manifest.get("license") != "official":
-        fail(f"{map_id}: licencja musi być official")
-    if game_map.get("width") != len(game_map["tiles"][0]) or game_map.get("height") != len(game_map["tiles"]):
-        fail(f"{map_id}: wymiary terenu się nie zgadzają")
-    for row in game_map["tiles"]:
-        if len(row) != game_map["width"] or any(tile not in TILES for tile in row):
-            fail(f"{map_id}: zły wiersz terenu")
-    starts = game_map["starts"]
-    if len(starts) != manifest["players"] or len(starts) < 2:
-        fail(f"{map_id}: liczba startów musi równać się liczbie graczy")
-    seen = set()
-    for start in starts:
-        if cell(game_map, start["x"], start["y"]) not in WALK:
-            fail(f"{map_id}: start {start['id']} nie stoi na przejściu")
-        key = (start["x"], start["y"])
-        if key in seen:
-            fail(f"{map_id}: dwa starty na jednej komórce")
-        seen.add(key)
-    halls = {item.get("start") for item in game_map["placements"] if item["unit"] == "town-hall"}
-    if halls != {item["id"] for item in starts}:
-        fail(f"{map_id}: każdy start musi mieć ratusz")
-    mine_cells = {(item["x"], item["y"]) for item in game_map["mines"]}
-    for mine in game_map["mines"]:
-        if cell(game_map, mine["x"], mine["y"]) != "m":
-            fail(f"{map_id}: kopalnia nie stoi na znaku m")
-    for place in game_map["placements"]:
-        if place["unit"] not in UNIT_IDS:
-            fail(f"{map_id}: nieznana jednostka {place['unit']}")
-        tile = cell(game_map, place["x"], place["y"])
-        if place["unit"] == "gold-mine":
-            if (place["x"], place["y"]) not in mine_cells:
-                fail(f"{map_id}: jednostka kopalni nie pokrywa się z kopalnią")
-        elif tile not in WALK:
-            fail(f"{map_id}: {place['unit']} nie stoi na przejściu")
-    if logic.get("verbs") != VERBS or logic.get("win") != "eliminate-starts":
-        fail(f"{map_id}: logika musi być zamkniętym zbiorem strategii")
-    if any(unit not in UNIT_IDS for unit in logic.get("units", [])):
-        fail(f"{map_id}: logika wskazuje jednostkę spoza katalogu")
-    models = manifest.get("models") or []
-    for model in models:
-        if model["tris"] > MAX_TRIS:
-            fail(f"{map_id}: model ponad 20000 tris")
-        if not (folder / model["path"]).is_file():
-            fail(f"{map_id}: brak pliku {model['path']}")
-    extra = [path.name for path in folder.iterdir() if path.name not in ("manifest.json", "map.json", "logic.json", "preview.png", "models")]
-    if extra:
-        fail(f"{map_id}: niedozwolone pliki {extra}")
-
-
 def pack_files(folder, manifest):
-    files = [("manifest.json", canonical_manifest(manifest))]
-    for name in ("map.json", "logic.json", "preview.png"):
-        files.append((name, (folder / name).read_bytes()))
-    models = folder / "models"
-    if models.is_dir():
-        for path in sorted(models.glob("*.glb")):
-            files.append(("models/" + path.name, path.read_bytes()))
-    return files
+    return hashed_files(folder, manifest)
 
 
 def seal(map_id):
     folder = MAPS_DIR / map_id
     manifest = load_json(folder / "manifest.json")
     game_map = load_json(folder / "map.json")
-    logic = load_json(folder / "logic.json")
     (folder / "preview.png").write_bytes(preview_png(game_map))
-    validate(map_id, folder, manifest, game_map, logic)
+    try:
+        validate_folder(folder, check_hash=False)
+    except PackError as error:
+        fail(f"{map_id}: " + "; ".join(error.errors))
     manifest.pop("hash", None)
     manifest.pop("bytes", None)
     digest_hex = digest(pack_files(folder, manifest))
@@ -197,16 +117,23 @@ def seal(map_id):
         fail(f"{map_id}: paczka ma {total} B, limit to 32 MB")
     if digest(pack_files(folder, manifest)) != digest_hex:
         fail(f"{map_id}: hash nie przechodzi ponownego sprawdzenia")
+    try:
+        validate_folder(folder, check_hash=True)
+    except PackError as error:
+        fail(f"{map_id}: " + "; ".join(error.errors))
     return {
         "id": map_id,
         "name": manifest["displayName"],
         "view": manifest["view"],
         "kind": manifest["kind"],
+        "mode": manifest.get("mode"),
+        "schema": manifest.get("schema", 1),
         "players": manifest["players"],
         "hash": digest_hex,
         "bytes": total,
         "previewUrl": f"{PACKS_URL}/{digest_hex}/preview.png",
         "folder": folder,
+        "unpublished": map_id in UNPUBLISHED or manifest.get("schema", 1) >= 2,
     }
 
 
@@ -303,17 +230,54 @@ def refresh_channel():
     path.unlink(missing_ok=True)
 
 
+def check_existing(map_id):
+    folder = MAPS_DIR / map_id
+    manifest = load_json(folder / "manifest.json")
+    unpublished = map_id in UNPUBLISHED or manifest.get("schema", 1) >= 2
+    if unpublished:
+        return seal(map_id)
+    try:
+        validate_folder(folder, check_hash=False)
+    except PackError as error:
+        fail(f"{map_id}: " + "; ".join(error.errors))
+    digest_hex = digest(pack_files(folder, manifest))
+    return {
+        "id": map_id,
+        "name": manifest["displayName"],
+        "view": manifest["view"],
+        "kind": manifest["kind"],
+        "mode": manifest.get("mode"),
+        "schema": manifest.get("schema", 1),
+        "players": manifest["players"],
+        "hash": digest_hex,
+        "bytes": sum(path.stat().st_size for path in folder.rglob("*") if path.is_file()),
+        "previewUrl": f"{PACKS_URL}/{digest_hex}/preview.png",
+        "folder": folder,
+        "unpublished": False,
+        "storedHash": manifest.get("hash"),
+    }
+
+
 def main():
-    packs = [seal(map_id) for map_id in OFFICIAL]
     if "--check" in sys.argv:
+        packs = [check_existing(map_id) for map_id in OFFICIAL]
         for pack in packs:
-            print(pack["id"], pack["hash"], pack["bytes"])
+            flag = " unpublished" if pack["unpublished"] else ""
+            stored = pack.get("storedHash")
+            if stored and stored != pack["hash"]:
+                flag += " stored-hash-differs"
+            print(pack["id"], pack["hash"], pack["bytes"], "schema", pack["schema"], flag)
         return
-    for pack in packs:
+    packs = [seal(map_id) for map_id in OFFICIAL]
+    published = [pack for pack in packs if not pack["unpublished"]]
+    skipped = [pack for pack in packs if pack["unpublished"]]
+    for pack in skipped:
+        print("skip unpublished", pack["id"], pack["hash"])
+    for pack in published:
         upload(pack)
-    for pack in packs:
+    for pack in published:
         wait_public(pack)
-    for pack in packs:
+    for pack in published:
         record(pack)
     drop_other_maps()
     refresh_channel()

@@ -1,13 +1,14 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "two-camps",
   "displayName": "Dwa obozy",
   "author": "Custom Games Factory",
   "view": "isometric",
   "license": "official",
   "kind": "strategy",
+  "mode": "two-camps",
   "players": 2,
   "preview": "preview.png",
-  "hash": "b4d79ccd66b5ea87ad669d1d3b8ec480146c86a5cb775c64af7243339434c34b",
-  "bytes": 1903
+  "hash": "8c0a741a80542ebb597f160727b6141ebe5d73f04bde2ff0385da9c0bd79c9fb",
+  "bytes": 103000
 }

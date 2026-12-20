@@ -1,0 +1,113 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const validator = require("./validate-pack");
+
+const twoCamps = path.join(__dirname, "..", "official-maps", "two-camps");
+const ashValley = path.join(__dirname, "..", "official-maps", "ash-valley");
+
+function copyPack(source) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "cgf-pack-"));
+  fs.cpSync(source, folder, { recursive: true });
+  return folder;
+}
+
+async function reseal(folder) {
+  const manifestPath = path.join(folder, "manifest.json");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  delete manifest.hash;
+  delete manifest.bytes;
+  const fileMap = validator.readFolder(folder);
+  const hash = await validator.digest(validator.hashedFiles(fileMap, manifest));
+  manifest.hash = hash;
+  manifest.bytes = 0;
+  for (let i = 0; i < 4; i++) {
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+    const next = validator.readFolder(folder);
+    const total = Object.values(next).reduce((sum, bytes) => sum + bytes.length, 0);
+    if (manifest.bytes === total) break;
+    manifest.bytes = total;
+  }
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  return manifest.hash;
+}
+
+describe("schema 2 pack validator", () => {
+  it("keeps a schema 1 melee pack readable", async () => {
+    const folder = copyPack(ashValley);
+    try {
+      const readable = await validator.validatePack(validator.readFolder(ashValley), { checkHash: false });
+      assert.equal(readable.ok, true, readable.errors.join("; "));
+      assert.equal(readable.schema, 1);
+      await reseal(folder);
+      const result = await validator.validatePack(validator.readFolder(folder));
+      assert.equal(result.ok, true, result.errors.join("; "));
+      assert.equal(result.schema, 1);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts a good schema 2 pack", async () => {
+    const folder = copyPack(twoCamps);
+    try {
+      await reseal(folder);
+      const result = await validator.validatePack(validator.readFolder(folder));
+      assert.equal(result.ok, true, result.errors.join("; "));
+      assert.equal(result.schema, 2);
+      assert.equal(result.mode, "two-camps");
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("fails when catalog is missing", async () => {
+    const folder = copyPack(twoCamps);
+    try {
+      fs.unlinkSync(path.join(folder, "catalog.json"));
+      await reseal(folder);
+      const result = await validator.validatePack(validator.readFolder(folder));
+      assert.equal(result.ok, false);
+      assert.equal(result.errors.some((item) => item.includes("catalog")), true);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("fails on an unknown verb", async () => {
+    const folder = copyPack(twoCamps);
+    try {
+      const logicPath = path.join(folder, "logic.json");
+      const logic = JSON.parse(fs.readFileSync(logicPath, "utf8"));
+      logic.verbs[0] = "teleport";
+      fs.writeFileSync(logicPath, JSON.stringify(logic, null, 2) + "\n");
+      await reseal(folder);
+      const result = await validator.validatePack(validator.readFolder(folder));
+      assert.equal(result.ok, false);
+      assert.equal(result.errors.some((item) => item.includes("czasownik")), true);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("changes hash when a texture or cost changes", async () => {
+    const folder = copyPack(twoCamps);
+    try {
+      const original = await reseal(folder);
+      const texturePath = path.join(folder, "textures", "peasant.png");
+      fs.writeFileSync(texturePath, Buffer.concat([fs.readFileSync(texturePath), Buffer.from([0])]));
+      const afterTexture = await reseal(folder);
+      assert.notEqual(original, afterTexture);
+      const catalogPath = path.join(folder, "catalog.json");
+      const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
+      catalog.buildings.find((item) => item.id === "barracks").cost += 1;
+      fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2) + "\n");
+      const afterCost = await reseal(folder);
+      assert.notEqual(afterTexture, afterCost);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
