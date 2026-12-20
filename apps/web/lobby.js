@@ -138,7 +138,7 @@
           const card = document.createElement("a");
           card.className = "bnet-map";
           card.href = "/resources/maps/" + encodeURIComponent(item.id);
-          card.append(previewImage(item.previewUrl, item.name));
+          card.append(mapPreview(item));
           card.append(el("span", "bnet-map-name", item.name));
           card.append(el("span", "bnet-meta", item.players + " graczy · " + (item.view || "isometric")));
           card.append(el("span", "bnet-hash", shortHash(item.hash)));
@@ -155,6 +155,13 @@
         img.src = url;
         img.alt = alt || "Podgląd mapy";
         return img;
+      }
+
+      function mapPreview(item) {
+        if (window.CGFMapPreview && item && window.CGFMapPreview.canRender(item.id)) {
+          return window.CGFMapPreview.create(item, "bnet-preview");
+        }
+        return previewImage(item.previewUrl, item.name);
       }
 
       async function refreshList() {

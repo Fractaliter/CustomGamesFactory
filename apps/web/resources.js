@@ -161,6 +161,13 @@
     return img;
   }
 
+  function mapPreview(map, className) {
+    if (window.CGFMapPreview && map && window.CGFMapPreview.canRender(map.id)) {
+      return window.CGFMapPreview.create(map, className || "resources-map-preview");
+    }
+    return previewImage(map && map.previewUrl, map && map.name, className);
+  }
+
   function kindFromFile(file) {
     const name = String(file && file.name || "").toLowerCase();
     if (/\.(png|jpe?g|webp|gif)$/.test(name)) return "2d";
@@ -291,7 +298,7 @@
     card.href = item.href;
     if (item.type === "map") {
       card.className += " resources-map-card";
-      card.append(previewImage(item.previewUrl, item.name));
+      card.append(mapPreview(item, "resources-map-preview"));
     } else if (item.type === "sprite") {
       card.className += " resources-sprite-card";
       const img = document.createElement("img");
@@ -539,7 +546,7 @@
       wrap.replaceChildren();
       wrap.append(back);
       wrap.append(el("h1", "", map.name));
-      wrap.append(previewImage(map.previewUrl, map.name, "resources-map-hero"));
+      wrap.append(mapPreview(map, "resources-map-hero"));
       wrap.append(el("p", "", "Widok: " + (map.view || "isometric") + " · " + map.players + " graczy · " + map.bytes + " B"));
       const hash = el("p", "muted resources-map-hash", "Hash: " + map.hash);
       wrap.append(hash);
