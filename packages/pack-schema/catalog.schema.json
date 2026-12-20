@@ -10,12 +10,33 @@
     "schema": { "const": 2 },
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
     "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "races": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "hall", "worker", "melee", "ranged", "barracks", "range"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+          "hall": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "worker": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "melee": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "ranged": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "barracks": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "range": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        }
+      }
+    },
     "economy": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean" },
         "startingGold": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "startingLumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
         "goldIncome": { "type": "number", "minimum": 0, "maximum": 1000 },
         "goldInterval": { "type": "number", "minimum": 0.1, "maximum": 120 },
         "sellRefund": { "type": "number", "minimum": 0, "maximum": 1 }
@@ -89,7 +110,7 @@
           "enum": [
             "start", "worker", "melee", "ranged", "caster", "holy", "air", "siege",
             "supply", "production", "tower", "resource", "support", "artillery",
-            "income", "legendary"
+            "income", "legendary", "wave", "army", "producer"
           ]
         },
         "texture": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" },
@@ -123,7 +144,13 @@
         "workSheet": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" },
         "workFrames": { "type": "integer", "minimum": 1, "maximum": 16 },
         "model": { "type": "string", "pattern": "^models/[a-z0-9._-]+\\.glb$" },
-        "model2": { "type": "string", "pattern": "^models/[a-z0-9._-]+\\.glb$" }
+        "model2": { "type": "string", "pattern": "^models/[a-z0-9._-]+\\.glb$" },
+        "race": { "type": "string", "pattern": "^$|^[a-z][a-z0-9-]{0,24}$" },
+        "trains": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "trainTime": { "type": "number", "minimum": 0, "maximum": 120 }
       }
     }
   }

@@ -20,6 +20,8 @@ publish = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(publish)
 
 TWO_CAMPS = ROOT / "packages" / "official-maps" / "two-camps"
+TOWER_DEFENSE = ROOT / "packages" / "official-maps" / "tower-defense"
+RTS = ROOT / "packages" / "official-maps" / "rts"
 ASH_VALLEY = ROOT / "packages" / "official-maps" / "ash-valley"
 
 
@@ -89,6 +91,43 @@ class PackContractTests(unittest.TestCase):
             self.assertEqual(peasant["model2"], "models/seraphine.glb")
             self.assertTrue((folder / "textures" / "builder-walk.png").is_file())
             self.assertTrue((folder / "models" / "aurelion.glb").is_file())
+        finally:
+            shutil.rmtree(folder)
+
+    def test_tower_defense_pack_validates(self):
+        folder = copy_pack(TOWER_DEFENSE)
+        try:
+            reseal(folder)
+            result = validate_folder(folder)
+            self.assertEqual(result["schema"], 2)
+            self.assertEqual(result["mode"], "tower-defense")
+            self.assertEqual(result["id"], "tower-defense")
+            logic = json.loads((folder / "logic.json").read_text(encoding="utf-8"))
+            game_map = json.loads((folder / "map.json").read_text(encoding="utf-8"))
+            self.assertEqual(game_map["width"], 48)
+            self.assertEqual(game_map["height"], 28)
+            self.assertEqual(logic["win"], "survive-waves")
+            self.assertEqual(logic["waves"]["count"], 20)
+            self.assertIn("place-tower", logic["verbs"])
+        finally:
+            shutil.rmtree(folder)
+
+    def test_rts_pack_validates(self):
+        folder = copy_pack(RTS)
+        try:
+            reseal(folder)
+            result = validate_folder(folder)
+            self.assertEqual(result["schema"], 2)
+            self.assertEqual(result["mode"], "rts")
+            self.assertEqual(result["id"], "rts")
+            logic = json.loads((folder / "logic.json").read_text(encoding="utf-8"))
+            game_map = json.loads((folder / "map.json").read_text(encoding="utf-8"))
+            manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(game_map["width"], 128)
+            self.assertEqual(game_map["height"], 128)
+            self.assertEqual(len(game_map["starts"]), 6)
+            self.assertEqual(manifest["players"], 6)
+            self.assertEqual([race["name"] for race in logic["races"]], ["Kuźnicy", "Gajnicy"])
         finally:
             shutil.rmtree(folder)
 

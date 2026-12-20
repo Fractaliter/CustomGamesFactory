@@ -28,6 +28,21 @@ TWO_CAMPS_VERBS = [
     "recruit",
     "mine",
 ]
+TOWER_DEFENSE_VERBS = [
+    "select-builder",
+    "move-builder",
+    "place-tower",
+    "sell",
+    "income",
+    "wave",
+    "march",
+    "auto-fight",
+    "bounty",
+    "leak",
+    "lives",
+]
+RTS_VERBS = ["select", "move", "attack", "gather", "train", "build"]
+RTS_RACE_NAMES = {"Kuźnicy", "Gajnicy"}
 CATALOG_SHEETS = (
     ("walkSheet", "walkFrames"),
     ("attackSheet", "attackFrames"),
@@ -35,8 +50,8 @@ CATALOG_SHEETS = (
     ("idleSheet", "idleFrames"),
     ("workSheet", "workFrames"),
 )
-KNOWN_MODES = {"two-camps"}
-KNOWN_WINS = {"eliminate-starts", "destroy-life"}
+KNOWN_MODES = {"two-camps", "tower-defense", "rts"}
+KNOWN_WINS = {"eliminate-starts", "destroy-life", "survive-waves"}
 TILES = set("gfpwrm")
 WALK = set("gp")
 ID_RE = re.compile(r"^[a-z][a-z0-9-]{0,24}$")
@@ -53,7 +68,7 @@ FORBIDDEN_SUFFIXES = {
 CATALOG_ROLES = {
     "start", "worker", "melee", "ranged", "caster", "holy", "air", "siege",
     "supply", "production", "tower", "resource", "support", "artillery",
-    "income", "legendary",
+    "income", "legendary", "wave", "army", "producer",
 }
 
 
@@ -212,6 +227,10 @@ def _check_manifest(manifest, errors):
             errors.append(f"nieznany mode {mode}")
         if mode == "two-camps" and manifest.get("players") != 2:
             errors.append("mode two-camps wymaga 2 graczy")
+        if mode == "tower-defense" and manifest.get("players") != 2:
+            errors.append("mode tower-defense wymaga 2 graczy")
+        if mode == "rts" and manifest.get("players") != 6:
+            errors.append("mode rts wymaga 6 graczy")
     models = manifest.get("models") or []
     if models and not isinstance(models, list):
         errors.append("manifest.models musi być listą")
@@ -361,6 +380,7 @@ def _catalog_entries(catalog, errors):
                 "lumber", "income", "air", "upgradeTo", "model", "model2",
                 "walkSheet", "walkFrames", "attackSheet", "attackFrames",
                 "mineSheet", "mineFrames", "idleSheet", "idleFrames", "workSheet", "workFrames",
+                "race", "trains", "trainTime",
             }
             if extra_item:
                 errors.append(f"{item_id}: nieznane pola {sorted(extra_item)}")
@@ -381,6 +401,14 @@ def _catalog_entries(catalog, errors):
                 errors.append(f"{item_id}: zły spawn")
             if "upgradeTo" in item and (not isinstance(item.get("upgradeTo"), str) or not ID_RE.match(item["upgradeTo"])):
                 errors.append(f"{item_id}: zły upgradeTo")
+            if "race" in item and item.get("race") not in ("", None) and (not isinstance(item.get("race"), str) or not ID_RE.match(item.get("race", ""))):
+                errors.append(f"{item_id}: zła rasa")
+            if "trains" in item:
+                trains = item.get("trains")
+                if not isinstance(trains, list) or any(not isinstance(unit, str) or not ID_RE.match(unit) for unit in trains):
+                    errors.append(f"{item_id}: zły trains")
+            if "trainTime" in item:
+                _check_number(item.get("trainTime"), 0, 120, f"{item_id}.trainTime", errors)
             for sheet_key, frames_key in CATALOG_SHEETS:
                 if sheet_key in item and (not isinstance(item.get(sheet_key), str) or not TEXTURE_RE.match(item.get(sheet_key, ""))):
                     errors.append(f"{item_id}: zły {sheet_key}")
@@ -402,9 +430,14 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
         return
     if game_map.get("schema") != 2:
         errors.append("map.schema musi być 2 dla paczki schema 2")
-    extra_map = set(game_map) - {"schema", "width", "height", "tiles", "starts", "mines", "placements", "buildZones", "lanes", "paths"}
+    extra_map = set(game_map) - {"schema", "width", "height", "tiles", "starts", "mines", "placements", "buildZones", "lanes", "paths", "waveSpawns"}
     if extra_map:
         errors.append(f"map schema 2: nieznane pola {sorted(extra_map)}")
+    for spawn in game_map.get("waveSpawns") or []:
+        if not isinstance(spawn, dict):
+            errors.append("map.waveSpawns: zły spawn")
+            continue
+        _cell(game_map, spawn.get("x"), spawn.get("y"), errors, "waveSpawn")
     for lane in game_map.get("paths") or []:
         if not isinstance(lane, dict):
             errors.append("map.paths: zła linia")
@@ -454,7 +487,7 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
 
     if catalog.get("schema") != 2:
         errors.append("catalog.schema musi być 2")
-    extra_catalog = set(catalog) - {"schema", "id", "displayName", "units", "buildings", "economy", "shop", "movement", "decorations"}
+    extra_catalog = set(catalog) - {"schema", "id", "displayName", "units", "buildings", "economy", "shop", "movement", "decorations", "races"}
     if extra_catalog:
         errors.append(f"catalog: nieznane pola {sorted(extra_catalog)}")
     entries, ids = _catalog_entries(catalog, errors)
@@ -508,6 +541,10 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
         errors.append("logic.mode musi zgadzać się z manifest.mode")
     if mode == "two-camps":
         _check_two_camps_logic(logic, game_map, ids, by_id, errors)
+    elif mode == "tower-defense":
+        _check_tower_defense_logic(logic, game_map, ids, by_id, errors)
+    elif mode == "rts":
+        _check_rts_logic(logic, game_map, ids, by_id, catalog, errors)
 
     textures_needed = []
     models_needed = []
@@ -561,6 +598,9 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
         upgrade = item.get("upgradeTo")
         if upgrade and upgrade not in ids:
             errors.append(f"{item.get('id')}: upgradeTo wskazuje nieznane id {upgrade}")
+        for trained in item.get("trains") or []:
+            if trained not in ids:
+                errors.append(f"{item.get('id')}: trains wskazuje nieznane id {trained}")
 
 
 def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
@@ -642,6 +682,194 @@ def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
     mines = logic.get("mines") or {}
     if mines.get("ownHalf") is not True:
         errors.append("mines.ownHalf musi być true")
+
+
+def _check_mode_lists(logic, ids, errors):
+    for field in ("life", "builders"):
+        values = logic.get(field)
+        if not isinstance(values, list) or not values:
+            errors.append(f"logic.{field} musi być niepustą listą")
+            continue
+        for item_id in values:
+            if item_id not in ids:
+                errors.append(f"logic.{field} wskazuje nieznane id {item_id}")
+    producers = logic.get("producers")
+    if producers is None:
+        errors.append("logic.producers musi być listą")
+        return
+    if not isinstance(producers, list):
+        errors.append("logic.producers musi być listą")
+        return
+    for item_id in producers:
+        if item_id not in ids:
+            errors.append(f"logic.producers wskazuje nieznane id {item_id}")
+
+
+def _check_start_life_and_builders(logic, game_map, errors, require_builders=True):
+    starts = game_map.get("starts") or []
+    placements = [item for item in game_map.get("placements", []) if isinstance(item, dict)]
+    life_ids = set(logic.get("life") or [])
+    builder_ids = set(logic.get("builders") or [])
+    for start in starts:
+        start_id = start.get("id")
+        units_here = {item.get("unit") for item in placements if item.get("start") == start_id}
+        if not (units_here & life_ids):
+            errors.append(f"{start_id}: brak budynku życia")
+        if require_builders and not (units_here & builder_ids):
+            errors.append(f"{start_id}: brak budowniczego")
+
+
+def _check_tower_defense_logic(logic, game_map, ids, by_id, errors):
+    required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "lives", "waves"]
+    if not _require_keys(logic, required, "logic", errors):
+        return
+    extra = set(logic) - set(required)
+    if extra:
+        errors.append(f"logic schema 2: nieznane pola {sorted(extra)}")
+    verbs = logic.get("verbs")
+    if not isinstance(verbs, list):
+        errors.append("logic.verbs musi być listą")
+        verbs = []
+    unknown = [verb for verb in verbs if verb not in TOWER_DEFENSE_VERBS]
+    if unknown:
+        errors.append(f"nieznany czasownik {unknown[0]}")
+    if sorted(verbs) != sorted(TOWER_DEFENSE_VERBS) or len(verbs) != len(TOWER_DEFENSE_VERBS):
+        errors.append("logic tower-defense musi włączać znany zamknięty zbiór czasowników")
+    if logic.get("win") != "survive-waves":
+        errors.append("nieznana reguła wygranej")
+    _check_mode_lists(logic, ids, errors)
+    starts = game_map.get("starts") or []
+    if len(starts) != 2:
+        errors.append("mode tower-defense wymaga dwóch startów")
+    _check_start_life_and_builders(logic, game_map, errors)
+    if not any(item.get("role") == "tower" for item in by_id.values()):
+        errors.append("mode tower-defense wymaga wieży")
+    economy = logic.get("economy") or {}
+    _check_number(economy.get("startingGold"), 0, 10000, "economy.startingGold", errors, integer=True)
+    _check_number(economy.get("startingLumber"), 0, 10000, "economy.startingLumber", errors, integer=True)
+    _check_number(economy.get("baseIncome"), 0, 1000, "economy.baseIncome", errors)
+    _check_number(economy.get("baseLumber"), 0, 1000, "economy.baseLumber", errors, integer=True)
+    _check_number(economy.get("incomeInterval"), 0.1, 120, "economy.incomeInterval", errors)
+    if economy.get("incomeModel") not in ("flat", "buildings", "base-and-buildings"):
+        errors.append("nieznany model dochodu")
+    sell = logic.get("sell") or {}
+    _check_number(sell.get("goldRefund"), 0, 1, "sell.goldRefund", errors)
+    _check_number(sell.get("lockSeconds"), 0, 60, "sell.lockSeconds", errors)
+    build = logic.get("build") or {}
+    if build.get("rule") != "own-zone":
+        errors.append("nieznana reguła budowy")
+    bounty = logic.get("bounty") or {}
+    if not isinstance(bounty.get("enabled"), bool) or not isinstance(bounty.get("buildings"), bool):
+        errors.append("bounty wymaga flag enabled i buildings")
+    if not isinstance(logic.get("shop"), list):
+        errors.append("logic.shop musi być listą")
+    builder = logic.get("builder") or {}
+    if builder.get("move") != "own-half":
+        errors.append("nieznany ruch budowniczego")
+    march = logic.get("march") or {}
+    if march.get("rule") != "lanes":
+        errors.append("nieznana reguła marszu")
+    if not isinstance(march.get("tile"), str) or len(march.get("tile", "")) != 1 or march.get("tile") not in TILES:
+        errors.append("march.tile musi być jednym znakiem terenu")
+    _check_number(march.get("leaveRadius"), 0, 8, "march.leaveRadius", errors, integer=True)
+    lives = logic.get("lives") or {}
+    _check_number(lives.get("start"), 1, 100, "lives.start", errors, integer=True)
+    _check_number(lives.get("leak"), 1, 20, "lives.leak", errors, integer=True)
+    waves = logic.get("waves") or {}
+    _check_number(waves.get("count"), 1, 40, "waves.count", errors, integer=True)
+    wave_list = waves.get("list")
+    if not isinstance(wave_list, list) or not wave_list:
+        errors.append("waves.list musi być niepustą listą")
+        wave_list = []
+    if _is_int(waves.get("count")) and len(wave_list) != waves.get("count"):
+        errors.append("waves.count musi równać się długości waves.list")
+    for wave in wave_list:
+        if not isinstance(wave, dict):
+            errors.append("zła fala")
+            continue
+        for unit in wave.get("units") or []:
+            unit_id = unit.get("id") if isinstance(unit, dict) else None
+            if unit_id not in ids:
+                errors.append(f"fala wskazuje nieznane id {unit_id}")
+    spawns = game_map.get("waveSpawns")
+    if not isinstance(spawns, list) or len(spawns) < 2:
+        errors.append("mode tower-defense wymaga waveSpawns")
+
+
+def _check_rts_logic(logic, game_map, ids, by_id, catalog, errors):
+    required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "races", "economy", "gather", "sell", "bounty", "build", "shop", "builder", "march"]
+    if not _require_keys(logic, required, "logic", errors):
+        return
+    extra = set(logic) - set(required)
+    if extra:
+        errors.append(f"logic schema 2: nieznane pola {sorted(extra)}")
+    verbs = logic.get("verbs")
+    if not isinstance(verbs, list):
+        errors.append("logic.verbs musi być listą")
+        verbs = []
+    unknown = [verb for verb in verbs if verb not in RTS_VERBS]
+    if unknown:
+        errors.append(f"nieznany czasownik {unknown[0]}")
+    if sorted(verbs) != sorted(RTS_VERBS) or len(verbs) != len(RTS_VERBS):
+        errors.append("logic rts musi włączać znany zamknięty zbiór czasowników")
+    if logic.get("win") != "eliminate-starts":
+        errors.append("nieznana reguła wygranej")
+    _check_mode_lists(logic, ids, errors)
+    if not logic.get("producers"):
+        errors.append("mode rts wymaga co najmniej jednego producenta")
+    starts = game_map.get("starts") or []
+    if len(starts) != 6:
+        errors.append("mode rts wymaga sześciu startów")
+    _check_start_life_and_builders(logic, game_map, errors)
+    races = logic.get("races")
+    if not isinstance(races, list) or len(races) < 2:
+        errors.append("mode rts wymaga ras Kuźnicy i Gajnicy")
+        races = []
+    names = {race.get("name") for race in races if isinstance(race, dict)}
+    if names != RTS_RACE_NAMES:
+        errors.append("mode rts wymaga ras Kuźnicy i Gajnicy")
+    for race in races:
+        if not isinstance(race, dict):
+            errors.append("zła rasa")
+            continue
+        for field in ("hall", "worker", "melee", "ranged", "barracks", "range"):
+            if race.get(field) not in ids:
+                errors.append(f"rasa {race.get('id')} wskazuje nieznane id {race.get(field)}")
+    catalog_races = catalog.get("races") if isinstance(catalog, dict) else None
+    if not isinstance(catalog_races, list) or {race.get("name") for race in catalog_races if isinstance(race, dict)} != RTS_RACE_NAMES:
+        errors.append("catalog rts wymaga ras Kuźnicy i Gajnicy")
+    economy = logic.get("economy") or {}
+    _check_number(economy.get("startingGold"), 0, 10000, "economy.startingGold", errors, integer=True)
+    _check_number(economy.get("startingLumber"), 0, 10000, "economy.startingLumber", errors, integer=True)
+    _check_number(economy.get("baseIncome"), 0, 1000, "economy.baseIncome", errors)
+    _check_number(economy.get("baseLumber"), 0, 1000, "economy.baseLumber", errors, integer=True)
+    _check_number(economy.get("incomeInterval"), 0.1, 120, "economy.incomeInterval", errors)
+    if economy.get("incomeModel") != "gather":
+        errors.append("nieznany model dochodu")
+    gather = logic.get("gather") or {}
+    _check_number(gather.get("goldAmount"), 1, 100, "gather.goldAmount", errors, integer=True)
+    _check_number(gather.get("lumberAmount"), 1, 100, "gather.lumberAmount", errors, integer=True)
+    _check_number(gather.get("period"), 0.1, 10, "gather.period", errors)
+    sell = logic.get("sell") or {}
+    _check_number(sell.get("goldRefund"), 0, 1, "sell.goldRefund", errors)
+    _check_number(sell.get("lockSeconds"), 0, 60, "sell.lockSeconds", errors)
+    build = logic.get("build") or {}
+    if build.get("rule") != "own-zone":
+        errors.append("nieznana reguła budowy")
+    bounty = logic.get("bounty") or {}
+    if not isinstance(bounty.get("enabled"), bool) or not isinstance(bounty.get("buildings"), bool):
+        errors.append("bounty wymaga flag enabled i buildings")
+    if not isinstance(logic.get("shop"), list):
+        errors.append("logic.shop musi być listą")
+    builder = logic.get("builder") or {}
+    if builder.get("move") != "free":
+        errors.append("nieznany ruch budowniczego")
+    march = logic.get("march") or {}
+    if march.get("rule") != "tiles":
+        errors.append("nieznana reguła marszu")
+    if not isinstance(march.get("tile"), str) or len(march.get("tile", "")) != 1 or march.get("tile") not in TILES:
+        errors.append("march.tile musi być jednym znakiem terenu")
+    _check_number(march.get("leaveRadius"), 0, 8, "march.leaveRadius", errors, integer=True)
 
 
 def validate_folder(folder, check_hash=True):

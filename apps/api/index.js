@@ -9,6 +9,7 @@ const {
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, mapIsOffered, lobbyMapIsOffered } = require("./maps");
+const { allowedSlots, raceAllowed } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { handleResources } = require("./resources");
 const TABLE = process.env.TABLE_NAME;
@@ -20,7 +21,6 @@ const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://cust
 const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.6.7";
 const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-0.6.7.exe";
 const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
-const RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
   marshallOptions: { removeUndefinedValues: true },
@@ -264,7 +264,7 @@ async function createLobby(user, body) {
   const mapId = String(body.mapId || "");
   const slots = Number(body.slots);
   if (!name) fail(400, "Podaj nazwę gry.");
-  if (![2, 4, 8].includes(slots)) fail(400, "Gra ma 2, 4 albo 8 miejsc.");
+  if (!allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
   const map = await requireOfferedMap(mapId);
   if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
@@ -359,7 +359,7 @@ async function setRace(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
     const race = String(body.race || "");
-    if (!RACES.includes(race)) fail(400, "Nieznana rasa.");
+    if (!raceAllowed(lobby.mapId, race)) fail(400, "Nieznana rasa.");
     const player = seated(lobby, user);
     player.race = race;
     pushChat(lobby, "Gra", user.name + " zmienia rasę na " + race + ".");

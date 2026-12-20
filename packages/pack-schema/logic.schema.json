@@ -2,10 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://customgamesfactory.com/schemas/logic.schema.json",
   "title": "Custom Games Factory strategy logic",
-  "description": "Schema 1 to zamknięty zbiór czasowników melee. Schema 2 dla mode two-camps to zamknięte czasowniki trybu i liczby, których katalog nie trzyma. Bez Lua, C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
+  "description": "Schema 1 to zamknięty zbiór czasowników melee. Schema 2 to zamknięte czasowniki trybu two-camps, tower-defense albo rts i liczby, których katalog nie trzyma. Bez Lua, C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
   "oneOf": [
     { "$ref": "#/$defs/schema1" },
-    { "$ref": "#/$defs/schema2TwoCamps" }
+    { "$ref": "#/$defs/schema2TwoCamps" },
+    { "$ref": "#/$defs/schema2TowerDefense" },
+    { "$ref": "#/$defs/schema2Rts" }
   ],
   "$defs": {
     "schema1": {
@@ -174,6 +176,313 @@
           "additionalProperties": false,
           "properties": {
             "noBounty": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "schema2TowerDefense": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "lives", "waves"],
+      "properties": {
+        "schema": { "const": 2 },
+        "mode": { "const": "tower-defense" },
+        "verbs": {
+          "type": "array",
+          "minItems": 11,
+          "maxItems": 11,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "select-builder",
+              "move-builder",
+              "place-tower",
+              "sell",
+              "income",
+              "wave",
+              "march",
+              "auto-fight",
+              "bounty",
+              "leak",
+              "lives"
+            ]
+          }
+        },
+        "win": { "const": "survive-waves" },
+        "life": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "builders": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "producers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "economy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["startingGold", "startingLumber", "baseIncome", "baseLumber", "incomeInterval", "incomeModel"],
+          "properties": {
+            "startingGold": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "startingLumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "baseIncome": { "type": "number", "minimum": 0, "maximum": 1000 },
+            "baseLumber": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "incomeInterval": { "type": "number", "minimum": 0.1, "maximum": 120 },
+            "incomeModel": { "enum": ["flat", "buildings", "base-and-buildings"] }
+          }
+        },
+        "sell": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["goldRefund", "lumberRefund", "towerLumberRefund", "lockSeconds"],
+          "properties": {
+            "goldRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "lumberRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "towerLumberRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "lockSeconds": { "type": "number", "minimum": 0, "maximum": 60 }
+          }
+        },
+        "bounty": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "buildings"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "buildings": { "type": "boolean" }
+          }
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule"],
+          "properties": {
+            "rule": { "enum": ["own-zone"] }
+          }
+        },
+        "builder": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["move"],
+          "properties": {
+            "move": { "enum": ["own-half"] }
+          }
+        },
+        "march": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "tile", "leaveRadius"],
+          "properties": {
+            "rule": { "enum": ["lanes"] },
+            "tile": { "type": "string", "pattern": "^[gfpwrm]$" },
+            "leaveRadius": { "type": "integer", "minimum": 0, "maximum": 8 }
+          }
+        },
+        "lives": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start", "leak"],
+          "properties": {
+            "start": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "leak": { "type": "integer", "minimum": 1, "maximum": 20 }
+          }
+        },
+        "waves": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count", "firstDelay", "interval", "spawnGap", "list"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 1, "maximum": 40 },
+            "firstDelay": { "type": "number", "minimum": 0, "maximum": 120 },
+            "interval": { "type": "number", "minimum": 0.1, "maximum": 120 },
+            "spawnGap": { "type": "number", "minimum": 0, "maximum": 10 },
+            "list": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["hpScale", "units"],
+                "properties": {
+                  "hpScale": { "type": "number", "minimum": 0.1, "maximum": 20 },
+                  "units": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "count"],
+                      "properties": {
+                        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+                        "count": { "type": "integer", "minimum": 1, "maximum": 40 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "shop": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "cost", "lumber", "texture"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 48 },
+              "cost": { "type": "integer", "minimum": 0, "maximum": 10000 },
+              "lumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
+              "texture": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" }
+            }
+          }
+        }
+      }
+    },
+    "schema2Rts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "mode", "verbs", "win", "life", "builders", "producers", "races", "economy", "gather", "sell", "bounty", "build", "shop", "builder", "march"],
+      "properties": {
+        "schema": { "const": 2 },
+        "mode": { "const": "rts" },
+        "verbs": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": { "enum": ["select", "move", "attack", "gather", "train", "build"] }
+        },
+        "win": { "const": "eliminate-starts" },
+        "life": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "builders": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "producers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "races": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "hall", "worker", "melee", "ranged", "barracks", "range"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+              "hall": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "worker": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "melee": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "ranged": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "barracks": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "range": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+            }
+          }
+        },
+        "economy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["startingGold", "startingLumber", "baseIncome", "baseLumber", "incomeInterval", "incomeModel"],
+          "properties": {
+            "startingGold": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "startingLumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "baseIncome": { "type": "number", "minimum": 0, "maximum": 1000 },
+            "baseLumber": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "incomeInterval": { "type": "number", "minimum": 0.1, "maximum": 120 },
+            "incomeModel": { "enum": ["gather"] }
+          }
+        },
+        "gather": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["goldAmount", "lumberAmount", "period"],
+          "properties": {
+            "goldAmount": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "lumberAmount": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "period": { "type": "number", "minimum": 0.1, "maximum": 10 }
+          }
+        },
+        "sell": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["goldRefund", "lumberRefund", "towerLumberRefund", "lockSeconds"],
+          "properties": {
+            "goldRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "lumberRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "towerLumberRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "lockSeconds": { "type": "number", "minimum": 0, "maximum": 60 }
+          }
+        },
+        "bounty": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "buildings"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "buildings": { "type": "boolean" }
+          }
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule"],
+          "properties": {
+            "rule": { "enum": ["own-zone"] }
+          }
+        },
+        "builder": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["move"],
+          "properties": {
+            "move": { "enum": ["free"] }
+          }
+        },
+        "march": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "tile", "leaveRadius"],
+          "properties": {
+            "rule": { "enum": ["tiles"] },
+            "tile": { "type": "string", "pattern": "^[gfpwrm]$" },
+            "leaveRadius": { "type": "integer", "minimum": 0, "maximum": 8 }
+          }
+        },
+        "shop": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "cost", "lumber", "texture"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 48 },
+              "cost": { "type": "integer", "minimum": 0, "maximum": 10000 },
+              "lumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
+              "texture": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" }
+            }
           }
         }
       }

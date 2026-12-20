@@ -155,7 +155,23 @@
         "placements": { "$ref": "#/$defs/placements" },
         "buildZones": { "$ref": "#/$defs/buildZones" },
         "lanes": { "$ref": "#/$defs/lanes" },
-        "paths": { "$ref": "#/$defs/mapPaths" }
+        "paths": { "$ref": "#/$defs/mapPaths" },
+        "waveSpawns": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["team", "lane", "x", "y"],
+            "properties": {
+              "team": { "type": "integer", "minimum": 1, "maximum": 8 },
+              "lane": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "x": { "type": "integer", "minimum": 0 },
+              "y": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
       }
     }
   }

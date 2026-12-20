@@ -1,0 +1,327 @@
+{
+  "schema": 2,
+  "mode": "tower-defense",
+  "verbs": [
+    "select-builder",
+    "move-builder",
+    "place-tower",
+    "sell",
+    "income",
+    "wave",
+    "march",
+    "auto-fight",
+    "bounty",
+    "leak",
+    "lives"
+  ],
+  "win": "survive-waves",
+  "life": [
+    "portal"
+  ],
+  "builders": [
+    "peasant"
+  ],
+  "producers": [],
+  "economy": {
+    "startingGold": 140,
+    "startingLumber": 0,
+    "baseIncome": 6,
+    "baseLumber": 0,
+    "incomeInterval": 10,
+    "incomeModel": "flat"
+  },
+  "sell": {
+    "goldRefund": 0.5,
+    "lumberRefund": 0,
+    "towerLumberRefund": 0,
+    "lockSeconds": 5
+  },
+  "bounty": {
+    "enabled": true,
+    "buildings": false
+  },
+  "build": {
+    "rule": "own-zone"
+  },
+  "builder": {
+    "move": "own-half"
+  },
+  "march": {
+    "rule": "lanes",
+    "tile": "p",
+    "leaveRadius": 1
+  },
+  "lives": {
+    "start": 20,
+    "leak": 1
+  },
+  "waves": {
+    "count": 20,
+    "firstDelay": 12,
+    "interval": 22,
+    "spawnGap": 0.7,
+    "list": [
+      {
+        "hpScale": 1.0,
+        "units": [
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 1.12,
+        "units": [
+          {
+            "id": "pelzacz",
+            "count": 7
+          }
+        ]
+      },
+      {
+        "hpScale": 1.24,
+        "units": [
+          {
+            "id": "pelzacz",
+            "count": 8
+          }
+        ]
+      },
+      {
+        "hpScale": 1.36,
+        "units": [
+          {
+            "id": "pelzacz",
+            "count": 9
+          }
+        ]
+      },
+      {
+        "hpScale": 1.48,
+        "units": [
+          {
+            "id": "pelzacz",
+            "count": 10
+          }
+        ]
+      },
+      {
+        "hpScale": 1.6,
+        "units": [
+          {
+            "id": "pelzacz",
+            "count": 11
+          }
+        ]
+      },
+      {
+        "hpScale": 1.72,
+        "units": [
+          {
+            "id": "biegacz",
+            "count": 6
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 1.84,
+        "units": [
+          {
+            "id": "biegacz",
+            "count": 6
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 1.96,
+        "units": [
+          {
+            "id": "biegacz",
+            "count": 7
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 2.08,
+        "units": [
+          {
+            "id": "herszt",
+            "count": 1
+          },
+          {
+            "id": "pancerny",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 2.2,
+        "units": [
+          {
+            "id": "biegacz",
+            "count": 7
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 2.32,
+        "units": [
+          {
+            "id": "biegacz",
+            "count": 8
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 2.44,
+        "units": [
+          {
+            "id": "biegacz",
+            "count": 8
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 2.56,
+        "units": [
+          {
+            "id": "pancerny",
+            "count": 4
+          },
+          {
+            "id": "biegacz",
+            "count": 6
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 2.68,
+        "units": [
+          {
+            "id": "pancerny",
+            "count": 4
+          },
+          {
+            "id": "biegacz",
+            "count": 6
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 2.8,
+        "units": [
+          {
+            "id": "pancerny",
+            "count": 4
+          },
+          {
+            "id": "biegacz",
+            "count": 6
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 2.92,
+        "units": [
+          {
+            "id": "pancerny",
+            "count": 4
+          },
+          {
+            "id": "biegacz",
+            "count": 6
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 3.04,
+        "units": [
+          {
+            "id": "pancerny",
+            "count": 4
+          },
+          {
+            "id": "biegacz",
+            "count": 6
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 3.16,
+        "units": [
+          {
+            "id": "pancerny",
+            "count": 4
+          },
+          {
+            "id": "biegacz",
+            "count": 6
+          },
+          {
+            "id": "pelzacz",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "hpScale": 3.28,
+        "units": [
+          {
+            "id": "herszt",
+            "count": 2
+          },
+          {
+            "id": "pancerny",
+            "count": 8
+          }
+        ]
+      }
+    ]
+  },
+  "shop": []
+}

@@ -14,12 +14,18 @@
     "select-builder", "move-builder", "build", "stop-production", "sell",
     "income", "spawn", "march", "auto-fight", "bounty", "recruit", "mine",
   ];
+  const TOWER_DEFENSE_VERBS = [
+    "select-builder", "move-builder", "place-tower", "sell", "income",
+    "wave", "march", "auto-fight", "bounty", "leak", "lives",
+  ];
+  const RTS_VERBS = ["select", "move", "attack", "gather", "train", "build"];
+  const RTS_RACE_NAMES = new Set(["Kuźnicy", "Gajnicy"]);
   const CATALOG_SHEETS = [
     ["walkSheet", "walkFrames"], ["attackSheet", "attackFrames"], ["mineSheet", "mineFrames"],
     ["idleSheet", "idleFrames"], ["workSheet", "workFrames"],
   ];
-  const KNOWN_MODES = new Set(["two-camps"]);
-  const KNOWN_WINS = new Set(["eliminate-starts", "destroy-life"]);
+  const KNOWN_MODES = new Set(["two-camps", "tower-defense", "rts"]);
+  const KNOWN_WINS = new Set(["eliminate-starts", "destroy-life", "survive-waves"]);
   const TILES = new Set(["g", "f", "p", "w", "r", "m"]);
   const WALK = new Set(["g", "p"]);
   const ID_RE = /^[a-z][a-z0-9-]{0,24}$/;
@@ -33,7 +39,7 @@
   const CATALOG_ROLES = new Set([
     "start", "worker", "melee", "ranged", "caster", "holy", "air", "siege",
     "supply", "production", "tower", "resource", "support", "artillery",
-    "income", "legendary",
+    "income", "legendary", "wave", "army", "producer",
   ]);
 
   function isInt(value) {
@@ -182,6 +188,8 @@
       if (typeof manifest.mode !== "string" || !ID_RE.test(manifest.mode)) errors.push("schema 2 wymaga pola mode");
       else if (!KNOWN_MODES.has(manifest.mode)) errors.push("nieznany mode " + manifest.mode);
       if (manifest.mode === "two-camps" && manifest.players !== 2) errors.push("mode two-camps wymaga 2 graczy");
+      if (manifest.mode === "tower-defense" && manifest.players !== 2) errors.push("mode tower-defense wymaga 2 graczy");
+      if (manifest.mode === "rts" && manifest.players !== 6) errors.push("mode rts wymaga 6 graczy");
     }
     (manifest.models || []).forEach((model) => {
       if (!model || !MODEL_RE.test(String(model.path || ""))) errors.push("manifest.models ma złą ścieżkę");
@@ -292,6 +300,11 @@
         ["model", "model2"].forEach((key) => {
           if (key in item && (typeof item[key] !== "string" || !MODEL_RE.test(item[key]))) errors.push(item.id + ": zły " + key);
         });
+        if ("race" in item && item.race !== "" && (typeof item.race !== "string" || !ID_RE.test(item.race))) errors.push(item.id + ": zła rasa");
+        if ("trains" in item && (!Array.isArray(item.trains) || item.trains.some((unit) => typeof unit !== "string" || !ID_RE.test(unit)))) {
+          errors.push(item.id + ": zły trains");
+        }
+        if ("trainTime" in item) checkNumber(item.trainTime, 0, 120, item.id + ".trainTime", errors, false);
       });
     });
     return { entries, ids };
@@ -425,7 +438,12 @@
     }
     if (logic.schema !== 2) errors.push("logic.schema musi być 2 dla paczki schema 2");
     if (logic.mode !== manifest.mode) errors.push("logic.mode musi zgadzać się z manifest.mode");
+    (gameMap.waveSpawns || []).forEach((spawn) => {
+      cell(gameMap, spawn && spawn.x, spawn && spawn.y, errors, "waveSpawn");
+    });
     if (manifest.mode === "two-camps") checkTwoCampsLogic(logic, gameMap, packed.ids, byId, errors);
+    if (manifest.mode === "tower-defense") checkTowerDefenseLogic(logic, gameMap, packed.ids, byId, errors);
+    if (manifest.mode === "rts") checkRtsLogic(logic, gameMap, packed.ids, byId, catalog, errors);
     const texturesNeeded = [];
     const modelsNeeded = [];
     packed.entries.forEach((item) => {
@@ -462,7 +480,148 @@
     packed.entries.forEach((item) => {
       if (item.spawn && !packed.ids.has(item.spawn)) errors.push(item.id + ": spawn wskazuje nieznane id " + item.spawn);
       if (item.upgradeTo && !packed.ids.has(item.upgradeTo)) errors.push(item.id + ": upgradeTo wskazuje nieznane id " + item.upgradeTo);
+      (item.trains || []).forEach((trained) => {
+        if (!packed.ids.has(trained)) errors.push(item.id + ": trains wskazuje nieznane id " + trained);
+      });
     });
+  }
+
+  function checkModeLists(logic, ids, errors) {
+    ["life", "builders"].forEach((field) => {
+      const values = logic[field];
+      if (!Array.isArray(values) || !values.length) {
+        errors.push("logic." + field + " musi być niepustą listą");
+        return;
+      }
+      values.forEach((itemId) => {
+        if (!ids.has(itemId)) errors.push("logic." + field + " wskazuje nieznane id " + itemId);
+      });
+    });
+    if (!Array.isArray(logic.producers)) errors.push("logic.producers musi być listą");
+    else logic.producers.forEach((itemId) => {
+      if (!ids.has(itemId)) errors.push("logic.producers wskazuje nieznane id " + itemId);
+    });
+  }
+
+  function checkStartLifeAndBuilders(logic, gameMap, errors) {
+    const starts = gameMap.starts || [];
+    const placements = gameMap.placements || [];
+    const lifeIds = new Set(logic.life || []);
+    const builderIds = new Set(logic.builders || []);
+    starts.forEach((start) => {
+      const unitsHere = new Set(placements.filter((item) => item.start === start.id).map((item) => item.unit));
+      if (![...unitsHere].some((id) => lifeIds.has(id))) errors.push(start.id + ": brak budynku życia");
+      if (![...unitsHere].some((id) => builderIds.has(id))) errors.push(start.id + ": brak budowniczego");
+    });
+  }
+
+  function checkTowerDefenseLogic(logic, gameMap, ids, byId, errors) {
+    const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "lives", "waves"];
+    if (!requireKeys(logic, required, "logic", errors)) return;
+    const extra = Object.keys(logic).filter((key) => !required.includes(key));
+    if (extra.length) errors.push("logic schema 2: nieznane pola " + extra.join(","));
+    const verbs = Array.isArray(logic.verbs) ? logic.verbs : [];
+    const unknown = verbs.find((verb) => !TOWER_DEFENSE_VERBS.includes(verb));
+    if (unknown) errors.push("nieznany czasownik " + unknown);
+    if (verbs.length !== TOWER_DEFENSE_VERBS.length || TOWER_DEFENSE_VERBS.some((verb) => !verbs.includes(verb))) {
+      errors.push("logic tower-defense musi włączać znany zamknięty zbiór czasowników");
+    }
+    if (logic.win !== "survive-waves") errors.push("nieznana reguła wygranej");
+    checkModeLists(logic, ids, errors);
+    if ((gameMap.starts || []).length !== 2) errors.push("mode tower-defense wymaga dwóch startów");
+    checkStartLifeAndBuilders(logic, gameMap, errors);
+    if (!Object.keys(byId).some((id) => byId[id].role === "tower")) errors.push("mode tower-defense wymaga wieży");
+    const economy = logic.economy || {};
+    checkNumber(economy.startingGold, 0, 10000, "economy.startingGold", errors, true);
+    checkNumber(economy.startingLumber, 0, 10000, "economy.startingLumber", errors, true);
+    checkNumber(economy.baseIncome, 0, 1000, "economy.baseIncome", errors, false);
+    checkNumber(economy.baseLumber, 0, 1000, "economy.baseLumber", errors, true);
+    checkNumber(economy.incomeInterval, 0.1, 120, "economy.incomeInterval", errors, false);
+    if (!["flat", "buildings", "base-and-buildings"].includes(economy.incomeModel)) errors.push("nieznany model dochodu");
+    const sell = logic.sell || {};
+    checkNumber(sell.goldRefund, 0, 1, "sell.goldRefund", errors, false);
+    checkNumber(sell.lockSeconds, 0, 60, "sell.lockSeconds", errors, false);
+    if (!logic.build || logic.build.rule !== "own-zone") errors.push("nieznana reguła budowy");
+    if (!logic.bounty || typeof logic.bounty.enabled !== "boolean" || typeof logic.bounty.buildings !== "boolean") {
+      errors.push("bounty wymaga flag enabled i buildings");
+    }
+    if (!Array.isArray(logic.shop)) errors.push("logic.shop musi być listą");
+    if (!logic.builder || logic.builder.move !== "own-half") errors.push("nieznany ruch budowniczego");
+    if (!logic.march || logic.march.rule !== "lanes") errors.push("nieznana reguła marszu");
+    if (!logic.march || typeof logic.march.tile !== "string" || logic.march.tile.length !== 1 || !TILES.has(logic.march.tile)) {
+      errors.push("march.tile musi być jednym znakiem terenu");
+    }
+    checkNumber(logic.march && logic.march.leaveRadius, 0, 8, "march.leaveRadius", errors, true);
+    checkNumber(logic.lives && logic.lives.start, 1, 100, "lives.start", errors, true);
+    checkNumber(logic.lives && logic.lives.leak, 1, 20, "lives.leak", errors, true);
+    const waves = logic.waves || {};
+    checkNumber(waves.count, 1, 40, "waves.count", errors, true);
+    const waveList = Array.isArray(waves.list) ? waves.list : [];
+    if (!waveList.length) errors.push("waves.list musi być niepustą listą");
+    if (isInt(waves.count) && waveList.length !== waves.count) errors.push("waves.count musi równać się długości waves.list");
+    waveList.forEach((wave) => {
+      ((wave && wave.units) || []).forEach((unit) => {
+        if (!unit || !ids.has(unit.id)) errors.push("fala wskazuje nieznane id " + ((unit && unit.id) || ""));
+      });
+    });
+    if (!Array.isArray(gameMap.waveSpawns) || gameMap.waveSpawns.length < 2) errors.push("mode tower-defense wymaga waveSpawns");
+  }
+
+  function checkRtsLogic(logic, gameMap, ids, byId, catalog, errors) {
+    const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "races", "economy", "gather", "sell", "bounty", "build", "shop", "builder", "march"];
+    if (!requireKeys(logic, required, "logic", errors)) return;
+    const extra = Object.keys(logic).filter((key) => !required.includes(key));
+    if (extra.length) errors.push("logic schema 2: nieznane pola " + extra.join(","));
+    const verbs = Array.isArray(logic.verbs) ? logic.verbs : [];
+    const unknown = verbs.find((verb) => !RTS_VERBS.includes(verb));
+    if (unknown) errors.push("nieznany czasownik " + unknown);
+    if (verbs.length !== RTS_VERBS.length || RTS_VERBS.some((verb) => !verbs.includes(verb))) {
+      errors.push("logic rts musi włączać znany zamknięty zbiór czasowników");
+    }
+    if (logic.win !== "eliminate-starts") errors.push("nieznana reguła wygranej");
+    checkModeLists(logic, ids, errors);
+    if (!logic.producers || !logic.producers.length) errors.push("mode rts wymaga co najmniej jednego producenta");
+    if ((gameMap.starts || []).length !== 6) errors.push("mode rts wymaga sześciu startów");
+    checkStartLifeAndBuilders(logic, gameMap, errors);
+    const races = Array.isArray(logic.races) ? logic.races : [];
+    const names = new Set(races.map((race) => race && race.name));
+    if (races.length < 2 || names.size !== RTS_RACE_NAMES.size || [...RTS_RACE_NAMES].some((name) => !names.has(name))) {
+      errors.push("mode rts wymaga ras Kuźnicy i Gajnicy");
+    }
+    races.forEach((race) => {
+      ["hall", "worker", "melee", "ranged", "barracks", "range"].forEach((field) => {
+        if (!race || !ids.has(race[field])) errors.push("rasa " + ((race && race.id) || "") + " wskazuje nieznane id " + ((race && race[field]) || ""));
+      });
+    });
+    const catalogNames = new Set(((catalog && catalog.races) || []).map((race) => race && race.name));
+    if (catalogNames.size !== RTS_RACE_NAMES.size || [...RTS_RACE_NAMES].some((name) => !catalogNames.has(name))) {
+      errors.push("catalog rts wymaga ras Kuźnicy i Gajnicy");
+    }
+    const economy = logic.economy || {};
+    checkNumber(economy.startingGold, 0, 10000, "economy.startingGold", errors, true);
+    checkNumber(economy.startingLumber, 0, 10000, "economy.startingLumber", errors, true);
+    checkNumber(economy.baseIncome, 0, 1000, "economy.baseIncome", errors, false);
+    checkNumber(economy.baseLumber, 0, 1000, "economy.baseLumber", errors, true);
+    checkNumber(economy.incomeInterval, 0.1, 120, "economy.incomeInterval", errors, false);
+    if (economy.incomeModel !== "gather") errors.push("nieznany model dochodu");
+    const gather = logic.gather || {};
+    checkNumber(gather.goldAmount, 1, 100, "gather.goldAmount", errors, true);
+    checkNumber(gather.lumberAmount, 1, 100, "gather.lumberAmount", errors, true);
+    checkNumber(gather.period, 0.1, 10, "gather.period", errors, false);
+    const sell = logic.sell || {};
+    checkNumber(sell.goldRefund, 0, 1, "sell.goldRefund", errors, false);
+    checkNumber(sell.lockSeconds, 0, 60, "sell.lockSeconds", errors, false);
+    if (!logic.build || logic.build.rule !== "own-zone") errors.push("nieznana reguła budowy");
+    if (!logic.bounty || typeof logic.bounty.enabled !== "boolean" || typeof logic.bounty.buildings !== "boolean") {
+      errors.push("bounty wymaga flag enabled i buildings");
+    }
+    if (!Array.isArray(logic.shop)) errors.push("logic.shop musi być listą");
+    if (!logic.builder || logic.builder.move !== "free") errors.push("nieznany ruch budowniczego");
+    if (!logic.march || logic.march.rule !== "tiles") errors.push("nieznana reguła marszu");
+    if (!logic.march || typeof logic.march.tile !== "string" || logic.march.tile.length !== 1 || !TILES.has(logic.march.tile)) {
+      errors.push("march.tile musi być jednym znakiem terenu");
+    }
+    checkNumber(logic.march && logic.march.leaveRadius, 0, 8, "march.leaveRadius", errors, true);
   }
 
   async function validatePack(fileMap, options) {
@@ -560,5 +719,7 @@
     hashedFiles,
     canonicalManifest,
     TWO_CAMPS_VERBS,
+    TOWER_DEFENSE_VERBS,
+    RTS_VERBS,
   };
 });
