@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "mode": "rts",
+  "verbs": [
+    "select",
+    "move",
+    "attack",
+    "gather",
+    "train",
+    "build"
+  ],
+  "win": "eliminate-starts",
+  "life": [
+    "kuznia-hala",
+    "gaj-hala"
+  ],
+  "builders": [
+    "kuznia-kowal",
+    "gaj-zielarz"
+  ],
+  "producers": [
+    "kuznia-hala",
+    "kuznia-koszary",
+    "kuznia-strzelnica",
+    "gaj-hala",
+    "gaj-chata",
+    "gaj-altana"
+  ],
+  "races": [
+    {
+      "id": "kuznia",
+      "name": "Kuźnicy",
+      "hall": "kuznia-hala",
+      "worker": "kuznia-kowal",
+      "melee": "kuznia-mlociarz",
+      "ranged": "kuznia-kusznik",
+      "barracks": "kuznia-koszary",
+      "range": "kuznia-strzelnica"
+    },
+    {
+      "id": "gaj",
+      "name": "Gajnicy",
+      "hall": "gaj-hala",
+      "worker": "gaj-zielarz",
+      "melee": "gaj-straznik",
+      "ranged": "gaj-lucznik",
+      "barracks": "gaj-chata",
+      "range": "gaj-altana"
+    }
+  ],
+  "economy": {
+    "startingGold": 500,
+    "startingLumber": 150,
+    "baseIncome": 0,
+    "baseLumber": 0,
+    "incomeInterval": 10,
+    "incomeModel": "gather"
+  },
+  "gather": {
+    "goldAmount": 10,
+    "lumberAmount": 10,
+    "period": 1.2
+  },
+  "sell": {
+    "goldRefund": 0.5,
+    "lumberRefund": 0,
+    "towerLumberRefund": 0,
+    "lockSeconds": 5
+  },
+  "bounty": {
+    "enabled": false,
+    "buildings": false
+  },
+  "build": {
+    "rule": "own-zone"
+  },
+  "builder": {
+    "move": "free"
+  },
+  "march": {
+    "rule": "tiles",
+    "tile": "p",
+    "leaveRadius": 0
+  },
+  "shop": []
+}

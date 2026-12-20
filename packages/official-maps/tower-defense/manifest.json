@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "id": "tower-defense",
+  "displayName": "Tower Defense",
+  "author": "Custom Games Factory",
+  "view": "isometric",
+  "license": "official",
+  "kind": "strategy",
+  "mode": "tower-defense",
+  "players": 2,
+  "preview": "preview.png",
+  "hash": "0d7a06ed006db03c1f4b0491ba55f94e62ddc021ec1bbaf8144e6ab80d5adf31",
+  "bytes": 45810
+}

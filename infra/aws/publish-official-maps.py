@@ -1,7 +1,8 @@
 """Validate, hash, and publish official strategy maps. Safe to re-run.
 
-Schema 2 two-camps is sealed in the source tree and stays unpublished until a
-later stage. Schema 1 packs remain readable and keep the old hash file set.
+Schema 2 two-camps, tower-defense, and rts are sealed in the source tree and
+stay unpublished until a later stage. Schema 1 packs remain readable and keep
+the old hash file set.
 """
 import json
 import struct
@@ -32,9 +33,9 @@ COLORS = {
     "r": (96, 92, 84),
     "m": (196, 164, 48),
 }
-OFFICIAL = ("ash-valley", "two-camps")
+OFFICIAL = ("ash-valley", "two-camps", "tower-defense", "rts")
 INACTIVE = {"ash-valley"}
-UNPUBLISHED = {"two-camps"}
+UNPUBLISHED = {"two-camps", "tower-defense", "rts"}
 
 
 def aws(*args, check=True):
@@ -93,7 +94,9 @@ def seal(map_id):
     folder = MAPS_DIR / map_id
     manifest = load_json(folder / "manifest.json")
     game_map = load_json(folder / "map.json")
-    (folder / "preview.png").write_bytes(preview_png(game_map))
+    preview_path = folder / "preview.png"
+    if not preview_path.is_file():
+        preview_path.write_bytes(preview_png(game_map))
     try:
         validate_folder(folder, check_hash=False)
     except PackError as error:

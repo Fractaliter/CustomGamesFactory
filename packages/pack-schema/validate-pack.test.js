@@ -6,6 +6,8 @@ const path = require("path");
 const validator = require("./validate-pack");
 
 const twoCamps = path.join(__dirname, "..", "official-maps", "two-camps");
+const towerDefense = path.join(__dirname, "..", "official-maps", "tower-defense");
+const rts = path.join(__dirname, "..", "official-maps", "rts");
 const ashValley = path.join(__dirname, "..", "official-maps", "ash-valley");
 
 function copyPack(source) {
@@ -65,6 +67,39 @@ describe("schema 2 pack validator", () => {
       assert.equal(logic.economy.baseIncome, 7.5);
       assert.equal(logic.economy.mineIncome, 3.75);
       assert.equal(logic.builder.move, "own-half");
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts the official tower-defense pack", async () => {
+    const folder = copyPack(towerDefense);
+    try {
+      await reseal(folder);
+      const result = await validator.validatePack(validator.readFolder(folder));
+      assert.equal(result.ok, true, result.errors.join("; "));
+      assert.equal(result.mode, "tower-defense");
+      const logic = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
+      assert.equal(logic.win, "survive-waves");
+      assert.equal(logic.waves.count, 20);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts the official rts pack", async () => {
+    const folder = copyPack(rts);
+    try {
+      await reseal(folder);
+      const result = await validator.validatePack(validator.readFolder(folder));
+      assert.equal(result.ok, true, result.errors.join("; "));
+      assert.equal(result.mode, "rts");
+      const gameMap = JSON.parse(fs.readFileSync(path.join(folder, "map.json"), "utf8"));
+      const logic = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
+      assert.equal(gameMap.width, 128);
+      assert.equal(gameMap.height, 128);
+      assert.equal(gameMap.starts.length, 6);
+      assert.deepEqual(logic.races.map((race) => race.name), ["Kuźnicy", "Gajnicy"]);
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }
