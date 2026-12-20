@@ -74,7 +74,9 @@ jobs:
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/tree.png -o /tmp/tree.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/zaklinacz.png -o /tmp/zaklinacz.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/builder-walk.png -o /tmp/builder-walk.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/builder-mine.png -o /tmp/builder-mine.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/warrior-attack.png -o /tmp/warrior-attack.png
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'mine: { frames: 4'
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/castle-idle.png -o /tmp/castle-idle.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/barracks-work.png -o /tmp/barracks-work.png
           head -c 8 /tmp/builder.png | grep -q "PNG"
@@ -84,6 +86,7 @@ jobs:
           head -c 8 /tmp/tree.png | grep -q "PNG"
           head -c 8 /tmp/zaklinacz.png | grep -q "PNG"
           head -c 8 /tmp/builder-walk.png | grep -q "PNG"
+          head -c 8 /tmp/builder-mine.png | grep -q "PNG"
           head -c 8 /tmp/warrior-attack.png | grep -q "PNG"
           head -c 8 /tmp/castle-idle.png | grep -q "PNG"
           head -c 8 /tmp/barracks-work.png | grep -q "PNG"
@@ -91,6 +94,7 @@ jobs:
           test "$(wc -c < /tmp/castle.png)" -gt 1000
           test "$(wc -c < /tmp/gold-mine.png)" -gt 1000
           test "$(wc -c < /tmp/builder-walk.png)" -gt 1000
+          test "$(wc -c < /tmp/builder-mine.png)" -gt 1000
           test "$(wc -c < /tmp/castle-idle.png)" -gt 1000
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"

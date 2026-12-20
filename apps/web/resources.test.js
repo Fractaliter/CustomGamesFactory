@@ -285,8 +285,10 @@ describe("factory resources page", () => {
     const castle = api.SPRITES.find((item) => item.id === "castle");
     const tree = api.SPRITES.find((item) => item.id === "tree");
     const wand = api.SPRITES.find((item) => item.id === "wand");
-    assert.deepEqual(Object.keys(builder.clips), ["walk", "attack"]);
+    assert.deepEqual(Object.keys(builder.clips), ["walk", "attack", "mine"]);
+    assert.equal(builder.clips.mine.frames, 4);
     assert.equal(builder.previewClip, "walk");
+    assert.deepEqual(Object.keys(api.SPRITES.find((item) => item.id === "warrior").clips), ["walk", "attack"]);
     assert.deepEqual(Object.keys(castle.clips), ["idle", "work"]);
     assert.equal(castle.previewClip, "idle");
     assert.equal(tree.clips, undefined);
@@ -313,6 +315,9 @@ describe("factory resources page", () => {
     const walk = api.filterItems(items, { type: "sprite", q: "walk", page: 1 });
     assert.equal(walk.some((item) => item.id === "builder"), true);
     assert.equal(walk.some((item) => item.id === "tree"), false);
+    const mineClip = api.filterItems(items, { type: "sprite", q: "mine", page: 1 });
+    assert.equal(mineClip.some((item) => item.id === "builder"), true);
+    assert.equal(mineClip.some((item) => item.id === "warrior"), false);
   });
 
   it("animates Dwa obozy unit and building sheets on the shelf and sprite pages", async () => {
@@ -345,12 +350,19 @@ describe("factory resources page", () => {
     detail.windowObj.CGFResources.render(detail.app, signedIn(), "sprites/builder");
     assert.match(detail.app.textContent, /W meczu Chłop jest modelem 3D/);
     const builderAnims = detail.app.querySelectorAll(".resources-sprite-anim");
-    assert.equal(builderAnims.length, 2);
+    assert.equal(builderAnims.length, 3);
     assert.equal(builderAnims[0].dataset.clip, "walk");
     assert.equal(builderAnims[1].dataset.clip, "attack");
     assert.equal(builderAnims[1].dataset.frames, "3");
+    assert.equal(builderAnims[2].dataset.clip, "mine");
+    assert.equal(builderAnims[2].dataset.sheet, "builder-mine.png");
+    assert.equal(builderAnims[2].dataset.frames, "4");
+    assert.match(String(builderAnims[2].style.backgroundImage), /builder-mine\.png/);
     assert.match(detail.app.textContent, /Chód/);
     assert.match(detail.app.textContent, /Atak/);
+    assert.match(detail.app.textContent, /Kopanie/);
+    assert.equal(detail.app.textContent.includes("Budowniczy"), true);
+    assert.equal(detail.app.textContent.includes("Castle Fight"), false);
 
     const barracks = createDom();
     loadResources(barracks);

@@ -10,6 +10,11 @@
     walk: { frames: 4, fps: 8, label: "Chód" },
     attack: { frames: 3, fps: 12, label: "Atak" },
   };
+  const BUILDER_CLIPS = {
+    walk: { frames: 4, fps: 8, label: "Chód" },
+    attack: { frames: 3, fps: 12, label: "Atak" },
+    mine: { frames: 4, fps: 6, label: "Kopanie" },
+  };
   const BUILDING_CLIPS = {
     idle: { frames: 4, fps: 4, label: "Bezczynność" },
     work: { frames: 4, fps: 6, label: "Praca" },
@@ -25,7 +30,7 @@
     { id: "gniazdo", name: "Gniazdo", note: "Budynek", file: "gniazdo.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "warsztat", name: "Warsztat", note: "Budynek", file: "warsztat.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "baszta", name: "Baszta", note: "Budynek", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "builder", name: "Chłop", note: "Budowniczy", file: "builder.png", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "builder", name: "Chłop", note: "Budowniczy", file: "builder.png", previewClip: "walk", clips: BUILDER_CLIPS },
     { id: "warrior", name: "Piechur", note: "Wojownik", file: "warrior.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "archer", name: "Łucznik", note: "Strzelec", file: "archer.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "miotacz", name: "Miotacz", note: "Jednostka", file: "miotacz.png", previewClip: "walk", clips: UNIT_CLIPS },
