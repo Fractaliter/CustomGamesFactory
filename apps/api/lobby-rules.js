@@ -1,5 +1,5 @@
 const TWO_CAMPS_RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
-const RTS_RACES = ["Losowa", "Kuźnicy", "Gajnicy", "Kuznicy", "kuznia", "gaj"];
+const RTS_RACES = ["Losowa", "Anioły", "Demony", "anioly", "demony", "Kuźnicy", "Gajnicy", "Kuznicy", "kuznia", "gaj"];
 const ALLOWED_SLOTS = [2, 4, 6, 8];
 
 function allowedSlots(slots) {

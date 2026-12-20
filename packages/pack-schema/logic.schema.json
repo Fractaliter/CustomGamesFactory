@@ -280,7 +280,7 @@
           "additionalProperties": false,
           "required": ["rule", "tile", "leaveRadius"],
           "properties": {
-            "rule": { "enum": ["lanes"] },
+            "rule": { "enum": ["lanes", "maze"] },
             "tile": { "type": "string", "pattern": "^[gfpwrm]$" },
             "leaveRadius": { "type": "integer", "minimum": 0, "maximum": 8 }
           }
@@ -422,6 +422,16 @@
             "goldAmount": { "type": "integer", "minimum": 1, "maximum": 100 },
             "lumberAmount": { "type": "integer", "minimum": 1, "maximum": 100 },
             "period": { "type": "number", "minimum": 0.1, "maximum": 10 }
+          }
+        },
+        "supply": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["hall", "house", "farm"],
+          "properties": {
+            "hall": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "house": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "farm": { "type": "integer", "minimum": 0, "maximum": 100 }
           }
         },
         "sell": {

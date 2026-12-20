@@ -53,7 +53,7 @@ Arkusze animacji leżą obok klatek: `/sprites/two-camps/builder-walk.png` i dal
 
 ## Sprite'y 2D wież Tower Defense
 
-Półka oficjalna fabryki `packages/official-maps/tower-defense/` zostaje przy starszej paczce ze ścieżkami (hash `0d7a06ed006db03c1f4b0491ba55f94e62ddc021ec1bbaf8144e6ab80d5adf31`, mapa 48×28). CGFClient `main` `1801bb8183d701b8b6c53246b0f3ec682541ecd3` ma paczkę labiryntu 42×34. Lista wież na `/resources` pochodzi z katalogu tej paczki klienta. Klatki wież są te same. Arkusze bezczynności i pracy pochodzą z klienta.
+Półka oficjalna fabryki `packages/official-maps/tower-defense/` niesie paczkę labiryntu 42×34 z CGFClient `main` `843df5218f542d0c2437a1316d00e82a7ef0fb51`. Lista wież na `/resources` pochodzi z katalogu tej paczki. Klatki wież są te same. Arkusze bezczynności i pracy pochodzą z klienta.
 
 Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresami `/sprites/tower-defense/straznica.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Etykieta typu to **Wieża**. Wieże mają bezczynność i pracę (po 4 klatki, 64×64).
 

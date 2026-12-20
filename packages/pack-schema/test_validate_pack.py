@@ -90,6 +90,10 @@ class PackContractTests(unittest.TestCase):
             self.assertEqual(peasant["model"], "models/aurelion.glb")
             self.assertEqual(peasant["model2"], "models/seraphine.glb")
             self.assertTrue((folder / "textures" / "builder-walk.png").is_file())
+            self.assertTrue((folder / "textures" / "budowniczy.png").is_file())
+            self.assertEqual(peasant.get("builderTexture"), "textures/budowniczy.png")
+            self.assertEqual(peasant.get("attackType"), "Normalny")
+            self.assertEqual(peasant.get("armorType"), "Nieopancerzony")
             self.assertTrue((folder / "models" / "aurelion.glb").is_file())
         finally:
             shutil.rmtree(folder)
@@ -104,10 +108,11 @@ class PackContractTests(unittest.TestCase):
             self.assertEqual(result["id"], "tower-defense")
             logic = json.loads((folder / "logic.json").read_text(encoding="utf-8"))
             game_map = json.loads((folder / "map.json").read_text(encoding="utf-8"))
-            self.assertEqual(game_map["width"], 48)
-            self.assertEqual(game_map["height"], 28)
+            self.assertEqual(game_map["width"], 42)
+            self.assertEqual(game_map["height"], 34)
             self.assertEqual(logic["win"], "survive-waves")
-            self.assertEqual(logic["waves"]["count"], 20)
+            self.assertEqual(logic["waves"]["count"], 10)
+            self.assertEqual(logic["march"]["rule"], "maze")
             self.assertIn("place-tower", logic["verbs"])
         finally:
             shutil.rmtree(folder)
@@ -125,9 +130,9 @@ class PackContractTests(unittest.TestCase):
             manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(game_map["width"], 128)
             self.assertEqual(game_map["height"], 128)
-            self.assertEqual(len(game_map["starts"]), 6)
-            self.assertEqual(manifest["players"], 6)
-            self.assertEqual([race["name"] for race in logic["races"]], ["Kuźnicy", "Gajnicy"])
+            self.assertEqual(len(game_map["starts"]), 2)
+            self.assertEqual(manifest["players"], 2)
+            self.assertEqual([race["name"] for race in logic["races"]], ["Anioły", "Demony"])
         finally:
             shutil.rmtree(folder)
 

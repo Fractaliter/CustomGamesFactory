@@ -105,7 +105,7 @@
     "pathPoints": {
       "type": "array",
       "minItems": 2,
-      "maxItems": 128,
+      "maxItems": 4096,
       "items": {
         "type": "object",
         "additionalProperties": false,

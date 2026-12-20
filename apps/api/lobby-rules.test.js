@@ -22,12 +22,14 @@ describe("lobby create and race rules", () => {
     assert.equal(raceAllowed("tower-defense", "Kuźnicy"), false);
   });
 
-  it("accepts Kuźnicy and Gajnicy on RTS rooms", () => {
+  it("accepts Anioły and Demony on RTS rooms", () => {
+    assert.equal(raceAllowed("rts", "Anioły"), true);
+    assert.equal(raceAllowed("rts", "Demony"), true);
+    assert.equal(raceAllowed("rts", "anioly"), true);
+    assert.equal(raceAllowed("rts", "demony"), true);
+    assert.equal(raceAllowed("rts", "Losowa"), true);
     assert.equal(raceAllowed("rts", "Kuźnicy"), true);
     assert.equal(raceAllowed("rts", "Gajnicy"), true);
-    assert.equal(raceAllowed("rts", "kuznia"), true);
-    assert.equal(raceAllowed("rts", "gaj"), true);
-    assert.equal(raceAllowed("rts", "Losowa"), true);
     assert.equal(raceAllowed("rts", "Ork"), false);
     assert.equal(raceAllowed("rts", "Człowiek"), false);
   });

@@ -33,6 +33,7 @@
       "label": "Chłop",
       "role": "worker",
       "texture": "textures/builder.png",
+      "builderTexture": "textures/budowniczy.png",
       "model": "models/aurelion.glb",
       "model2": "models/seraphine.glb",
       "hp": 40,
@@ -55,7 +56,13 @@
       "attackSheet": "textures/builder-attack.png",
       "attackFrames": 3,
       "mineSheet": "textures/builder-mine.png",
-      "mineFrames": 4
+      "mineFrames": 4,
+      "builderWalkSheet": "textures/budowniczy-walk.png",
+      "builderWalkFrames": 4,
+      "builderAttackSheet": "textures/budowniczy-attack.png",
+      "builderAttackFrames": 3,
+      "attackType": "Normalny",
+      "armorType": "Nieopancerzony"
     },
     {
       "id": "footman",
@@ -80,7 +87,9 @@
       "walkSheet": "textures/warrior-walk.png",
       "walkFrames": 4,
       "attackSheet": "textures/warrior-attack.png",
-      "attackFrames": 3
+      "attackFrames": 3,
+      "attackType": "Normalny",
+      "armorType": "Ciężki"
     },
     {
       "id": "archer",
@@ -105,7 +114,9 @@
       "walkSheet": "textures/archer-walk.png",
       "walkFrames": 4,
       "attackSheet": "textures/archer-attack.png",
-      "attackFrames": 3
+      "attackFrames": 3,
+      "attackType": "Przebijający",
+      "armorType": "Średni"
     },
     {
       "id": "zaklinacz",
@@ -130,7 +141,9 @@
       "walkSheet": "textures/zaklinacz-walk.png",
       "walkFrames": 4,
       "attackSheet": "textures/zaklinacz-attack.png",
-      "attackFrames": 3
+      "attackFrames": 3,
+      "attackType": "Magiczny",
+      "armorType": "Nieopancerzony"
     },
     {
       "id": "swietlisty",
@@ -155,7 +168,9 @@
       "walkSheet": "textures/swietlisty-walk.png",
       "walkFrames": 4,
       "attackSheet": "textures/swietlisty-attack.png",
-      "attackFrames": 3
+      "attackFrames": 3,
+      "attackType": "Bohater",
+      "armorType": "Bohater"
     },
     {
       "id": "skrzydlak",
@@ -180,7 +195,9 @@
       "walkSheet": "textures/skrzydlak-walk.png",
       "walkFrames": 4,
       "attackSheet": "textures/skrzydlak-attack.png",
-      "attackFrames": 3
+      "attackFrames": 3,
+      "attackType": "Chaos",
+      "armorType": "Lekki"
     },
     {
       "id": "miotacz",
@@ -205,7 +222,9 @@
       "walkSheet": "textures/miotacz-walk.png",
       "walkFrames": 4,
       "attackSheet": "textures/miotacz-attack.png",
-      "attackFrames": 3
+      "attackFrames": 3,
+      "attackType": "Oblężniczy",
+      "armorType": "Ciężki"
     }
   ],
   "buildings": [
@@ -232,7 +251,9 @@
       "idleSheet": "textures/castle-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/castle-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Przebijający",
+      "armorType": "Umocniony"
     },
     {
       "id": "farm",
@@ -257,7 +278,9 @@
       "idleSheet": "textures/farm-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/farm-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Normalny",
+      "armorType": "Umocniony"
     },
     {
       "id": "barracks",
@@ -283,7 +306,9 @@
       "idleSheet": "textures/barracks-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/barracks-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Normalny",
+      "armorType": "Umocniony"
     },
     {
       "id": "archery-range",
@@ -309,7 +334,9 @@
       "idleSheet": "textures/archery-range-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/archery-range-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Przebijający",
+      "armorType": "Umocniony"
     },
     {
       "id": "krag-magow",
@@ -335,7 +362,9 @@
       "idleSheet": "textures/krag-magow-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/krag-magow-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Normalny",
+      "armorType": "Umocniony"
     },
     {
       "id": "sanktuarium",
@@ -361,7 +390,9 @@
       "idleSheet": "textures/sanktuarium-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/sanktuarium-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Normalny",
+      "armorType": "Umocniony"
     },
     {
       "id": "gniazdo",
@@ -387,7 +418,9 @@
       "idleSheet": "textures/gniazdo-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/gniazdo-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Normalny",
+      "armorType": "Umocniony"
     },
     {
       "id": "warsztat",
@@ -413,7 +446,9 @@
       "idleSheet": "textures/warsztat-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/warsztat-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Normalny",
+      "armorType": "Umocniony"
     },
     {
       "id": "baszta",
@@ -439,7 +474,9 @@
       "idleSheet": "textures/baszta-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/baszta-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Przebijający",
+      "armorType": "Umocniony"
     },
     {
       "id": "gold-mine",
@@ -465,7 +502,9 @@
       "idleSheet": "textures/gold-mine-idle.png",
       "idleFrames": 4,
       "workSheet": "textures/gold-mine-work.png",
-      "workFrames": 4
+      "workFrames": 4,
+      "attackType": "Normalny",
+      "armorType": "Umocniony"
     }
   ],
   "decorations": [
