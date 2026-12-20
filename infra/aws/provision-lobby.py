@@ -157,6 +157,11 @@ def ensure_role():
             },
             {
                 "Effect": "Allow",
+                "Action": ["s3:PutObject", "s3:GetObject", "s3:HeadObject"],
+                "Resource": f"arn:aws:s3:::{UPLOADS}/resources/*",
+            },
+            {
+                "Effect": "Allow",
                 "Action": [
                     "cognito-idp:AdminGetUser",
                     "cognito-idp:AdminListGroupsForUser",
@@ -203,6 +208,8 @@ def zip_lambda():
         archive.write(API_DIR / "admin.js", "admin.js")
         archive.write(API_DIR / "account.js", "account.js")
         archive.write(API_DIR / "maps.js", "maps.js")
+        archive.write(API_DIR / "chat.js", "chat.js")
+        archive.write(API_DIR / "resources.js", "resources.js")
         archive.write(API_DIR / "package.json", "package.json")
         for path in (API_DIR / "node_modules").rglob("*"):
             if path.is_file():
@@ -323,6 +330,11 @@ def ensure_api(function_arn):
         "GET /api/account/nickname": True,
         "POST /api/account/nickname": True,
         "POST /api/account/release": True,
+        "GET /api/resources": True,
+        "POST /api/resources": True,
+        "GET /api/resources/{id}": True,
+        "GET /api/resources/{id}/file": True,
+        "POST /api/resources/{id}/complete": True,
         "POST /api/maps": True,
         "POST /api/channel": True,
         "POST /api/lobbies": True,

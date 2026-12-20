@@ -60,7 +60,7 @@ Kolejność, w jakiej mają zacząć działać:
 1. **Start.** Znak, logowanie, pobranie i uruchomienie CGFClient. Logowanie nie jest bramką landingu.
 2. **Kanał.** Po zalogowaniu podgląd listy gier, oficjalnych map i czatu. Adres `/lobby`. Tworzenie, dołączanie, gotowość i start zostają w CGFClient.
 3. **Konto.** E-mail z Cognito, nick gracza, wylogowanie. Zapis nicku przechodzi tylko wtedy, gdy nick jest wolny. Adres `/account`.
-4. **Zasoby.** Po zalogowaniu oficjalne mapy z `GET /api/maps` i podgląd każdej mapy, plus półka modeli fabryki. Adres `/resources`. Opis: `docs/resources.md`.
+4. **Zasoby.** Po zalogowaniu oficjalne mapy z `GET /api/maps` i podgląd każdej mapy, sprite'y 2D mapy Dwa obozy, półka modeli fabryki oraz prywatny upload własnych zasobów 2D i 3D. Adres `/resources`. Opis: `docs/resources.md`.
 5. **Pobranie.** Instalator CGFClient. Adres `/download`.
 
 Edytora mapy na tych ekranach nie ma. To ustalenie: najpierw oficjalne mapy.

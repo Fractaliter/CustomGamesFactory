@@ -424,6 +424,41 @@ body.resources-mode main {
 }
 .resources-map-hero { max-width: 640px; height: auto; }
 .resources-map-hash { word-break: break-all; }
+.resources-sprites { grid-template-columns: repeat(auto-fit, minmax(140px, 180px)); }
+.resources-sprite-card { justify-items: center; text-align: center; }
+.resources-sprite,
+.resources-sprite-hero {
+  display: block;
+  image-rendering: pixelated;
+  background: #12100e;
+  border: 1px solid #2a2622;
+}
+.resources-sprite {
+  width: 96px;
+  height: 128px;
+  object-fit: contain;
+}
+.resources-sprite-hero {
+  width: min(240px, 70vw);
+  height: auto;
+  padding: 16px;
+}
+.resources-upload {
+  display: grid;
+  gap: 8px;
+  max-width: 28rem;
+  text-align: left;
+}
+.resources-upload input[type="text"],
+.resources-upload input[type="file"] {
+  background: #141210;
+  color: #f3efe8;
+  border: 1px solid #c4b49a;
+  padding: 8px 10px;
+  font: inherit;
+}
+.resources-upload button { justify-self: start; }
+.resources-upload-card { justify-items: start; }
 
 body.admin-mode {
   background: #0b0a09;
