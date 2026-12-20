@@ -1,6 +1,6 @@
 # Zasoby
 
-Ustalone 19 grudnia 2026, Europe/Warsaw. Sprite'y mapy Dwa obozy i prywatny upload gracza: 20 grudnia 2026. Filtry, paginacja i pełna półka sprite'ów Dwa obozy: 20 grudnia 2026. Animacje arkuszy na `/resources`: 20 grudnia 2026. Kopanie Chłopa na `/resources`: 20 grudnia 2026. Poprawione arkusze chodu, bezczynności i pracy: 20 grudnia 2026.
+Ustalone 19 grudnia 2026, Europe/Warsaw. Sprite'y mapy Dwa obozy i prywatny upload gracza: 20 grudnia 2026. Filtry, paginacja i pełna półka sprite'ów Dwa obozy: 20 grudnia 2026. Animacje arkuszy na `/resources`: 20 grudnia 2026. Kopanie Chłopa na `/resources`: 20 grudnia 2026. Poprawione arkusze chodu, bezczynności i pracy: 20 grudnia 2026. Wieże Tower Defense na `/resources`: 20 grudnia 2026.
 
 Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Etykieta w menu zostaje po polsku: **Zasoby**. Nie ma adresu `/zasoby`.
 
@@ -50,6 +50,25 @@ Ratusz, Chłop, Piechur, Łucznik, Kopalnia i Drzewo są w tym samym izometryczn
 
 Arkusze animacji leżą obok klatek: `/sprites/two-camps/builder-walk.png` i dalej. Jednostki mają chód (4 klatki) i atak (3 klatki): Chłop, Piechur, Łucznik, Zaklinacz, Świetlisty, Skrzydlak, Miotacz. Chłop ma też kopanie (4 klatki, `/sprites/two-camps/builder-mine.png`). Budynki mają bezczynność i pracę (po 4 klatki): Ratusz, Farma, Koszary, Strzelnica, Krąg Magów, Sanktuarium, Gniazdo, Warsztat, Baszta, Kopalnia. Drzewo i Różdżka zostają klatką. Na karcie półki jednostka idzie, budynek stoi w bezczynności. Strona `/resources/sprites/{id}` pokazuje wszystkie klipy tej postaci. W meczu Chłop jest modelem 3D; półka i tak odtwarza arkusze `builder-walk`, `builder-attack` i `builder-mine`. Źródło arkuszy chodu, bezczynności i pracy: CGFClient, gałąź `cursor/dwa-obozy-sprite-anims-4a58`, commit `1171b10`. Te same arkusze chodu, bezczynności i pracy oraz arkusz kopania: CGFClient, gałąź `cursor/dwa-obozy-miner-anims-4a58`, commit `fd0633a`. Klatki chodu trzymają nogi przy tułowiu. Klatki budynków trzymają podstawę w tym samym rzędzie. Źródło arkuszy ataku: CGFClient, commit `2d3f823`. Klatka uderzenia trzyma tułów i nogi jako jedno ciało, w klatce 48×64. Etykiety typów zostają zwykłe, na przykład Budynek i Budowniczy.
 
+## Sprite'y 2D wież Tower Defense
+
+Półka oficjalna fabryki `packages/official-maps/tower-defense/` zostaje przy starszej paczce ze ścieżkami (hash `0d7a06ed006db03c1f4b0491ba55f94e62ddc021ec1bbaf8144e6ab80d5adf31`, mapa 48×28). Aktualny CGFClient `main` po scaleniu `d5b9ab3049c4d445d144758149b998482be2af0e` ma paczkę labiryntu 42×34. Lista wież na `/resources` pochodzi z katalogu tej paczki klienta. Pliki PNG wież są te same w obu paczkach.
+
+Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresami `/sprites/tower-defense/straznica.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Etykieta typu to **Wieża**. Wieże nie mają arkuszy animacji i zostają klatką 64×64.
+
+| Plik | Nazwa | Rola |
+|------|--------|------|
+| `straznica.png` | Strażnica | wieża |
+| `lucznicza.png` | Łucznicza | wieża |
+| `magiczna.png` | Magiczna | wieża |
+| `lodowa.png` | Lodowa | wieża |
+| `ogniowa.png` | Ogniowa | wieża |
+| `kamienna.png` | Kamienna | wieża |
+| `gromowa.png` | Gromowa | wieża |
+| `jadowa.png` | Jadowa | wieża |
+| `obleznicza.png` | Oblężnicza | wieża |
+| `swieta.png` | Święta | wieża |
+
 ## Co jest na półce modeli
 
 Pięć modeli fabryki z HeavenFall, przygotowanych do przeglądarki jako GLB:
@@ -68,7 +87,7 @@ Podgląd czyta GLB z tej samej domeny, więc nie potrzebuje CORS dystrybucji pac
 
 ## Co robi podgląd
 
-Lista, karta modelu, obrót myszą albo palcem, przybliżenie, przycisk **Pobierz**. Modele 3D nie mają klipów chodu. Sprite'y 2D Dwa obozy odtwarzają arkusze animacji.
+Lista, karta modelu, obrót myszą albo palcem, przybliżenie, przycisk **Pobierz**. Modele 3D nie mają klipów chodu. Sprite'y 2D Dwa obozy odtwarzają arkusze animacji. Wieże Tower Defense zostają klatką.
 
 ## Własne zasoby gracza
 

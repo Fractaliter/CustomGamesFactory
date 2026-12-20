@@ -272,7 +272,7 @@ describe("factory resources page", () => {
     const env = createDom();
     await renderSignedIn(env);
     const api = env.windowObj.CGFResources;
-    assert.equal(api.SPRITES.length, 19);
+    assert.equal(api.SPRITES.length, 29);
     assert.equal(api.SPRITES.some((item) => item.id === "farm"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "gold-mine"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "tree"), true);
@@ -281,6 +281,28 @@ describe("factory resources page", () => {
     assert.equal(api.SPRITES.find((item) => item.id === "farm").note, "Budynek");
     assert.equal(api.SPRITES.find((item) => item.id === "builder").note, "Budowniczy");
     assert.equal(api.SPRITES.find((item) => item.id === "tree").note, "Dekoracja mapy");
+    const towers = [
+      ["straznica", "Strażnica"],
+      ["lucznicza", "Łucznicza"],
+      ["magiczna", "Magiczna"],
+      ["lodowa", "Lodowa"],
+      ["ogniowa", "Ogniowa"],
+      ["kamienna", "Kamienna"],
+      ["gromowa", "Gromowa"],
+      ["jadowa", "Jadowa"],
+      ["obleznicza", "Oblężnicza"],
+      ["swieta", "Święta"],
+    ];
+    towers.forEach(([id, name]) => {
+      const tower = api.SPRITES.find((item) => item.id === id);
+      assert.equal(tower.name, name);
+      assert.equal(tower.note, "Wieża");
+      assert.equal(tower.folder, "tower-defense");
+      assert.equal(tower.map, "Tower Defense");
+      assert.equal(tower.clips, undefined);
+      const bytes = fs.readFileSync(path.join(rootDir, "sprites/tower-defense", id + ".png"));
+      assert.equal(bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), true);
+    });
     const builder = api.SPRITES.find((item) => item.id === "builder");
     const castle = api.SPRITES.find((item) => item.id === "castle");
     const tree = api.SPRITES.find((item) => item.id === "tree");
@@ -309,6 +331,17 @@ describe("factory resources page", () => {
     assert.equal(mine[0].id, "gold-mine");
     const folded = api.filterItems(items, { type: "sprite", q: "lucznik", page: 1 });
     assert.equal(folded[0].id, "archer");
+    const towerSearch = api.filterItems(items, { type: "sprite", q: "straznica", page: 1 });
+    assert.equal(towerSearch.length, 1);
+    assert.equal(towerSearch[0].id, "straznica");
+    assert.equal(towerSearch[0].name, "Strażnica");
+    const polishTower = api.filterItems(items, { type: "sprite", q: "lucznicza", page: 1 });
+    assert.equal(polishTower[0].id, "lucznicza");
+    const towerKind = api.filterItems(items, { type: "sprite", q: "wieza", page: 1 });
+    assert.equal(towerKind.length, 10);
+    assert.equal(towerKind.every((item) => item.note === "Wieża"), true);
+    const tdMap = api.filterItems(items, { type: "sprite", q: "tower defense", page: 1 });
+    assert.equal(tdMap.length, 10);
     const page = api.pageSlice(items, 2);
     assert.equal(page.page, 2);
     assert.equal(page.items.length, api.PAGE_SIZE);
@@ -379,6 +412,25 @@ describe("factory resources page", () => {
     still.windowObj.CGFResources.render(still.app, signedIn(), "sprites/wand");
     assert.equal(still.app.querySelectorAll(".resources-sprite-anim").length, 0);
     assert.equal(still.app.querySelector(".resources-sprite-hero").src, "/sprites/two-camps/wand.png");
+
+    const towerCardEnv = createDom({ search: "?type=sprite&q=straznica" });
+    await renderSignedIn(towerCardEnv);
+    const towerCard = towerCardEnv.app.querySelector(".resources-catalog-card");
+    assert.equal(towerCard.querySelector(".resources-sprite-anim"), null);
+    assert.equal(towerCard.querySelector("img").src, "/sprites/tower-defense/straznica.png");
+    assert.match(towerCard.textContent, /Strażnica/);
+    assert.match(towerCard.textContent, /Wieża/);
+    assert.equal(towerCard.textContent.includes("Castle Fight"), false);
+
+    const towerDetail = createDom();
+    loadResources(towerDetail);
+    towerDetail.windowObj.CGFResources.render(towerDetail.app, signedIn(), "sprites/swieta");
+    assert.match(towerDetail.app.textContent, /Święta/);
+    assert.match(towerDetail.app.textContent, /Wieża/);
+    assert.match(towerDetail.app.textContent, /Sprite 2D mapy Tower Defense/);
+    assert.equal(towerDetail.app.textContent.includes("Castle Fight"), false);
+    assert.equal(towerDetail.app.querySelectorAll(".resources-sprite-anim").length, 0);
+    assert.equal(towerDetail.app.querySelector(".resources-sprite-hero").src, "/sprites/tower-defense/swieta.png");
   });
 
   it("filters the signed-in shelf by type and search", async () => {
@@ -419,5 +471,6 @@ describe("factory resources page", () => {
     assert.match(env.app.textContent, /Farma/);
     assert.match(env.app.textContent, /Budynek/);
     assert.equal(env.app.textContent.includes("Castle Fight"), false);
+    assert.match(env.app.textContent, /Sprite 2D mapy Dwa obozy/);
   });
 });
