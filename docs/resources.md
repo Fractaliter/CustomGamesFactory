@@ -1,6 +1,6 @@
 # Zasoby
 
-Ustalone 19 grudnia 2026, Europe/Warsaw. Sprite'y mapy Dwa obozy i prywatny upload gracza: 20 grudnia 2026.
+Ustalone 19 grudnia 2026, Europe/Warsaw. Sprite'y mapy Dwa obozy i prywatny upload gracza: 20 grudnia 2026. Filtry, paginacja i pełna półka sprite'ów Dwa obozy: 20 grudnia 2026.
 
 Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Etykieta w menu zostaje po polsku: **Zasoby**. Nie ma adresu `/zasoby`.
 
@@ -8,7 +8,13 @@ Ta sama zasada dotyczy pozostałych ścieżek: `/lobby`, `/account`, `/admin`, `
 
 ## Kto wchodzi
 
-Po zalogowaniu. Bez sesji `/resources` prosi o logowanie, tak jak `/lobby`. Landing nadal nie wymaga konta. Lista sprite'ów, modele, mapy i formularz uploadu nie pokazują się bez sesji.
+Po zalogowaniu. Bez sesji `/resources` prosi o logowanie, tak jak `/lobby`. Landing nadal nie wymaga konta. Lista sprite'ów, modele, mapy, filtry i formularz uploadu nie pokazują się bez sesji.
+
+## Filtry i strony
+
+Po zalogowaniu półka jest jedną listą. Filtr **Typ** zostawia sprite 2D, model 3D albo mapę. Pole **Szukaj** porównuje nazwę, plik i opis, bez rozróżniania wielkości liter i polskich znaków. Osiem kart mieści się na stronie. Przyciski **Poprzednia** i **Następna** przechodzą dalej. Stan filtrów zostaje w adresie: `/resources?type=sprite&q=kopalnia&page=2`. Parametry są po angielsku, etykiety na stronie po polsku.
+
+Prywatny upload zostaje pod listą, w sekcji **Moje zasoby**.
 
 ## Mapy
 
@@ -16,16 +22,31 @@ Lista oficjalnych map pochodzi z `GET /api/maps`. Dziś API zwraca tylko `two-ca
 
 ## Sprite'y 2D mapy Dwa obozy
 
-Oficjalna paczka `two-camps` nie niesie katalogu. CGFClient po zgodnym hashu dokłada `StreamingAssets/Packs/castle-fight/`. Mecz rysuje cztery sprite'y z tej paczki:
+Oficjalne sprite'y fabryki leżą w `apps/web/sprites/two-camps/`, pod adresami `/sprites/two-camps/builder.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Półka pokazuje budynki, jednostki, drzewo i różdżkę.
 
 | Plik | Nazwa | Rola |
 |------|--------|------|
+| `castle.png` | Ratusz | zamek startu |
+| `farm.png` | Farma | budynek |
+| `barracks.png` | Koszary | budynek |
+| `archery-range.png` | Strzelnica | budynek |
+| `gold-mine.png` | Kopalnia | budynek |
+| `krag-magow.png` | Krąg Magów | budynek |
+| `sanktuarium.png` | Sanktuarium | budynek |
+| `gniazdo.png` | Gniazdo | budynek |
+| `warsztat.png` | Warsztat | budynek |
+| `baszta.png` | Baszta | budynek |
 | `builder.png` | Chłop | budowniczy |
 | `warrior.png` | Piechur | wojownik |
 | `archer.png` | Łucznik | strzelec |
-| `castle.png` | Ratusz | zamek startu |
+| `miotacz.png` | Miotacz | jednostka |
+| `swietlisty.png` | Świetlisty | jednostka |
+| `skrzydlak.png` | Skrzydlak | jednostka |
+| `zaklinacz.png` | Zaklinacz | jednostka |
+| `tree.png` | Drzewo | dekoracja mapy |
+| `wand.png` | Różdżka | broń budowniczego |
 
-Kopie leżą w `apps/web/sprites/two-camps/`, pod adresami `/sprites/two-camps/builder.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Półka zasobów nadal pokazuje te cztery karty. Pełniejszy katalog sprite'ów Dwa obozy, w tym Farma, Koszary, Strzelnica, Kopalnia i nowe budynki oraz moby, jest w edytorze pod `/editor` po zalogowaniu.
+Ratusz, Chłop, Piechur, Łucznik, Kopalnia i Drzewo są w tym samym izometrycznym stylu co wcześniejsze budynki. To oryginalna grafika fabryki. Oficjalna paczka `two-camps` na dystrybucji paczek i manifest klienta w `/download/client.json` zostają bez zmian.
 
 ## Co jest na półce modeli
 

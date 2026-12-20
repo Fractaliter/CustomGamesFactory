@@ -17,7 +17,7 @@ jobs:
         working-directory: apps/api
         run: npm install --omit=dev
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js packages/pack-schema/validate-pack.test.js
+        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js packages/pack-schema/validate-pack.test.js
       - name: Check pack schema 2 contract
         run: python3 packages/pack-schema/test_validate_pack.py
       - name: Build and start the local site
@@ -59,14 +59,23 @@ jobs:
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "previewUrl"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/sprites/two-camps/"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Moje zasoby"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "resource-search"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Poprzednia"
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/builder.png -o /tmp/builder.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/castle.png -o /tmp/castle.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/farm.png -o /tmp/farm.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/gold-mine.png -o /tmp/gold-mine.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/tree.png -o /tmp/tree.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/zaklinacz.png -o /tmp/zaklinacz.png
           head -c 8 /tmp/builder.png | grep -q "PNG"
           head -c 8 /tmp/castle.png | grep -q "PNG"
           head -c 8 /tmp/farm.png | grep -q "PNG"
+          head -c 8 /tmp/gold-mine.png | grep -q "PNG"
+          head -c 8 /tmp/tree.png | grep -q "PNG"
           head -c 8 /tmp/zaklinacz.png | grep -q "PNG"
+          test "$(wc -c < /tmp/builder.png)" -gt 1000
+          test "$(wc -c < /tmp/castle.png)" -gt 1000
+          test "$(wc -c < /tmp/gold-mine.png)" -gt 1000
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
           curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "\"required\""
