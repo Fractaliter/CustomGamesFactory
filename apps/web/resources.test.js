@@ -277,11 +277,16 @@ describe("factory resources page", () => {
     assert.equal(api.SPRITES.some((item) => item.id === "gold-mine"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "tree"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "builder"), true);
+    assert.equal(api.SPRITES.every((item) => !/Castle Fight|Dwa obozy/i.test(item.note)), true);
+    assert.equal(api.SPRITES.find((item) => item.id === "farm").note, "Budynek");
+    assert.equal(api.SPRITES.find((item) => item.id === "builder").note, "Budowniczy");
+    assert.equal(api.SPRITES.find((item) => item.id === "tree").note, "Dekoracja mapy");
     assert.match(env.app.textContent, /Moje zasoby/);
     assert.match(env.app.textContent, /Typ/);
     assert.match(env.app.textContent, /Szukaj/);
     const cards = env.app.querySelectorAll(".resources-catalog-card");
     assert.equal(cards.length, api.PAGE_SIZE);
+    assert.equal(env.app.textContent.includes("Castle Fight"), false);
     assert.match(env.app.textContent, /Następna/);
     const items = api.officialItems([{ id: "two-camps", name: "Dwa obozy", players: 2, view: "isometric" }]);
     assert.equal(items.length, 1 + api.SPRITES.length + api.MODELS.length);
@@ -326,5 +331,14 @@ describe("factory resources page", () => {
     assert.notDeepEqual(first, second);
     assert.equal(env.location.search.includes("page=2"), true);
     assert.equal(second.length > 0, true);
+  });
+
+  it("shows the plain sprite type on the detail page", async () => {
+    const env = createDom({ pathname: "/resources/sprites/farm" });
+    loadResources(env);
+    env.windowObj.CGFResources.render(env.app, signedIn(), "sprites/farm");
+    assert.match(env.app.textContent, /Farma/);
+    assert.match(env.app.textContent, /Budynek/);
+    assert.equal(env.app.textContent.includes("Castle Fight"), false);
   });
 });
