@@ -2,12 +2,39 @@
   "schema": 2,
   "id": "two-camps",
   "displayName": "Dwa obozy",
+  "economy": {
+    "enabled": true,
+    "startingGold": 160,
+    "goldIncome": 15,
+    "goldInterval": 5,
+    "sellRefund": 0.6
+  },
+  "shop": {
+    "wandCost": 40,
+    "wandDamage": 7,
+    "wandRange": 4,
+    "wandPeriod": 1.1,
+    "wandProjectileSpeed": 9,
+    "maxWeapons": 3,
+    "inventorySlots": 3,
+    "wandTexture": "textures/wand.png"
+  },
+  "movement": {
+    "directions": 4,
+    "blockedTiles": "wf",
+    "moveSpeed": 3,
+    "aggroRange": 4,
+    "leashRange": 7,
+    "avoidOccupied": true
+  },
   "units": [
     {
       "id": "peasant",
       "label": "Chłop",
       "role": "worker",
-      "texture": "textures/peasant.png",
+      "texture": "textures/builder.png",
+      "model": "models/aurelion.glb",
+      "model2": "models/seraphine.glb",
       "hp": 40,
       "damage": 8,
       "range": 1,
@@ -17,21 +44,24 @@
       "ranged": false,
       "size": 1,
       "life": false,
-      "cost": 0,
-      "lumber": 0,
+      "cost": 50,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 0,
       "bounty": 0,
-      "income": 0,
-      "air": false
+      "walkSheet": "textures/builder-walk.png",
+      "walkFrames": 4,
+      "attackSheet": "textures/builder-attack.png",
+      "attackFrames": 3,
+      "mineSheet": "textures/builder-mine.png",
+      "mineFrames": 4
     },
     {
       "id": "footman",
       "label": "Piechur",
       "role": "melee",
-      "texture": "textures/footman.png",
+      "texture": "textures/warrior.png",
       "hp": 70,
       "damage": 12,
       "range": 1,
@@ -42,14 +72,15 @@
       "size": 1,
       "life": false,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 0,
       "bounty": 4,
-      "income": 0,
-      "air": false
+      "walkSheet": "textures/warrior-walk.png",
+      "walkFrames": 4,
+      "attackSheet": "textures/warrior-attack.png",
+      "attackFrames": 3
     },
     {
       "id": "archer",
@@ -66,14 +97,15 @@
       "size": 1,
       "life": false,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 8,
       "bounty": 5,
-      "income": 0,
-      "air": false
+      "walkSheet": "textures/archer-walk.png",
+      "walkFrames": 4,
+      "attackSheet": "textures/archer-attack.png",
+      "attackFrames": 3
     },
     {
       "id": "zaklinacz",
@@ -90,14 +122,15 @@
       "size": 1,
       "life": false,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 7,
       "bounty": 8,
-      "income": 0,
-      "air": false
+      "walkSheet": "textures/zaklinacz-walk.png",
+      "walkFrames": 4,
+      "attackSheet": "textures/zaklinacz-attack.png",
+      "attackFrames": 3
     },
     {
       "id": "swietlisty",
@@ -114,14 +147,15 @@
       "size": 1,
       "life": false,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 0,
       "bounty": 7,
-      "income": 0,
-      "air": false
+      "walkSheet": "textures/swietlisty-walk.png",
+      "walkFrames": 4,
+      "attackSheet": "textures/swietlisty-attack.png",
+      "attackFrames": 3
     },
     {
       "id": "skrzydlak",
@@ -138,14 +172,15 @@
       "size": 1,
       "life": false,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 0,
       "bounty": 7,
-      "income": 0,
-      "air": true
+      "walkSheet": "textures/skrzydlak-walk.png",
+      "walkFrames": 4,
+      "attackSheet": "textures/skrzydlak-attack.png",
+      "attackFrames": 3
     },
     {
       "id": "miotacz",
@@ -162,14 +197,15 @@
       "size": 1,
       "life": false,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 6,
       "bounty": 6,
-      "income": 0,
-      "air": false
+      "walkSheet": "textures/miotacz-walk.png",
+      "walkFrames": 4,
+      "attackSheet": "textures/miotacz-attack.png",
+      "attackFrames": 3
     }
   ],
   "buildings": [
@@ -177,7 +213,7 @@
       "id": "town-hall",
       "label": "Ratusz",
       "role": "start",
-      "texture": "textures/town-hall.png",
+      "texture": "textures/castle.png",
       "hp": 250,
       "damage": 12,
       "range": 3,
@@ -188,14 +224,15 @@
       "size": 2,
       "life": true,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 0,
       "bounty": 0,
-      "income": 0,
-      "air": false
+      "idleSheet": "textures/castle-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/castle-work.png",
+      "workFrames": 4
     },
     {
       "id": "farm",
@@ -212,14 +249,15 @@
       "size": 1,
       "life": false,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 0,
       "bounty": 0,
-      "income": 0,
-      "air": false
+      "idleSheet": "textures/farm-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/farm-work.png",
+      "workFrames": 4
     },
     {
       "id": "barracks",
@@ -236,14 +274,16 @@
       "size": 1,
       "life": false,
       "cost": 150,
-      "lumber": 0,
       "spawn": "footman",
       "spawnPeriod": 20,
       "buildTime": 3,
       "projectileSpeed": 0,
       "bounty": 2,
-      "income": 3,
-      "air": false
+      "income": 4.5,
+      "idleSheet": "textures/barracks-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/barracks-work.png",
+      "workFrames": 4
     },
     {
       "id": "archery-range",
@@ -260,14 +300,16 @@
       "size": 1,
       "life": false,
       "cost": 200,
-      "lumber": 0,
       "spawn": "archer",
       "spawnPeriod": 20,
       "buildTime": 4,
       "projectileSpeed": 8,
       "bounty": 2,
-      "income": 4,
-      "air": false
+      "income": 6,
+      "idleSheet": "textures/archery-range-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/archery-range-work.png",
+      "workFrames": 4
     },
     {
       "id": "krag-magow",
@@ -284,14 +326,16 @@
       "size": 1,
       "life": false,
       "cost": 230,
-      "lumber": 0,
       "spawn": "zaklinacz",
       "spawnPeriod": 22,
       "buildTime": 4,
       "projectileSpeed": 0,
       "bounty": 2,
-      "income": 4.6,
-      "air": false
+      "income": 6.9,
+      "idleSheet": "textures/krag-magow-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/krag-magow-work.png",
+      "workFrames": 4
     },
     {
       "id": "sanktuarium",
@@ -308,14 +352,16 @@
       "size": 1,
       "life": false,
       "cost": 240,
-      "lumber": 0,
       "spawn": "swietlisty",
       "spawnPeriod": 23,
       "buildTime": 5,
       "projectileSpeed": 0,
       "bounty": 2,
-      "income": 4.8,
-      "air": false
+      "income": 7.2,
+      "idleSheet": "textures/sanktuarium-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/sanktuarium-work.png",
+      "workFrames": 4
     },
     {
       "id": "gniazdo",
@@ -332,14 +378,16 @@
       "size": 1,
       "life": false,
       "cost": 210,
-      "lumber": 0,
       "spawn": "skrzydlak",
       "spawnPeriod": 21,
       "buildTime": 4,
       "projectileSpeed": 0,
       "bounty": 2,
-      "income": 4.2,
-      "air": false
+      "income": 6.3,
+      "idleSheet": "textures/gniazdo-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/gniazdo-work.png",
+      "workFrames": 4
     },
     {
       "id": "warsztat",
@@ -356,18 +404,20 @@
       "size": 1,
       "life": false,
       "cost": 190,
-      "lumber": 0,
       "spawn": "miotacz",
       "spawnPeriod": 24,
       "buildTime": 4,
       "projectileSpeed": 0,
       "bounty": 2,
-      "income": 3.42,
-      "air": false
+      "income": 5.13,
+      "idleSheet": "textures/warsztat-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/warsztat-work.png",
+      "workFrames": 4
     },
     {
       "id": "baszta",
-      "label": "Baszta",
+      "label": "Wieża",
       "role": "tower",
       "texture": "textures/baszta.png",
       "hp": 140,
@@ -380,14 +430,16 @@
       "size": 1,
       "life": false,
       "cost": 130,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 3,
       "projectileSpeed": 9,
       "bounty": 1,
-      "income": 1.04,
-      "air": false
+      "income": 0,
+      "idleSheet": "textures/baszta-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/baszta-work.png",
+      "workFrames": 4
     },
     {
       "id": "gold-mine",
@@ -404,14 +456,22 @@
       "size": 1,
       "life": false,
       "cost": 0,
-      "lumber": 0,
       "spawn": "",
       "spawnPeriod": 0,
       "buildTime": 0,
       "projectileSpeed": 0,
       "bounty": 0,
-      "income": 0,
-      "air": false
+      "income": 3.75,
+      "idleSheet": "textures/gold-mine-idle.png",
+      "idleFrames": 4,
+      "workSheet": "textures/gold-mine-work.png",
+      "workFrames": 4
+    }
+  ],
+  "decorations": [
+    {
+      "id": "tree",
+      "texture": "textures/tree.png"
     }
   ]
 }

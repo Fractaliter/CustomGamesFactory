@@ -58,6 +58,13 @@ describe("schema 2 pack validator", () => {
       assert.equal(result.ok, true, result.errors.join("; "));
       assert.equal(result.schema, 2);
       assert.equal(result.mode, "two-camps");
+      const logic = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
+      const gameMap = JSON.parse(fs.readFileSync(path.join(folder, "map.json"), "utf8"));
+      assert.equal(gameMap.width, 48);
+      assert.equal(gameMap.height, 28);
+      assert.equal(logic.economy.baseIncome, 7.5);
+      assert.equal(logic.economy.mineIncome, 3.75);
+      assert.equal(logic.builder.move, "own-half");
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }
@@ -96,7 +103,7 @@ describe("schema 2 pack validator", () => {
     const folder = copyPack(twoCamps);
     try {
       const original = await reseal(folder);
-      const texturePath = path.join(folder, "textures", "peasant.png");
+      const texturePath = path.join(folder, "textures", "builder.png");
       fs.writeFileSync(texturePath, Buffer.concat([fs.readFileSync(texturePath), Buffer.from([0])]));
       const afterTexture = await reseal(folder);
       assert.notEqual(original, afterTexture);
