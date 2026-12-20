@@ -17,7 +17,9 @@ jobs:
         working-directory: apps/api
         run: npm install --omit=dev
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js apps/web/editor-pack.test.js
+        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js apps/web/editor-pack.test.js packages/pack-schema/validate-pack.test.js
+      - name: Check pack schema 2 contract
+        run: python3 packages/pack-schema/test_validate_pack.py
       - name: Build and start the local site
         run: docker compose up --build -d
       - name: Check landing, callback route, and auth assets

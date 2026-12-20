@@ -2,25 +2,150 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://customgamesfactory.com/schemas/logic.schema.json",
   "title": "Custom Games Factory strategy logic",
-  "description": "Zamknięty zbiór czasowników strategii. Bez Lua, C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["schema", "verbs", "units", "win"],
-  "properties": {
-    "schema": { "type": "integer", "minimum": 1 },
-    "verbs": {
-      "type": "array",
-      "minItems": 6,
-      "maxItems": 6,
-      "uniqueItems": true,
-      "items": { "enum": ["select", "move", "attack", "hold", "gather", "train"] }
+  "description": "Schema 1 to zamknięty zbiór czasowników melee. Schema 2 dla mode two-camps to zamknięte czasowniki trybu i liczby, których katalog nie trzyma. Bez Lua, C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
+  "oneOf": [
+    { "$ref": "#/$defs/schema1" },
+    { "$ref": "#/$defs/schema2TwoCamps" }
+  ],
+  "$defs": {
+    "schema1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "verbs", "units", "win"],
+      "properties": {
+        "schema": { "const": 1 },
+        "verbs": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": { "enum": ["select", "move", "attack", "hold", "gather", "train"] }
+        },
+        "units": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"] }
+        },
+        "win": { "const": "eliminate-starts" }
+      }
     },
-    "units": {
-      "type": "array",
-      "minItems": 1,
-      "uniqueItems": true,
-      "items": { "enum": ["town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"] }
-    },
-    "win": { "const": "eliminate-starts" }
+    "schema2TwoCamps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop"],
+      "properties": {
+        "schema": { "const": 2 },
+        "mode": { "const": "two-camps" },
+        "verbs": {
+          "type": "array",
+          "minItems": 10,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "select-builder",
+              "move-builder",
+              "build",
+              "stop-production",
+              "sell",
+              "income",
+              "spawn",
+              "march",
+              "auto-fight",
+              "bounty"
+            ]
+          }
+        },
+        "win": { "enum": ["eliminate-starts", "destroy-life"] },
+        "life": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "builders": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "producers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+        },
+        "economy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["startingGold", "startingLumber", "baseIncome", "baseLumber", "incomeInterval", "incomeModel"],
+          "properties": {
+            "startingGold": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "startingLumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "baseIncome": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "baseLumber": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "incomeInterval": { "type": "number", "minimum": 0.1, "maximum": 120 },
+            "incomeModel": { "enum": ["flat", "buildings", "base-and-buildings"] }
+          }
+        },
+        "sell": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["goldRefund", "lumberRefund", "towerLumberRefund", "lockSeconds"],
+          "properties": {
+            "goldRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "lumberRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "towerLumberRefund": { "type": "number", "minimum": 0, "maximum": 1 },
+            "lockSeconds": { "type": "number", "minimum": 0, "maximum": 60 }
+          }
+        },
+        "bounty": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "buildings"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "buildings": { "type": "boolean" }
+          }
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule"],
+          "properties": {
+            "rule": { "enum": ["own-zone"] }
+          }
+        },
+        "shop": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "cost", "lumber", "texture"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 48 },
+              "cost": { "type": "integer", "minimum": 0, "maximum": 10000 },
+              "lumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
+              "damage": { "type": "number", "minimum": 0, "maximum": 1000 },
+              "range": { "type": "number", "minimum": 0, "maximum": 32 },
+              "period": { "type": "number", "minimum": 0, "maximum": 60 },
+              "projectileSpeed": { "type": "number", "minimum": 0, "maximum": 64 },
+              "maxWeapons": { "type": "integer", "minimum": 0, "maximum": 8 },
+              "inventorySlots": { "type": "integer", "minimum": 0, "maximum": 8 },
+              "texture": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" }
+            }
+          }
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "noBounty": { "type": "boolean" }
+          }
+        }
+      }
+    }
   }
 }

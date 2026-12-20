@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://customgamesfactory.com/schemas/catalog.schema.json",
+  "title": "Custom Games Factory pack catalog",
+  "description": "Typy trybu: statystyki, koszt złota i drewna, spawn, ulepszenie, bounty, dochód, rola, flaga powietrza i tekstura. Katalog schema 2 jest wymagany dla paczki z mode. Nazwy są oryginalne.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "displayName", "units", "buildings"],
+  "properties": {
+    "schema": { "const": 2 },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/entry" }
+    },
+    "buildings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "label", "role", "texture", "hp", "damage", "range", "attackPeriod",
+        "mobile", "canAttack", "ranged", "size", "life", "cost", "lumber", "spawn",
+        "spawnPeriod", "buildTime", "projectileSpeed", "bounty", "income", "air"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "role": {
+          "enum": [
+            "start", "worker", "melee", "ranged", "caster", "holy", "air", "siege",
+            "supply", "production", "tower", "resource", "support", "artillery",
+            "income", "legendary"
+          ]
+        },
+        "texture": { "type": "string", "pattern": "^textures/[a-z0-9._-]+\\.png$" },
+        "hp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "damage": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "range": { "type": "number", "minimum": 0, "maximum": 32 },
+        "attackPeriod": { "type": "number", "minimum": 0.1, "maximum": 60 },
+        "mobile": { "type": "boolean" },
+        "canAttack": { "type": "boolean" },
+        "ranged": { "type": "boolean" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "life": { "type": "boolean" },
+        "cost": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "lumber": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "spawn": { "type": "string", "pattern": "^$|^[a-z][a-z0-9-]{0,24}$" },
+        "spawnPeriod": { "type": "number", "minimum": 0, "maximum": 600 },
+        "buildTime": { "type": "number", "minimum": 0, "maximum": 120 },
+        "projectileSpeed": { "type": "number", "minimum": 0, "maximum": 64 },
+        "bounty": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "income": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "air": { "type": "boolean" },
+        "upgradeTo": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" }
+      }
+    }
+  }
+}

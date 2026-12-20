@@ -1,0 +1,636 @@
+"""Shared pack validator for schema 1 melee packs and schema 2 mode packs."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import struct
+from pathlib import Path
+
+MAX_BYTES = 32 * 1024 * 1024
+MAX_TRIS = 20000
+MAX_SPRITE_SIDE = 256
+SCHEMA1_FILES = {"manifest.json", "map.json", "logic.json", "preview.png"}
+SCHEMA2_FILES = SCHEMA1_FILES | {"catalog.json", "paths.json"}
+SCHEMA1_UNITS = {"town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"}
+SCHEMA1_VERBS = ["select", "move", "attack", "hold", "gather", "train"]
+TWO_CAMPS_VERBS = [
+    "select-builder",
+    "move-builder",
+    "build",
+    "stop-production",
+    "sell",
+    "income",
+    "spawn",
+    "march",
+    "auto-fight",
+    "bounty",
+]
+KNOWN_MODES = {"two-camps"}
+KNOWN_WINS = {"eliminate-starts", "destroy-life"}
+TILES = set("gfpwrm")
+WALK = set("gp")
+ID_RE = re.compile(r"^[a-z][a-z0-9-]{0,24}$")
+TEXTURE_RE = re.compile(r"^textures/[a-z0-9._-]+\.png$")
+MODEL_RE = re.compile(r"^models/[a-z0-9._-]+\.glb$")
+SECRET_RE = re.compile(
+    r"(api[_-]?key|secret[_-]?key|authorization|bearer\s+[a-z0-9]|sk-[a-z0-9]{10,}|AKIA[0-9A-Z]{16}|BEGIN (RSA |OPENSSH )?PRIVATE KEY)",
+    re.IGNORECASE,
+)
+FORBIDDEN_SUFFIXES = {
+    ".exe", ".dll", ".so", ".dylib", ".js", ".mjs", ".cjs", ".lua", ".cs", ".py",
+    ".sh", ".bat", ".cmd", ".msi", ".wasm", ".jar", ".com", ".scr",
+}
+CATALOG_ROLES = {
+    "start", "worker", "melee", "ranged", "caster", "holy", "air", "siege",
+    "supply", "production", "tower", "resource", "support", "artillery",
+    "income", "legendary",
+}
+
+
+class PackError(Exception):
+    def __init__(self, errors):
+        self.errors = list(errors)
+        super().__init__("; ".join(self.errors))
+
+
+def canonical_manifest(manifest):
+    data = {key: manifest[key] for key in manifest if key not in ("hash", "bytes")}
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+
+
+def digest(files):
+    hasher = hashlib.sha256()
+    for path, data in sorted(files, key=lambda item: item[0]):
+        hasher.update(path.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(struct.pack(">Q", len(data)))
+        hasher.update(data)
+    return hasher.hexdigest()
+
+
+def png_size(data):
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return None
+    width, height = struct.unpack(">II", data[16:24])
+    return width, height
+
+
+def load_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def collect_files(folder):
+    folder = Path(folder)
+    files = []
+    errors = []
+    if not folder.is_dir():
+        return [], [f"brak katalogu paczki: {folder}"]
+    for path in sorted(folder.rglob("*")):
+        if path.is_dir():
+            continue
+        rel = path.relative_to(folder).as_posix()
+        if ".." in Path(rel).parts or rel.startswith("/") or "\\" in rel:
+            errors.append(f"niedozwolona ścieżka {rel}")
+            continue
+        files.append((rel, path.read_bytes()))
+    return files, errors
+
+
+def hashed_files(folder, manifest):
+    folder = Path(folder)
+    schema = manifest.get("schema", 1)
+    files = [("manifest.json", canonical_manifest(manifest))]
+    names = ["map.json", "logic.json", "preview.png"]
+    if schema >= 2:
+        names.extend(["catalog.json", "paths.json"])
+    for name in names:
+        path = folder / name
+        if path.is_file():
+            files.append((name, path.read_bytes()))
+    textures = folder / "textures"
+    if schema >= 2 and textures.is_dir():
+        for path in sorted(textures.glob("*.png")):
+            files.append(("textures/" + path.name, path.read_bytes()))
+    models = folder / "models"
+    if models.is_dir():
+        for path in sorted(models.glob("*.glb")):
+            files.append(("models/" + path.name, path.read_bytes()))
+    return files
+
+
+def _scan_secrets(rel, data, errors):
+    if rel.endswith(".json"):
+        text = data.decode("utf-8", errors="replace")
+        if SECRET_RE.search(text):
+            errors.append(f"{rel}: wygląda na klucz API albo sekret")
+
+
+def _check_allowed_files(schema, files, errors):
+    allowed_root = SCHEMA2_FILES if schema >= 2 else SCHEMA1_FILES
+    for rel, data in files:
+        suffix = Path(rel).suffix.lower()
+        if suffix in FORBIDDEN_SUFFIXES:
+            errors.append(f"plik wykonywalny albo skrypt: {rel}")
+        _scan_secrets(rel, data, errors)
+        if rel in allowed_root:
+            continue
+        if schema >= 2 and TEXTURE_RE.match(rel):
+            continue
+        if MODEL_RE.match(rel):
+            continue
+        errors.append(f"niedozwolony plik {rel}")
+        if schema >= 2 and rel.startswith("textures/") and not rel.endswith(".png"):
+            errors.append(f"tekstura musi być PNG: {rel}")
+
+
+def _require_keys(obj, keys, label, errors):
+    if not isinstance(obj, dict):
+        errors.append(f"{label} musi być obiektem")
+        return False
+    missing = [key for key in keys if key not in obj]
+    if missing:
+        errors.append(f"{label}: brak pól {missing}")
+        return False
+    return True
+
+
+def _check_manifest(manifest, errors):
+    if not _require_keys(
+        manifest,
+        ["schema", "id", "displayName", "author", "view", "license", "kind", "players", "preview", "hash", "bytes"],
+        "manifest",
+        errors,
+    ):
+        return 1
+    extra = set(manifest) - {
+        "schema", "id", "displayName", "author", "view", "license", "kind", "mode",
+        "players", "preview", "hash", "bytes", "models",
+    }
+    if extra:
+        errors.append(f"manifest: nieznane pola {sorted(extra)}")
+    schema = manifest.get("schema")
+    if schema not in (1, 2):
+        errors.append("manifest.schema musi być 1 albo 2")
+        schema = 1
+    if not isinstance(manifest.get("id"), str) or not ID_RE.match(manifest.get("id", "")):
+        errors.append("manifest.id jest niepoprawne")
+    if manifest.get("view") not in ("action3d", "isometric"):
+        errors.append("manifest.view musi być action3d albo isometric")
+    if manifest.get("kind") != "strategy":
+        errors.append("manifest.kind musi być strategy")
+    if manifest.get("preview") != "preview.png":
+        errors.append("manifest.preview musi być preview.png")
+    if not _is_int(manifest.get("players")) or not 2 <= manifest["players"] <= 8:
+        errors.append("manifest.players musi być od 2 do 8")
+    if not isinstance(manifest.get("hash"), str) or not re.fullmatch(r"[a-f0-9]{64}", manifest.get("hash", "")):
+        errors.append("manifest.hash musi być SHA-256")
+    if not _is_int(manifest.get("bytes")) or not 1 <= manifest["bytes"] <= MAX_BYTES:
+        errors.append("manifest.bytes poza limitem 32 MB")
+    if schema >= 2:
+        mode = manifest.get("mode")
+        if not isinstance(mode, str) or not ID_RE.match(mode):
+            errors.append("schema 2 wymaga pola mode")
+        elif mode not in KNOWN_MODES:
+            errors.append(f"nieznany mode {mode}")
+        if mode == "two-camps" and manifest.get("players") != 2:
+            errors.append("mode two-camps wymaga 2 graczy")
+    models = manifest.get("models") or []
+    if models and not isinstance(models, list):
+        errors.append("manifest.models musi być listą")
+        models = []
+    for model in models:
+        if not isinstance(model, dict) or not MODEL_RE.match(str(model.get("path", ""))):
+            errors.append("manifest.models ma złą ścieżkę")
+            continue
+        if not _is_int(model.get("tris")) or not 1 <= model["tris"] <= MAX_TRIS:
+            errors.append(f"{model.get('path')}: tris poza limitem")
+    return schema
+
+
+def _cell(game_map, x, y, errors, label):
+    width = game_map.get("width")
+    height = game_map.get("height")
+    tiles = game_map.get("tiles") or []
+    if not _is_int(x) or not _is_int(y) or x < 0 or y < 0 or x >= width or y >= height:
+        errors.append(f"{label}: komórka poza mapą {x},{y}")
+        return None
+    try:
+        return tiles[y][x]
+    except Exception:
+        errors.append(f"{label}: brak kafelka {x},{y}")
+        return None
+
+
+def _check_map_common(game_map, manifest, errors):
+    if not _require_keys(game_map, ["schema", "width", "height", "tiles", "starts", "placements"], "map", errors):
+        return
+    width = game_map.get("width")
+    height = game_map.get("height")
+    tiles = game_map.get("tiles")
+    if not _is_int(width) or not _is_int(height) or not 8 <= width <= 128 or not 8 <= height <= 128:
+        errors.append("map: zły rozmiar")
+        return
+    if not isinstance(tiles, list) or len(tiles) != height:
+        errors.append("map: wysokość terenu się nie zgadza")
+        return
+    for row in tiles:
+        if not isinstance(row, str) or len(row) != width or any(tile not in TILES for tile in row):
+            errors.append("map: zły wiersz terenu")
+            break
+    starts = game_map.get("starts")
+    if not isinstance(starts, list) or len(starts) != manifest.get("players") or len(starts) < 2:
+        errors.append("map: liczba startów musi równać się liczbie graczy")
+        starts = starts if isinstance(starts, list) else []
+    seen = set()
+    for start in starts:
+        if not isinstance(start, dict):
+            errors.append("map: zły start")
+            continue
+        tile = _cell(game_map, start.get("x"), start.get("y"), errors, f"start {start.get('id')}")
+        if tile is not None and tile not in WALK:
+            errors.append(f"start {start.get('id')} nie stoi na przejściu")
+        key = (start.get("x"), start.get("y"))
+        if key in seen:
+            errors.append("dwa starty na jednej komórce")
+        seen.add(key)
+
+
+def _check_schema1(folder, manifest, game_map, logic, files, errors):
+    extra_map = set(game_map) - {"schema", "width", "height", "tiles", "starts", "mines", "placements"}
+    if extra_map:
+        errors.append(f"map schema 1: nieznane pola {sorted(extra_map)}")
+    if game_map.get("schema") != 1:
+        errors.append("map.schema musi być 1 dla paczki schema 1")
+    mines = game_map.get("mines")
+    if not isinstance(mines, list) or not mines:
+        errors.append("map schema 1 wymaga kopalń")
+        mines = []
+    mine_cells = {(item.get("x"), item.get("y")) for item in mines if isinstance(item, dict)}
+    for mine in mines:
+        tile = _cell(game_map, mine.get("x"), mine.get("y"), errors, "kopalnia")
+        if tile is not None and tile != "m":
+            errors.append("kopalnia nie stoi na znaku m")
+    halls = {item.get("start") for item in game_map.get("placements", []) if isinstance(item, dict) and item.get("unit") == "town-hall"}
+    starts = {item.get("id") for item in game_map.get("starts", []) if isinstance(item, dict)}
+    if halls != starts:
+        errors.append("każdy start musi mieć ratusz")
+    for place in game_map.get("placements", []):
+        if not isinstance(place, dict):
+            errors.append("złe placement")
+            continue
+        unit = place.get("unit")
+        if unit not in SCHEMA1_UNITS:
+            errors.append(f"nieznana jednostka {unit}")
+        tile = _cell(game_map, place.get("x"), place.get("y"), errors, str(unit))
+        if unit == "gold-mine":
+            if (place.get("x"), place.get("y")) not in mine_cells:
+                errors.append("jednostka kopalni nie pokrywa się z kopalnią")
+        elif tile is not None and tile not in WALK:
+            errors.append(f"{unit} nie stoi na przejściu")
+    if not _require_keys(logic, ["schema", "verbs", "units", "win"], "logic", errors):
+        return
+    extra_logic = set(logic) - {"schema", "verbs", "units", "win"}
+    if extra_logic:
+        errors.append(f"logic schema 1: nieznane pola {sorted(extra_logic)}")
+    if logic.get("schema") != 1:
+        errors.append("logic.schema musi być 1 dla paczki schema 1")
+    if logic.get("verbs") != SCHEMA1_VERBS or logic.get("win") != "eliminate-starts":
+        errors.append("logika schema 1 musi być zamkniętym zbiorem strategii")
+    if any(unit not in SCHEMA1_UNITS for unit in logic.get("units", [])):
+        errors.append("logika wskazuje jednostkę spoza katalogu")
+    names = {rel for rel, _ in files}
+    if "catalog.json" in names or "paths.json" in names or any(rel.startswith("textures/") for rel in names):
+        errors.append("paczka schema 1 nie może nieść catalog, paths ani textures")
+
+
+def _check_number(value, minimum, maximum, label, errors, integer=False):
+    ok = _is_int(value) if integer else _is_number(value)
+    if not ok or value < minimum or value > maximum:
+        errors.append(f"{label} poza budżetem")
+        return False
+    return True
+
+
+def _catalog_entries(catalog, errors):
+    entries = []
+    ids = set()
+    for group in ("units", "buildings"):
+        items = catalog.get(group)
+        if not isinstance(items, list) or not items:
+            errors.append(f"catalog.{group} musi być niepustą listą")
+            continue
+        if len(items) > 32:
+            errors.append(f"catalog.{group} przekracza limit typów")
+        for item in items:
+            if not isinstance(item, dict):
+                errors.append(f"catalog.{group}: zły wpis")
+                continue
+            item_id = item.get("id")
+            if not isinstance(item_id, str) or not ID_RE.match(item_id):
+                errors.append(f"catalog.{group}: złe id")
+                continue
+            if item_id in ids:
+                errors.append(f"powtórzone id katalogu {item_id}")
+            ids.add(item_id)
+            entries.append(item)
+            required = [
+                "id", "label", "role", "texture", "hp", "damage", "range", "attackPeriod",
+                "mobile", "canAttack", "ranged", "size", "life", "cost", "lumber", "spawn",
+                "spawnPeriod", "buildTime", "projectileSpeed", "bounty", "income", "air",
+            ]
+            _require_keys(item, required, f"catalog {item_id}", errors)
+            if item.get("role") not in CATALOG_ROLES:
+                errors.append(f"{item_id}: nieznana rola")
+            if not isinstance(item.get("texture"), str) or not TEXTURE_RE.match(item.get("texture", "")):
+                errors.append(f"{item_id}: zła tekstura")
+            _check_number(item.get("hp"), 0, 10000, f"{item_id}.hp", errors, integer=True)
+            _check_number(item.get("cost"), 0, 10000, f"{item_id}.cost", errors, integer=True)
+            _check_number(item.get("lumber"), 0, 10000, f"{item_id}.lumber", errors, integer=True)
+            _check_number(item.get("bounty"), 0, 1000, f"{item_id}.bounty", errors, integer=True)
+            _check_number(item.get("income"), 0, 1000, f"{item_id}.income", errors)
+            _check_number(item.get("spawnPeriod"), 0, 600, f"{item_id}.spawnPeriod", errors)
+            _check_number(item.get("damage"), 0, 1000, f"{item_id}.damage", errors)
+            if item.get("spawn") not in ("", None) and (not isinstance(item.get("spawn"), str) or not ID_RE.match(item.get("spawn", ""))):
+                errors.append(f"{item_id}: zły spawn")
+            if "upgradeTo" in item and (not isinstance(item.get("upgradeTo"), str) or not ID_RE.match(item["upgradeTo"])):
+                errors.append(f"{item_id}: zły upgradeTo")
+    return entries, ids
+
+
+def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, errors):
+    file_map = {rel: data for rel, data in files}
+    if "catalog.json" not in file_map:
+        errors.append("paczka schema 2 wymaga catalog.json")
+    if "paths.json" not in file_map:
+        errors.append("paczka schema 2 wymaga paths.json")
+    if catalog is None:
+        return
+    if game_map.get("schema") != 2:
+        errors.append("map.schema musi być 2 dla paczki schema 2")
+    extra_map = set(game_map) - {"schema", "width", "height", "tiles", "starts", "mines", "placements", "buildZones", "lanes"}
+    if extra_map:
+        errors.append(f"map schema 2: nieznane pola {sorted(extra_map)}")
+    zones = game_map.get("buildZones")
+    if not isinstance(zones, list) or len(zones) < 2:
+        errors.append("schema 2 wymaga stref budowy")
+        zones = []
+    teams = {start.get("team") for start in game_map.get("starts", []) if isinstance(start, dict)}
+    zone_teams = set()
+    walkable = False
+    for zone in zones:
+        if not isinstance(zone, dict):
+            errors.append("zła strefa budowy")
+            continue
+        zone_teams.add(zone.get("team"))
+        x, y = zone.get("x"), zone.get("y")
+        width, height = zone.get("width"), zone.get("height")
+        if not all(_is_int(value) for value in (x, y, width, height)):
+            errors.append("strefa budowy ma złe wymiary")
+            continue
+        for yy in range(y, y + height):
+            for xx in range(x, x + width):
+                tile = _cell(game_map, xx, yy, errors, "strefa budowy")
+                if tile in WALK:
+                    walkable = True
+    if teams - zone_teams:
+        errors.append("każda drużyna musi mieć strefę budowy")
+    if zones and not walkable:
+        errors.append("strefy budowy nie mają pola na budynek")
+    spawn_tiles = any(tile in WALK for row in game_map.get("tiles", []) if isinstance(row, str) for tile in row)
+    if not spawn_tiles:
+        errors.append("mapa nie ma pola na spawn")
+    mines = game_map.get("mines") or []
+    mine_cells = {(item.get("x"), item.get("y")) for item in mines if isinstance(item, dict)}
+    for mine in mines:
+        tile = _cell(game_map, mine.get("x"), mine.get("y"), errors, "kopalnia")
+        if tile is not None and tile != "m":
+            errors.append("kopalnia nie stoi na znaku m")
+
+    if catalog.get("schema") != 2:
+        errors.append("catalog.schema musi być 2")
+    extra_catalog = set(catalog) - {"schema", "id", "displayName", "units", "buildings"}
+    if extra_catalog:
+        errors.append(f"catalog: nieznane pola {sorted(extra_catalog)}")
+    entries, ids = _catalog_entries(catalog, errors)
+    by_id = {item.get("id"): item for item in entries}
+
+    for place in game_map.get("placements", []):
+        if not isinstance(place, dict):
+            errors.append("złe placement")
+            continue
+        unit = place.get("unit")
+        if unit not in ids:
+            errors.append(f"mapa wskazuje nieznane id {unit}")
+        tile = _cell(game_map, place.get("x"), place.get("y"), errors, str(unit))
+        if unit == "gold-mine" or (unit in by_id and by_id[unit].get("role") == "resource"):
+            if mine_cells and (place.get("x"), place.get("y")) not in mine_cells:
+                errors.append("jednostka kopalni nie pokrywa się z kopalnią")
+        elif tile is not None and tile not in WALK:
+            errors.append(f"{unit} nie stoi na przejściu")
+
+    if paths is None:
+        errors.append("paczka schema 2 wymaga paths.json")
+    else:
+        if paths.get("schema") != 2 or not isinstance(paths.get("paths"), list):
+            errors.append("paths.json musi mieć schema 2 i listę paths")
+        extra_paths = set(paths) - {"schema", "paths"}
+        if extra_paths:
+            errors.append(f"paths: nieznane pola {sorted(extra_paths)}")
+        for path in paths.get("paths") or []:
+            for point in path.get("points") or []:
+                _cell(game_map, point.get("x"), point.get("y"), errors, f"path {path.get('id')}")
+
+    if logic.get("schema") != 2:
+        errors.append("logic.schema musi być 2 dla paczki schema 2")
+    mode = manifest.get("mode")
+    if logic.get("mode") != mode:
+        errors.append("logic.mode musi zgadzać się z manifest.mode")
+    if mode == "two-camps":
+        _check_two_camps_logic(logic, game_map, ids, by_id, errors)
+
+    textures_needed = []
+    for item in entries:
+        texture = item.get("texture")
+        if isinstance(texture, str):
+            textures_needed.append(texture)
+    for item in logic.get("shop") or []:
+        if isinstance(item, dict) and isinstance(item.get("texture"), str):
+            textures_needed.append(item["texture"])
+            if item.get("id") and not ID_RE.match(str(item.get("id"))):
+                errors.append("shop: złe id")
+    for texture in textures_needed:
+        data = file_map.get(texture)
+        if data is None:
+            errors.append(f"brak tekstury {texture}")
+            continue
+        size = png_size(data)
+        if size is None:
+            errors.append(f"{texture} nie jest PNG")
+            continue
+        if max(size) > MAX_SPRITE_SIDE:
+            errors.append(f"{texture} przekracza {MAX_SPRITE_SIDE} px")
+    preview = file_map.get("preview.png")
+    if preview is None or png_size(preview) is None:
+        errors.append("preview.png musi być PNG")
+
+    for item in entries:
+        spawn = item.get("spawn")
+        if spawn and spawn not in ids:
+            errors.append(f"{item.get('id')}: spawn wskazuje nieznane id {spawn}")
+        upgrade = item.get("upgradeTo")
+        if upgrade and upgrade not in ids:
+            errors.append(f"{item.get('id')}: upgradeTo wskazuje nieznane id {upgrade}")
+
+
+def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
+    required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop"]
+    if not _require_keys(logic, required, "logic", errors):
+        return
+    extra = set(logic) - set(required) - {"modes"}
+    if extra:
+        errors.append(f"logic schema 2: nieznane pola {sorted(extra)}")
+    verbs = logic.get("verbs")
+    if not isinstance(verbs, list):
+        errors.append("logic.verbs musi być listą")
+        verbs = []
+    unknown = [verb for verb in verbs if verb not in TWO_CAMPS_VERBS]
+    if unknown:
+        errors.append(f"nieznany czasownik {unknown[0]}")
+    if sorted(verbs) != sorted(TWO_CAMPS_VERBS) or len(verbs) != len(TWO_CAMPS_VERBS):
+        errors.append("logic two-camps musi włączać znany zamknięty zbiór czasowników")
+    if logic.get("win") not in KNOWN_WINS:
+        errors.append("nieznana reguła wygranej")
+    for field in ("life", "builders", "producers"):
+        values = logic.get(field)
+        if not isinstance(values, list) or not values:
+            errors.append(f"logic.{field} musi być niepustą listą")
+            continue
+        for item_id in values:
+            if item_id not in ids:
+                errors.append(f"logic.{field} wskazuje nieznane id {item_id}")
+    starts = game_map.get("starts") or []
+    if len(starts) != 2:
+        errors.append("mode two-camps wymaga dwóch startów")
+    placements = [item for item in game_map.get("placements", []) if isinstance(item, dict)]
+    life_ids = set(logic.get("life") or [])
+    builder_ids = set(logic.get("builders") or [])
+    producer_ids = set(logic.get("producers") or [])
+    for start in starts:
+        start_id = start.get("id")
+        here = [item for item in placements if item.get("start") == start_id or (item.get("x") == start.get("x") and item.get("y") == start.get("y"))]
+        units_here = {item.get("unit") for item in placements if item.get("start") == start_id}
+        if not (units_here & life_ids):
+            errors.append(f"{start_id}: brak budynku życia")
+        if not (units_here & builder_ids):
+            errors.append(f"{start_id}: brak budowniczego")
+    if not any(item.get("id") in producer_ids or item.get("role") == "production" for item in by_id.values()):
+        errors.append("mode two-camps wymaga co najmniej jednego producenta")
+    if not producer_ids:
+        errors.append("mode two-camps wymaga co najmniej jednego producenta")
+    economy = logic.get("economy") or {}
+    _check_number(economy.get("startingGold"), 0, 10000, "economy.startingGold", errors, integer=True)
+    _check_number(economy.get("startingLumber"), 0, 10000, "economy.startingLumber", errors, integer=True)
+    _check_number(economy.get("baseIncome"), 0, 1000, "economy.baseIncome", errors, integer=True)
+    _check_number(economy.get("baseLumber"), 0, 1000, "economy.baseLumber", errors, integer=True)
+    _check_number(economy.get("incomeInterval"), 0.1, 120, "economy.incomeInterval", errors)
+    if economy.get("incomeModel") not in ("flat", "buildings", "base-and-buildings"):
+        errors.append("nieznany model dochodu")
+    sell = logic.get("sell") or {}
+    _check_number(sell.get("goldRefund"), 0, 1, "sell.goldRefund", errors)
+    _check_number(sell.get("lockSeconds"), 0, 60, "sell.lockSeconds", errors)
+    build = logic.get("build") or {}
+    if build.get("rule") != "own-zone":
+        errors.append("nieznana reguła budowy")
+    bounty = logic.get("bounty") or {}
+    if not isinstance(bounty.get("enabled"), bool) or not isinstance(bounty.get("buildings"), bool):
+        errors.append("bounty wymaga flag enabled i buildings")
+    if not isinstance(logic.get("shop"), list):
+        errors.append("logic.shop musi być listą")
+
+
+def validate_folder(folder, check_hash=True):
+    folder = Path(folder)
+    errors = []
+    files, file_errors = collect_files(folder)
+    errors.extend(file_errors)
+    file_map = {rel: data for rel, data in files}
+    total = sum(len(data) for _, data in files)
+    if total > MAX_BYTES:
+        errors.append(f"paczka ma {total} B, limit to 32 MB")
+    for required in ("manifest.json", "map.json", "logic.json", "preview.png"):
+        if required not in file_map:
+            errors.append(f"brak pliku {required}")
+    if errors and "manifest.json" not in file_map:
+        raise PackError(errors)
+    try:
+        manifest = json.loads(file_map["manifest.json"].decode("utf-8"))
+        game_map = json.loads(file_map["map.json"].decode("utf-8")) if "map.json" in file_map else {}
+        logic = json.loads(file_map["logic.json"].decode("utf-8")) if "logic.json" in file_map else {}
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise PackError([f"nieczytelny JSON: {error}"]) from error
+    schema = _check_manifest(manifest, errors)
+    _check_allowed_files(schema, files, errors)
+    _check_map_common(game_map, manifest, errors)
+    catalog = None
+    paths = None
+    if schema >= 2:
+        if "catalog.json" in file_map:
+            try:
+                catalog = json.loads(file_map["catalog.json"].decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                errors.append("catalog.json jest nieczytelny")
+        if "paths.json" in file_map:
+            try:
+                paths = json.loads(file_map["paths.json"].decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                errors.append("paths.json jest nieczytelny")
+        _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, errors)
+    else:
+        _check_schema1(folder, manifest, game_map, logic, files, errors)
+    models = manifest.get("models") or []
+    for model in models if isinstance(models, list) else []:
+        path = model.get("path") if isinstance(model, dict) else None
+        if path and path not in file_map:
+            errors.append(f"brak pliku {path}")
+    if check_hash and "hash" in manifest:
+        computed = digest(hashed_files(folder, manifest))
+        if computed != manifest.get("hash"):
+            errors.append("hash paczki się nie zgadza")
+        if manifest.get("bytes") != total:
+            errors.append("manifest.bytes nie zgadza się z rozmiarem paczki")
+    if errors:
+        raise PackError(errors)
+    return {
+        "schema": schema,
+        "id": manifest.get("id"),
+        "mode": manifest.get("mode"),
+        "hash": manifest.get("hash"),
+        "bytes": total,
+    }
+
+
+def main(argv=None):
+    import sys
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args:
+        raise SystemExit("użycie: validate_pack.py <katalog paczki>")
+    try:
+        result = validate_folder(args[0])
+    except PackError as error:
+        for item in error.errors:
+            print(item)
+        raise SystemExit(1)
+    print(result["id"], result["schema"], result["hash"], result["bytes"])
+
+
+if __name__ == "__main__":
+    main()

@@ -2,15 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://customgamesfactory.com/schemas/map.schema.json",
   "title": "Custom Games Factory strategy map",
-  "description": "Teren izometrycznej mapy strategii. Znaki: g trawa, p ścieżka, f las, w woda, r skała, m kopalnia złota. Start stoi na trawie albo ścieżce. Kopalnia stoi na znaku m.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["schema", "width", "height", "tiles", "starts", "mines", "placements"],
-  "properties": {
-    "schema": { "type": "integer", "minimum": 1 },
-    "width": { "type": "integer", "minimum": 8, "maximum": 128 },
-    "height": { "type": "integer", "minimum": 8, "maximum": 128 },
-    "tiles": {
+  "description": "Teren izometrycznej mapy strategii. Znaki: g trawa, p ścieżka, f las, w woda, r skała, m kopalnia złota. Start stoi na trawie albo ścieżce. Schema 1 wymaga kopalń. Schema 2 dodaje strefy budowy i może pominąć kopalnie.",
+  "oneOf": [
+    { "$ref": "#/$defs/schema1" },
+    { "$ref": "#/$defs/schema2" }
+  ],
+  "$defs": {
+    "tileRows": {
       "type": "array",
       "minItems": 8,
       "maxItems": 128,
@@ -58,6 +56,77 @@
           "y": { "type": "integer", "minimum": 0 },
           "start": { "type": "string", "pattern": "^start-[1-8]$" }
         }
+      }
+    },
+    "buildZones": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["team", "x", "y", "width", "height"],
+        "properties": {
+          "team": { "type": "integer", "minimum": 1, "maximum": 8 },
+          "x": { "type": "integer", "minimum": 0 },
+          "y": { "type": "integer", "minimum": 0 },
+          "width": { "type": "integer", "minimum": 1, "maximum": 128 },
+          "height": { "type": "integer", "minimum": 1, "maximum": 128 }
+        }
+      }
+    },
+    "lanes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "from", "to"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,24}$" },
+          "from": { "type": "string", "pattern": "^start-[1-8]$" },
+          "to": { "type": "string", "pattern": "^start-[1-8]$" }
+        }
+      }
+    },
+    "schema1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "width", "height", "tiles", "starts", "mines", "placements"],
+      "properties": {
+        "schema": { "const": 1 },
+        "width": { "type": "integer", "minimum": 8, "maximum": 128 },
+        "height": { "type": "integer", "minimum": 8, "maximum": 128 },
+        "tiles": { "$ref": "#/$defs/tileRows" },
+        "starts": { "$ref": "#/$defs/starts" },
+        "mines": { "$ref": "#/$defs/mines" },
+        "placements": { "$ref": "#/$defs/placements" }
+      }
+    },
+    "schema2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "width", "height", "tiles", "starts", "placements", "buildZones"],
+      "properties": {
+        "schema": { "const": 2 },
+        "width": { "type": "integer", "minimum": 8, "maximum": 128 },
+        "height": { "type": "integer", "minimum": 8, "maximum": 128 },
+        "tiles": { "$ref": "#/$defs/tileRows" },
+        "starts": { "$ref": "#/$defs/starts" },
+        "mines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y"],
+            "properties": {
+              "x": { "type": "integer", "minimum": 0 },
+              "y": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "placements": { "$ref": "#/$defs/placements" },
+        "buildZones": { "$ref": "#/$defs/buildZones" },
+        "lanes": { "$ref": "#/$defs/lanes" }
       }
     }
   }

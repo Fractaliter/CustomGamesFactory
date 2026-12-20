@@ -1,0 +1,511 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.CGFPackValidator = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  const MAX_BYTES = 32 * 1024 * 1024;
+  const MAX_TRIS = 20000;
+  const MAX_SPRITE_SIDE = 256;
+  const SCHEMA1_FILES = new Set(["manifest.json", "map.json", "logic.json", "preview.png"]);
+  const SCHEMA2_FILES = new Set(["manifest.json", "map.json", "logic.json", "preview.png", "catalog.json", "paths.json"]);
+  const SCHEMA1_UNITS = new Set(["town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"]);
+  const SCHEMA1_VERBS = ["select", "move", "attack", "hold", "gather", "train"];
+  const TWO_CAMPS_VERBS = [
+    "select-builder", "move-builder", "build", "stop-production", "sell",
+    "income", "spawn", "march", "auto-fight", "bounty",
+  ];
+  const KNOWN_MODES = new Set(["two-camps"]);
+  const KNOWN_WINS = new Set(["eliminate-starts", "destroy-life"]);
+  const TILES = new Set(["g", "f", "p", "w", "r", "m"]);
+  const WALK = new Set(["g", "p"]);
+  const ID_RE = /^[a-z][a-z0-9-]{0,24}$/;
+  const TEXTURE_RE = /^textures\/[a-z0-9._-]+\.png$/;
+  const MODEL_RE = /^models\/[a-z0-9._-]+\.glb$/;
+  const SECRET_RE = /(api[_-]?key|secret[_-]?key|authorization|bearer\s+[a-z0-9]|sk-[a-z0-9]{10,}|AKIA[0-9A-Z]{16}|BEGIN (RSA |OPENSSH )?PRIVATE KEY)/i;
+  const FORBIDDEN_SUFFIXES = new Set([
+    ".exe", ".dll", ".so", ".dylib", ".js", ".mjs", ".cjs", ".lua", ".cs", ".py",
+    ".sh", ".bat", ".cmd", ".msi", ".wasm", ".jar", ".com", ".scr",
+  ]);
+  const CATALOG_ROLES = new Set([
+    "start", "worker", "melee", "ranged", "caster", "holy", "air", "siege",
+    "supply", "production", "tower", "resource", "support", "artillery",
+    "income", "legendary",
+  ]);
+
+  function isInt(value) {
+    return Number.isInteger(value);
+  }
+
+  function isNumber(value) {
+    return typeof value === "number" && Number.isFinite(value);
+  }
+
+  function canonical(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+    const keys = Object.keys(value).sort();
+    return "{" + keys.map((key) => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+  }
+
+  function canonicalManifest(manifest) {
+    const data = {};
+    Object.keys(manifest).forEach((key) => {
+      if (key !== "hash" && key !== "bytes") data[key] = manifest[key];
+    });
+    return new TextEncoder().encode(canonical(data));
+  }
+
+  function asBytes(data) {
+    if (data instanceof Uint8Array) return data;
+    if (typeof Buffer !== "undefined" && Buffer.isBuffer(data)) return new Uint8Array(data);
+    if (typeof data === "string") return new TextEncoder().encode(data);
+    return new Uint8Array(data);
+  }
+
+  async function digest(files) {
+    const parts = [];
+    files.slice().sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)).forEach((file) => {
+      const bytes = asBytes(file.bytes);
+      parts.push(new TextEncoder().encode(file.path), Uint8Array.of(0));
+      const lenBytes = new Uint8Array(8);
+      let n = bytes.length;
+      for (let i = 7; i >= 0; i--) {
+        lenBytes[i] = n & 0xff;
+        n = Math.floor(n / 256);
+      }
+      parts.push(lenBytes, bytes);
+    });
+    let size = 0;
+    parts.forEach((part) => {
+      size += part.length;
+    });
+    const joined = new Uint8Array(size);
+    let offset = 0;
+    parts.forEach((part) => {
+      joined.set(part, offset);
+      offset += part.length;
+    });
+    if (typeof crypto !== "undefined" && crypto.subtle) {
+      const hash = await crypto.subtle.digest("SHA-256", joined);
+      return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    const { createHash } = require("crypto");
+    return createHash("sha256").update(Buffer.from(joined)).digest("hex");
+  }
+
+  function pngSize(data) {
+    const bytes = asBytes(data);
+    if (bytes.length < 24) return null;
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    for (let i = 0; i < 8; i++) if (bytes[i] !== sig[i]) return null;
+    if (String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]) !== "IHDR") return null;
+    const width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+    const height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+    return { width: width >>> 0, height: height >>> 0 };
+  }
+
+  function hashedFiles(fileMap, manifest) {
+    const schema = manifest.schema || 1;
+    const files = [{ path: "manifest.json", bytes: canonicalManifest(manifest) }];
+    const names = ["map.json", "logic.json", "preview.png"];
+    if (schema >= 2) names.push("catalog.json", "paths.json");
+    names.forEach((name) => {
+      if (fileMap[name]) files.push({ path: name, bytes: fileMap[name] });
+    });
+    if (schema >= 2) {
+      Object.keys(fileMap).filter((name) => TEXTURE_RE.test(name)).sort().forEach((name) => {
+        files.push({ path: name, bytes: fileMap[name] });
+      });
+    }
+    Object.keys(fileMap).filter((name) => MODEL_RE.test(name)).sort().forEach((name) => {
+      files.push({ path: name, bytes: fileMap[name] });
+    });
+    return files;
+  }
+
+  function requireKeys(obj, keys, label, errors) {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+      errors.push(label + " musi być obiektem");
+      return false;
+    }
+    const missing = keys.filter((key) => !(key in obj));
+    if (missing.length) {
+      errors.push(label + ": brak pól " + missing.join(","));
+      return false;
+    }
+    return true;
+  }
+
+  function checkNumber(value, minimum, maximum, label, errors, integer) {
+    const ok = integer ? isInt(value) : isNumber(value);
+    if (!ok || value < minimum || value > maximum) errors.push(label + " poza budżetem");
+  }
+
+  function cell(gameMap, x, y, errors, label) {
+    if (!isInt(x) || !isInt(y) || x < 0 || y < 0 || x >= gameMap.width || y >= gameMap.height) {
+      errors.push(label + ": komórka poza mapą " + x + "," + y);
+      return null;
+    }
+    const row = (gameMap.tiles || [])[y];
+    if (typeof row !== "string" || x >= row.length) {
+      errors.push(label + ": brak kafelka " + x + "," + y);
+      return null;
+    }
+    return row[x];
+  }
+
+  function checkManifest(manifest, errors) {
+    if (!requireKeys(manifest, ["schema", "id", "displayName", "author", "view", "license", "kind", "players", "preview", "hash", "bytes"], "manifest", errors)) {
+      return 1;
+    }
+    const allowed = new Set(["schema", "id", "displayName", "author", "view", "license", "kind", "mode", "players", "preview", "hash", "bytes", "models"]);
+    Object.keys(manifest).forEach((key) => {
+      if (!allowed.has(key)) errors.push("manifest: nieznane pole " + key);
+    });
+    let schema = manifest.schema;
+    if (schema !== 1 && schema !== 2) {
+      errors.push("manifest.schema musi być 1 albo 2");
+      schema = 1;
+    }
+    if (typeof manifest.id !== "string" || !ID_RE.test(manifest.id)) errors.push("manifest.id jest niepoprawne");
+    if (manifest.view !== "action3d" && manifest.view !== "isometric") errors.push("manifest.view musi być action3d albo isometric");
+    if (manifest.kind !== "strategy") errors.push("manifest.kind musi być strategy");
+    if (manifest.preview !== "preview.png") errors.push("manifest.preview musi być preview.png");
+    if (!isInt(manifest.players) || manifest.players < 2 || manifest.players > 8) errors.push("manifest.players musi być od 2 do 8");
+    if (typeof manifest.hash !== "string" || !/^[a-f0-9]{64}$/.test(manifest.hash)) errors.push("manifest.hash musi być SHA-256");
+    if (!isInt(manifest.bytes) || manifest.bytes < 1 || manifest.bytes > MAX_BYTES) errors.push("manifest.bytes poza limitem 32 MB");
+    if (schema >= 2) {
+      if (typeof manifest.mode !== "string" || !ID_RE.test(manifest.mode)) errors.push("schema 2 wymaga pola mode");
+      else if (!KNOWN_MODES.has(manifest.mode)) errors.push("nieznany mode " + manifest.mode);
+      if (manifest.mode === "two-camps" && manifest.players !== 2) errors.push("mode two-camps wymaga 2 graczy");
+    }
+    (manifest.models || []).forEach((model) => {
+      if (!model || !MODEL_RE.test(String(model.path || ""))) errors.push("manifest.models ma złą ścieżkę");
+      else if (!isInt(model.tris) || model.tris < 1 || model.tris > MAX_TRIS) errors.push(model.path + ": tris poza limitem");
+    });
+    return schema;
+  }
+
+  function checkMapCommon(gameMap, manifest, errors) {
+    if (!requireKeys(gameMap, ["schema", "width", "height", "tiles", "starts", "placements"], "map", errors)) return;
+    if (!isInt(gameMap.width) || !isInt(gameMap.height) || gameMap.width < 8 || gameMap.width > 128 || gameMap.height < 8 || gameMap.height > 128) {
+      errors.push("map: zły rozmiar");
+      return;
+    }
+    if (!Array.isArray(gameMap.tiles) || gameMap.tiles.length !== gameMap.height) {
+      errors.push("map: wysokość terenu się nie zgadza");
+      return;
+    }
+    gameMap.tiles.forEach((row) => {
+      if (typeof row !== "string" || row.length !== gameMap.width || [...row].some((tile) => !TILES.has(tile))) {
+        errors.push("map: zły wiersz terenu");
+      }
+    });
+    const starts = Array.isArray(gameMap.starts) ? gameMap.starts : [];
+    if (starts.length !== manifest.players || starts.length < 2) errors.push("map: liczba startów musi równać się liczbie graczy");
+    const seen = new Set();
+    starts.forEach((start) => {
+      const tile = cell(gameMap, start.x, start.y, errors, "start " + start.id);
+      if (tile && !WALK.has(tile)) errors.push("start " + start.id + " nie stoi na przejściu");
+      const key = start.x + "," + start.y;
+      if (seen.has(key)) errors.push("dwa starty na jednej komórce");
+      seen.add(key);
+    });
+  }
+
+  function checkSchema1(gameMap, logic, fileMap, errors) {
+    if (gameMap.schema !== 1) errors.push("map.schema musi być 1 dla paczki schema 1");
+    const mines = Array.isArray(gameMap.mines) ? gameMap.mines : [];
+    if (!mines.length) errors.push("map schema 1 wymaga kopalń");
+    const mineCells = new Set(mines.map((mine) => mine.x + "," + mine.y));
+    mines.forEach((mine) => {
+      const tile = cell(gameMap, mine.x, mine.y, errors, "kopalnia");
+      if (tile && tile !== "m") errors.push("kopalnia nie stoi na znaku m");
+    });
+    const halls = new Set((gameMap.placements || []).filter((item) => item.unit === "town-hall").map((item) => item.start));
+    const starts = new Set((gameMap.starts || []).map((item) => item.id));
+    if (halls.size !== starts.size || [...starts].some((id) => !halls.has(id))) errors.push("każdy start musi mieć ratusz");
+    (gameMap.placements || []).forEach((place) => {
+      if (!SCHEMA1_UNITS.has(place.unit)) errors.push("nieznana jednostka " + place.unit);
+      const tile = cell(gameMap, place.x, place.y, errors, String(place.unit));
+      if (place.unit === "gold-mine") {
+        if (!mineCells.has(place.x + "," + place.y)) errors.push("jednostka kopalni nie pokrywa się z kopalnią");
+      } else if (tile && !WALK.has(tile)) {
+        errors.push(place.unit + " nie stoi na przejściu");
+      }
+    });
+    if (!requireKeys(logic, ["schema", "verbs", "units", "win"], "logic", errors)) return;
+    if (logic.schema !== 1) errors.push("logic.schema musi być 1 dla paczki schema 1");
+    if (JSON.stringify(logic.verbs) !== JSON.stringify(SCHEMA1_VERBS) || logic.win !== "eliminate-starts") {
+      errors.push("logika schema 1 musi być zamkniętym zbiorem strategii");
+    }
+    (logic.units || []).forEach((unit) => {
+      if (!SCHEMA1_UNITS.has(unit)) errors.push("logika wskazuje jednostkę spoza katalogu");
+    });
+    if (fileMap["catalog.json"] || fileMap["paths.json"] || Object.keys(fileMap).some((name) => name.startsWith("textures/"))) {
+      errors.push("paczka schema 1 nie może nieść catalog, paths ani textures");
+    }
+  }
+
+  function catalogEntries(catalog, errors) {
+    const entries = [];
+    const ids = new Set();
+    ["units", "buildings"].forEach((group) => {
+      const items = catalog[group];
+      if (!Array.isArray(items) || !items.length) {
+        errors.push("catalog." + group + " musi być niepustą listą");
+        return;
+      }
+      if (items.length > 32) errors.push("catalog." + group + " przekracza limit typów");
+      items.forEach((item) => {
+        if (!item || typeof item.id !== "string" || !ID_RE.test(item.id)) {
+          errors.push("catalog." + group + ": złe id");
+          return;
+        }
+        if (ids.has(item.id)) errors.push("powtórzone id katalogu " + item.id);
+        ids.add(item.id);
+        entries.push(item);
+        requireKeys(item, [
+          "id", "label", "role", "texture", "hp", "damage", "range", "attackPeriod",
+          "mobile", "canAttack", "ranged", "size", "life", "cost", "lumber", "spawn",
+          "spawnPeriod", "buildTime", "projectileSpeed", "bounty", "income", "air",
+        ], "catalog " + item.id, errors);
+        if (!CATALOG_ROLES.has(item.role)) errors.push(item.id + ": nieznana rola");
+        if (typeof item.texture !== "string" || !TEXTURE_RE.test(item.texture)) errors.push(item.id + ": zła tekstura");
+        checkNumber(item.hp, 0, 10000, item.id + ".hp", errors, true);
+        checkNumber(item.cost, 0, 10000, item.id + ".cost", errors, true);
+        checkNumber(item.lumber, 0, 10000, item.id + ".lumber", errors, true);
+        checkNumber(item.bounty, 0, 1000, item.id + ".bounty", errors, true);
+        checkNumber(item.income, 0, 1000, item.id + ".income", errors, false);
+        checkNumber(item.spawnPeriod, 0, 600, item.id + ".spawnPeriod", errors, false);
+        checkNumber(item.damage, 0, 1000, item.id + ".damage", errors, false);
+      });
+    });
+    return { entries, ids };
+  }
+
+  function checkTwoCampsLogic(logic, gameMap, ids, byId, errors) {
+    const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop"];
+    if (!requireKeys(logic, required, "logic", errors)) return;
+    const verbs = Array.isArray(logic.verbs) ? logic.verbs : [];
+    const unknown = verbs.find((verb) => !TWO_CAMPS_VERBS.includes(verb));
+    if (unknown) errors.push("nieznany czasownik " + unknown);
+    if (verbs.length !== TWO_CAMPS_VERBS.length || TWO_CAMPS_VERBS.some((verb) => !verbs.includes(verb))) {
+      errors.push("logic two-camps musi włączać znany zamknięty zbiór czasowników");
+    }
+    if (!KNOWN_WINS.has(logic.win)) errors.push("nieznana reguła wygranej");
+    ["life", "builders", "producers"].forEach((field) => {
+      const values = logic[field];
+      if (!Array.isArray(values) || !values.length) {
+        errors.push("logic." + field + " musi być niepustą listą");
+        return;
+      }
+      values.forEach((itemId) => {
+        if (!ids.has(itemId)) errors.push("logic." + field + " wskazuje nieznane id " + itemId);
+      });
+    });
+    const starts = gameMap.starts || [];
+    if (starts.length !== 2) errors.push("mode two-camps wymaga dwóch startów");
+    const placements = gameMap.placements || [];
+    const lifeIds = new Set(logic.life || []);
+    const builderIds = new Set(logic.builders || []);
+    starts.forEach((start) => {
+      const unitsHere = new Set(placements.filter((item) => item.start === start.id).map((item) => item.unit));
+      if (![...unitsHere].some((id) => lifeIds.has(id))) errors.push(start.id + ": brak budynku życia");
+      if (![...unitsHere].some((id) => builderIds.has(id))) errors.push(start.id + ": brak budowniczego");
+    });
+    const producerIds = new Set(logic.producers || []);
+    if (!Object.keys(byId).some((id) => producerIds.has(id) || byId[id].role === "production")) {
+      errors.push("mode two-camps wymaga co najmniej jednego producenta");
+    }
+    const economy = logic.economy || {};
+    checkNumber(economy.startingGold, 0, 10000, "economy.startingGold", errors, true);
+    checkNumber(economy.startingLumber, 0, 10000, "economy.startingLumber", errors, true);
+    checkNumber(economy.baseIncome, 0, 1000, "economy.baseIncome", errors, true);
+    checkNumber(economy.baseLumber, 0, 1000, "economy.baseLumber", errors, true);
+    checkNumber(economy.incomeInterval, 0.1, 120, "economy.incomeInterval", errors, false);
+    if (!["flat", "buildings", "base-and-buildings"].includes(economy.incomeModel)) errors.push("nieznany model dochodu");
+    const sell = logic.sell || {};
+    checkNumber(sell.goldRefund, 0, 1, "sell.goldRefund", errors, false);
+    checkNumber(sell.lockSeconds, 0, 60, "sell.lockSeconds", errors, false);
+    if (!logic.build || logic.build.rule !== "own-zone") errors.push("nieznana reguła budowy");
+    if (!logic.bounty || typeof logic.bounty.enabled !== "boolean" || typeof logic.bounty.buildings !== "boolean") {
+      errors.push("bounty wymaga flag enabled i buildings");
+    }
+    if (!Array.isArray(logic.shop)) errors.push("logic.shop musi być listą");
+  }
+
+  function checkSchema2(manifest, gameMap, logic, catalog, paths, fileMap, errors) {
+    if (!fileMap["catalog.json"]) errors.push("paczka schema 2 wymaga catalog.json");
+    if (!fileMap["paths.json"]) errors.push("paczka schema 2 wymaga paths.json");
+    if (!catalog) return;
+    if (gameMap.schema !== 2) errors.push("map.schema musi być 2 dla paczki schema 2");
+    const zones = Array.isArray(gameMap.buildZones) ? gameMap.buildZones : [];
+    if (zones.length < 2) errors.push("schema 2 wymaga stref budowy");
+    const teams = new Set((gameMap.starts || []).map((start) => start.team));
+    const zoneTeams = new Set();
+    let walkable = false;
+    zones.forEach((zone) => {
+      zoneTeams.add(zone.team);
+      for (let yy = zone.y; yy < zone.y + zone.height; yy++) {
+        for (let xx = zone.x; xx < zone.x + zone.width; xx++) {
+          const tile = cell(gameMap, xx, yy, errors, "strefa budowy");
+          if (WALK.has(tile)) walkable = true;
+        }
+      }
+    });
+    [...teams].forEach((team) => {
+      if (!zoneTeams.has(team)) errors.push("każda drużyna musi mieć strefę budowy");
+    });
+    if (zones.length && !walkable) errors.push("strefy budowy nie mają pola na budynek");
+    const spawnTiles = (gameMap.tiles || []).some((row) => typeof row === "string" && [...row].some((tile) => WALK.has(tile)));
+    if (!spawnTiles) errors.push("mapa nie ma pola na spawn");
+    const mines = gameMap.mines || [];
+    const mineCells = new Set(mines.map((mine) => mine.x + "," + mine.y));
+    mines.forEach((mine) => {
+      const tile = cell(gameMap, mine.x, mine.y, errors, "kopalnia");
+      if (tile && tile !== "m") errors.push("kopalnia nie stoi na znaku m");
+    });
+    if (catalog.schema !== 2) errors.push("catalog.schema musi być 2");
+    const packed = catalogEntries(catalog, errors);
+    const byId = {};
+    packed.entries.forEach((item) => {
+      byId[item.id] = item;
+    });
+    (gameMap.placements || []).forEach((place) => {
+      if (!packed.ids.has(place.unit)) errors.push("mapa wskazuje nieznane id " + place.unit);
+      const tile = cell(gameMap, place.x, place.y, errors, String(place.unit));
+      const role = byId[place.unit] && byId[place.unit].role;
+      if (place.unit === "gold-mine" || role === "resource") {
+        if (mineCells.size && !mineCells.has(place.x + "," + place.y)) errors.push("jednostka kopalni nie pokrywa się z kopalnią");
+      } else if (tile && !WALK.has(tile)) {
+        errors.push(place.unit + " nie stoi na przejściu");
+      }
+    });
+    if (!paths || paths.schema !== 2 || !Array.isArray(paths.paths)) errors.push("paths.json musi mieć schema 2 i listę paths");
+    else {
+      paths.paths.forEach((path) => {
+        (path.points || []).forEach((point) => cell(gameMap, point.x, point.y, errors, "path " + path.id));
+      });
+    }
+    if (logic.schema !== 2) errors.push("logic.schema musi być 2 dla paczki schema 2");
+    if (logic.mode !== manifest.mode) errors.push("logic.mode musi zgadzać się z manifest.mode");
+    if (manifest.mode === "two-camps") checkTwoCampsLogic(logic, gameMap, packed.ids, byId, errors);
+    const texturesNeeded = packed.entries.map((item) => item.texture).filter(Boolean);
+    (logic.shop || []).forEach((item) => {
+      if (item && item.texture) texturesNeeded.push(item.texture);
+    });
+    texturesNeeded.forEach((texture) => {
+      const data = fileMap[texture];
+      if (!data) {
+        errors.push("brak tekstury " + texture);
+        return;
+      }
+      const size = pngSize(data);
+      if (!size) errors.push(texture + " nie jest PNG");
+      else if (Math.max(size.width, size.height) > MAX_SPRITE_SIDE) errors.push(texture + " przekracza " + MAX_SPRITE_SIDE + " px");
+    });
+    if (!fileMap["preview.png"] || !pngSize(fileMap["preview.png"])) errors.push("preview.png musi być PNG");
+    packed.entries.forEach((item) => {
+      if (item.spawn && !packed.ids.has(item.spawn)) errors.push(item.id + ": spawn wskazuje nieznane id " + item.spawn);
+      if (item.upgradeTo && !packed.ids.has(item.upgradeTo)) errors.push(item.id + ": upgradeTo wskazuje nieznane id " + item.upgradeTo);
+    });
+  }
+
+  async function validatePack(fileMap, options) {
+    const checkHash = !options || options.checkHash !== false;
+    const errors = [];
+    const files = Object.keys(fileMap).map((path) => ({ path, bytes: asBytes(fileMap[path]) }));
+    let total = 0;
+    files.forEach((file) => {
+      total += file.bytes.length;
+      if (file.path.includes("..") || file.path.startsWith("/") || file.path.includes("\\")) errors.push("niedozwolona ścieżka " + file.path);
+      const suffix = file.path.slice(file.path.lastIndexOf(".")).toLowerCase();
+      if (FORBIDDEN_SUFFIXES.has(suffix)) errors.push("plik wykonywalny albo skrypt: " + file.path);
+      if (file.path.endsWith(".json") && SECRET_RE.test(new TextDecoder().decode(file.bytes))) {
+        errors.push(file.path + ": wygląda na klucz API albo sekret");
+      }
+    });
+    if (total > MAX_BYTES) errors.push("paczka ma " + total + " B, limit to 32 MB");
+    ["manifest.json", "map.json", "logic.json", "preview.png"].forEach((name) => {
+      if (!fileMap[name]) errors.push("brak pliku " + name);
+    });
+    if (!fileMap["manifest.json"]) return { ok: false, errors };
+    let manifest;
+    let gameMap;
+    let logic;
+    try {
+      manifest = JSON.parse(new TextDecoder().decode(asBytes(fileMap["manifest.json"])));
+      gameMap = fileMap["map.json"] ? JSON.parse(new TextDecoder().decode(asBytes(fileMap["map.json"]))) : {};
+      logic = fileMap["logic.json"] ? JSON.parse(new TextDecoder().decode(asBytes(fileMap["logic.json"]))) : {};
+    } catch (error) {
+      return { ok: false, errors: ["nieczytelny JSON: " + error.message] };
+    }
+    const schema = checkManifest(manifest, errors);
+    const allowedRoot = schema >= 2 ? SCHEMA2_FILES : SCHEMA1_FILES;
+    files.forEach((file) => {
+      if (allowedRoot.has(file.path) || MODEL_RE.test(file.path) || (schema >= 2 && TEXTURE_RE.test(file.path))) return;
+      errors.push("niedozwolony plik " + file.path);
+    });
+    checkMapCommon(gameMap, manifest, errors);
+    if (schema >= 2) {
+      let catalog = null;
+      let paths = null;
+      try {
+        if (fileMap["catalog.json"]) catalog = JSON.parse(new TextDecoder().decode(asBytes(fileMap["catalog.json"])));
+      } catch (error) {
+        errors.push("catalog.json jest nieczytelny");
+      }
+      try {
+        if (fileMap["paths.json"]) paths = JSON.parse(new TextDecoder().decode(asBytes(fileMap["paths.json"])));
+      } catch (error) {
+        errors.push("paths.json jest nieczytelny");
+      }
+      checkSchema2(manifest, gameMap, logic, catalog, paths, fileMap, errors);
+    } else {
+      checkSchema1(gameMap, logic, fileMap, errors);
+    }
+    (manifest.models || []).forEach((model) => {
+      if (model && model.path && !fileMap[model.path]) errors.push("brak pliku " + model.path);
+    });
+    if (checkHash && manifest.hash) {
+      const computed = await digest(hashedFiles(fileMap, manifest));
+      if (computed !== manifest.hash) errors.push("hash paczki się nie zgadza");
+      if (manifest.bytes !== total) errors.push("manifest.bytes nie zgadza się z rozmiarem paczki");
+    }
+    return {
+      ok: errors.length === 0,
+      errors,
+      schema,
+      id: manifest.id,
+      mode: manifest.mode,
+      hash: manifest.hash,
+      bytes: total,
+    };
+  }
+
+  function readFolder(folder) {
+    const fs = require("fs");
+    const path = require("path");
+    const fileMap = {};
+    function walk(dir, prefix) {
+      fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+        const rel = prefix ? prefix + "/" + entry.name : entry.name;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full, rel);
+        else fileMap[rel] = fs.readFileSync(full);
+      });
+    }
+    walk(folder, "");
+    return fileMap;
+  }
+
+  return {
+    validatePack,
+    readFolder,
+    digest,
+    hashedFiles,
+    canonicalManifest,
+    TWO_CAMPS_VERBS,
+  };
+});
