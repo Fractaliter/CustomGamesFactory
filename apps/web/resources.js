@@ -31,6 +31,7 @@
     { id: "warsztat", name: "Warsztat", note: "Budynek", file: "warsztat.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "baszta", name: "Baszta", note: "Budynek", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "builder", name: "Chłop", note: "Budowniczy", file: "builder.png", previewClip: "walk", clips: BUILDER_CLIPS },
+    { id: "budowniczy", name: "Budowniczy", note: "Budowniczy", file: "budowniczy.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "warrior", name: "Piechur", note: "Wojownik", file: "warrior.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "archer", name: "Łucznik", note: "Strzelec", file: "archer.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "miotacz", name: "Miotacz", note: "Jednostka", file: "miotacz.png", previewClip: "walk", clips: UNIT_CLIPS },
@@ -39,16 +40,22 @@
     { id: "zaklinacz", name: "Zaklinacz", note: "Jednostka", file: "zaklinacz.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "tree", name: "Drzewo", note: "Dekoracja mapy", file: "tree.png" },
     { id: "wand", name: "Różdżka", note: "Broń budowniczego", file: "wand.png", square: true },
-    { id: "straznica", name: "Strażnica", note: "Wieża", file: "straznica.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "lucznicza", name: "Łucznicza", note: "Wieża", file: "lucznicza.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "magiczna", name: "Magiczna", note: "Wieża", file: "magiczna.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "lodowa", name: "Lodowa", note: "Wieża", file: "lodowa.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "ogniowa", name: "Ogniowa", note: "Wieża", file: "ogniowa.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "kamienna", name: "Kamienna", note: "Wieża", file: "kamienna.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "gromowa", name: "Gromowa", note: "Wieża", file: "gromowa.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "jadowa", name: "Jadowa", note: "Wieża", file: "jadowa.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "obleznicza", name: "Oblężnicza", note: "Wieża", file: "obleznicza.png", folder: "tower-defense", map: "Tower Defense", square: true },
-    { id: "swieta", name: "Święta", note: "Wieża", file: "swieta.png", folder: "tower-defense", map: "Tower Defense", square: true },
+    { id: "straznica", name: "Strażnica", note: "Wieża", file: "straznica.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "lucznicza", name: "Łucznicza", note: "Wieża", file: "lucznicza.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "magiczna", name: "Magiczna", note: "Wieża", file: "magiczna.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "lodowa", name: "Lodowa", note: "Wieża", file: "lodowa.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "ogniowa", name: "Ogniowa", note: "Wieża", file: "ogniowa.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "kamienna", name: "Kamienna", note: "Wieża", file: "kamienna.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "gromowa", name: "Gromowa", note: "Wieża", file: "gromowa.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "jadowa", name: "Jadowa", note: "Wieża", file: "jadowa.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "obleznicza", name: "Oblężnicza", note: "Wieża", file: "obleznicza.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "swieta", name: "Święta", note: "Wieża", file: "swieta.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-budowniczy", name: "Budowniczy Aniołów", note: "Budowniczy", file: "aniol-budowniczy.png", folder: "rts", map: "RTS", previewClip: "walk", clips: BUILDER_CLIPS },
+    { id: "demon-budowniczy", name: "Budowniczy Demonów", note: "Budowniczy", file: "demon-budowniczy.png", folder: "rts", map: "RTS", previewClip: "walk", clips: BUILDER_CLIPS },
+    { id: "aniol-ratusz", name: "Ratusz Aniołów", note: "Zamek startu", file: "aniol-ratusz.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-ratusz", name: "Ratusz Demonów", note: "Zamek startu", file: "demon-ratusz.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "dom", name: "Dom", note: "Budynek", file: "dom.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "rts-gold-mine", name: "Kopalnia RTS", note: "Budynek", file: "gold-mine.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
   ];
   const PAGE_SIZE = 8;
   const TYPE_LABELS = {
@@ -89,9 +96,22 @@
     return sprite.map || "Dwa obozy";
   }
 
+  function sheetStem(sprite) {
+    return String(sprite.file || "").replace(/\.png$/i, "");
+  }
+
   function sheetUrl(sprite, clip) {
-    if (spriteFolder(sprite) === "two-camps") return "/sprites/two-camps/" + sprite.id + "-" + clip + ".png";
-    return "/sprites/" + spriteFolder(sprite) + "/" + sprite.id + "-" + clip + ".png";
+    if (spriteFolder(sprite) === "two-camps") return "/sprites/two-camps/" + sheetStem(sprite) + "-" + clip + ".png";
+    return "/sprites/" + spriteFolder(sprite) + "/" + sheetStem(sprite) + "-" + clip + ".png";
+  }
+
+  function frameSize(sprite) {
+    if (sprite.square) return { w: 64, h: 64 };
+    return { w: 48, h: 64 };
+  }
+
+  function animScale(className) {
+    return String(className || "").includes("resources-sprite-hero") ? 4 : 2;
   }
 
   function stillSprite(sprite, className) {
@@ -110,16 +130,22 @@
     view.dataset.sprite = sprite.id;
     view.dataset.clip = clip;
     view.dataset.frames = String(spec.frames);
-    view.dataset.sheet = sprite.id + "-" + clip + ".png";
+    view.dataset.sheet = sheetStem(sprite) + "-" + clip + ".png";
     if (sprite.square) view.dataset.square = "1";
     const frames = spec.frames;
+    const size = frameSize(sprite);
+    const scale = animScale(className);
+    const frameW = size.w * scale;
+    const frameH = size.h * scale;
+    view.style.boxSizing = "content-box";
+    view.style.width = frameW + "px";
+    view.style.height = frameH + "px";
     view.style.backgroundImage = 'url("' + sheetUrl(sprite, clip) + '")';
     view.style.backgroundRepeat = "no-repeat";
-    view.style.backgroundSize = frames * 100 + "% 100%";
+    view.style.backgroundSize = frames * frameW + "px " + frameH + "px";
     let frame = 0;
     function paint() {
-      const x = frames <= 1 ? 0 : (frame / (frames - 1)) * 100;
-      view.style.backgroundPosition = x + "% 0%";
+      view.style.backgroundPosition = -(frame * frameW) + "px 0px";
       view.dataset.frame = String(frame);
     }
     paint();
@@ -676,7 +702,10 @@
     wrap.append(el("h1", "", sprite.name));
     wrap.append(el("p", "muted", sprite.note + ". Sprite 2D mapy " + spriteMapName(sprite) + "."));
     if (sprite.id === "builder") {
-      wrap.append(el("p", "muted", "W meczu Chłop jest modelem 3D. Tutaj animują się arkusze sprite'ów."));
+      wrap.append(el("p", "muted", "Chłop kopie arkuszem górnika. Tutaj animują się chód, atak i kopanie."));
+    }
+    if (sprite.id === "budowniczy") {
+      wrap.append(el("p", "muted", "Budowniczy startu Dwa obozy. Tutaj animują się chód i atak."));
     }
     if (sprite.clips) {
       const clips = el("div", "resources-sprite-clips");

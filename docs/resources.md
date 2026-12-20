@@ -1,6 +1,6 @@
 # Zasoby
 
-Ustalone 19 grudnia 2026, Europe/Warsaw. Sprite'y mapy Dwa obozy i prywatny upload gracza: 20 grudnia 2026. Filtry, paginacja i pełna półka sprite'ów Dwa obozy: 20 grudnia 2026. Animacje arkuszy na `/resources`: 20 grudnia 2026. Kopanie Chłopa na `/resources`: 20 grudnia 2026. Poprawione arkusze chodu, bezczynności i pracy: 20 grudnia 2026. Wieże Tower Defense na `/resources`: 20 grudnia 2026.
+Ustalone 19 grudnia 2026, Europe/Warsaw. Sprite'y mapy Dwa obozy i prywatny upload gracza: 20 grudnia 2026. Filtry, paginacja i pełna półka sprite'ów Dwa obozy: 20 grudnia 2026. Animacje arkuszy na `/resources`: 20 grudnia 2026. Kopanie Chłopa na `/resources`: 20 grudnia 2026. Poprawione arkusze chodu, bezczynności i pracy: 20 grudnia 2026. Wieże Tower Defense na `/resources`: 20 grudnia 2026. Nowe arkusze z CGFClient `main` `1801bb8183d701b8b6c53246b0f3ec682541ecd3`, Budowniczy, wieże Tower Defense i sprite'y RTS: 20 grudnia 2026.
 
 Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Etykieta w menu zostaje po polsku: **Zasoby**. Nie ma adresu `/zasoby`.
 
@@ -37,6 +37,7 @@ Oficjalne sprite'y fabryki leżą w `apps/web/sprites/two-camps/`, pod adresami 
 | `warsztat.png` | Warsztat | budynek |
 | `baszta.png` | Baszta | budynek |
 | `builder.png` | Chłop | budowniczy |
+| `budowniczy.png` | Budowniczy | budowniczy startu |
 | `warrior.png` | Piechur | wojownik |
 | `archer.png` | Łucznik | strzelec |
 | `miotacz.png` | Miotacz | jednostka |
@@ -48,13 +49,13 @@ Oficjalne sprite'y fabryki leżą w `apps/web/sprites/two-camps/`, pod adresami 
 
 Ratusz, Chłop, Piechur, Łucznik, Kopalnia i Drzewo są w tym samym izometrycznym stylu co wcześniejsze budynki. To oryginalna grafika fabryki. Oficjalna paczka `two-camps` na dystrybucji paczek i manifest klienta w `/download/client.json` zostają bez zmian.
 
-Arkusze animacji leżą obok klatek: `/sprites/two-camps/builder-walk.png` i dalej. Jednostki mają chód (4 klatki) i atak (3 klatki): Chłop, Piechur, Łucznik, Zaklinacz, Świetlisty, Skrzydlak, Miotacz. Chłop ma też kopanie (4 klatki, `/sprites/two-camps/builder-mine.png`). Budynki mają bezczynność i pracę (po 4 klatki): Ratusz, Farma, Koszary, Strzelnica, Krąg Magów, Sanktuarium, Gniazdo, Warsztat, Baszta, Kopalnia. Drzewo i Różdżka zostają klatką. Na karcie półki jednostka idzie, budynek stoi w bezczynności. Strona `/resources/sprites/{id}` pokazuje wszystkie klipy tej postaci. W meczu Chłop jest modelem 3D; półka i tak odtwarza arkusze `builder-walk`, `builder-attack` i `builder-mine`. Źródło arkuszy chodu, bezczynności i pracy: CGFClient, gałąź `cursor/dwa-obozy-sprite-anims-4a58`, commit `1171b10`. Te same arkusze chodu, bezczynności i pracy oraz arkusz kopania: CGFClient, gałąź `cursor/dwa-obozy-miner-anims-4a58`, commit `fd0633a`. Klatki chodu trzymają nogi przy tułowiu. Klatki budynków trzymają podstawę w tym samym rzędzie. Źródło arkuszy ataku: CGFClient, commit `2d3f823`. Klatka uderzenia trzyma tułów i nogi jako jedno ciało, w klatce 48×64. Etykiety typów zostają zwykłe, na przykład Budynek i Budowniczy.
+Arkusze animacji leżą obok klatek: `/sprites/two-camps/builder-walk.png` i dalej. Jednostki mają chód (4 klatki) i atak (3 klatki): Chłop, Budowniczy, Piechur, Łucznik, Zaklinacz, Świetlisty, Skrzydlak, Miotacz. Chłop ma też kopanie (4 klatki, `/sprites/two-camps/builder-mine.png`). Budynki mają bezczynność i pracę (po 4 klatki): Ratusz, Farma, Koszary, Strzelnica, Krąg Magów, Sanktuarium, Gniazdo, Warsztat, Baszta, Kopalnia. Drzewo i Różdżka zostają klatką. Na karcie półki jednostka idzie, budynek stoi w bezczynności. Strona `/resources/sprites/{id}` pokazuje wszystkie klipy tej postaci. Źródło arkuszy: CGFClient `main` `1801bb8183d701b8b6c53246b0f3ec682541ecd3`. Klatki chodu trzymają nogi przy tułowiu. Klatki budynków trzymają podstawę w tym samym rzędzie. Odtwarzacz ustawia arkusz w pełnych pikselach klatki, bez przesuwania kadru o ułamek piksela. Ramka 1 px zostaje na zewnątrz, więc widać całą klatkę, łącznie ze stopami, kilofem i podstawą budynku. Etykiety typów zostają zwykłe, na przykład Budynek i Budowniczy.
 
 ## Sprite'y 2D wież Tower Defense
 
-Półka oficjalna fabryki `packages/official-maps/tower-defense/` zostaje przy starszej paczce ze ścieżkami (hash `0d7a06ed006db03c1f4b0491ba55f94e62ddc021ec1bbaf8144e6ab80d5adf31`, mapa 48×28). Aktualny CGFClient `main` po scaleniu `d5b9ab3049c4d445d144758149b998482be2af0e` ma paczkę labiryntu 42×34. Lista wież na `/resources` pochodzi z katalogu tej paczki klienta. Pliki PNG wież są te same w obu paczkach.
+Półka oficjalna fabryki `packages/official-maps/tower-defense/` zostaje przy starszej paczce ze ścieżkami (hash `0d7a06ed006db03c1f4b0491ba55f94e62ddc021ec1bbaf8144e6ab80d5adf31`, mapa 48×28). CGFClient `main` `1801bb8183d701b8b6c53246b0f3ec682541ecd3` ma paczkę labiryntu 42×34. Lista wież na `/resources` pochodzi z katalogu tej paczki klienta. Klatki wież są te same. Arkusze bezczynności i pracy pochodzą z klienta.
 
-Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresami `/sprites/tower-defense/straznica.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Etykieta typu to **Wieża**. Wieże nie mają arkuszy animacji i zostają klatką 64×64.
+Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresami `/sprites/tower-defense/straznica.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Etykieta typu to **Wieża**. Wieże mają bezczynność i pracę (po 4 klatki, 64×64).
 
 | Plik | Nazwa | Rola |
 |------|--------|------|
@@ -68,6 +69,21 @@ Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresam
 | `jadowa.png` | Jadowa | wieża |
 | `obleznicza.png` | Oblężnicza | wieża |
 | `swieta.png` | Święta | wieża |
+
+## Sprite'y 2D mapy RTS
+
+Półka pokazuje sprite'y RTS, które nie są kopią kart Dwa obozy. Wspólne jednostki i budynki RTS korzystają z tych samych arkuszy co Dwa obozy. Osobne karty RTS leżą w `apps/web/sprites/rts/`.
+
+| Plik | Nazwa | Klipy |
+|------|--------|------|
+| `aniol-budowniczy.png` | Budowniczy Aniołów | chód, atak, kopanie |
+| `demon-budowniczy.png` | Budowniczy Demonów | chód, atak, kopanie |
+| `aniol-ratusz.png` | Ratusz Aniołów | bezczynność, praca |
+| `demon-ratusz.png` | Ratusz Demonów | bezczynność, praca |
+| `dom.png` | Dom | bezczynność, praca |
+| `gold-mine.png` | Kopalnia RTS | bezczynność, praca |
+
+Karta Kopalnia RTS ma identyfikator `rts-gold-mine`, żeby nie zderzyć się z Kopalnią Dwa obozy. Źródło: CGFClient `main` `1801bb8183d701b8b6c53246b0f3ec682541ecd3`.
 
 ## Co jest na półce modeli
 

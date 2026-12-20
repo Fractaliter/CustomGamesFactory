@@ -272,11 +272,12 @@ describe("factory resources page", () => {
     const env = createDom();
     await renderSignedIn(env);
     const api = env.windowObj.CGFResources;
-    assert.equal(api.SPRITES.length, 29);
+    assert.equal(api.SPRITES.length, 36);
     assert.equal(api.SPRITES.some((item) => item.id === "farm"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "gold-mine"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "tree"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "builder"), true);
+    assert.equal(api.SPRITES.some((item) => item.id === "budowniczy"), true);
     assert.equal(api.SPRITES.every((item) => !/Castle Fight|Dwa obozy/i.test(item.note)), true);
     assert.equal(api.SPRITES.find((item) => item.id === "farm").note, "Budynek");
     assert.equal(api.SPRITES.find((item) => item.id === "builder").note, "Budowniczy");
@@ -299,17 +300,26 @@ describe("factory resources page", () => {
       assert.equal(tower.note, "Wieża");
       assert.equal(tower.folder, "tower-defense");
       assert.equal(tower.map, "Tower Defense");
-      assert.equal(tower.clips, undefined);
+      assert.deepEqual(Object.keys(tower.clips), ["idle", "work"]);
+      assert.equal(tower.previewClip, "idle");
       const bytes = fs.readFileSync(path.join(rootDir, "sprites/tower-defense", id + ".png"));
       assert.equal(bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), true);
+      ["idle", "work"].forEach((clip) => {
+        const sheet = fs.readFileSync(path.join(rootDir, "sprites/tower-defense", id + "-" + clip + ".png"));
+        assert.equal(sheet.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), true);
+      });
     });
     const builder = api.SPRITES.find((item) => item.id === "builder");
+    const carpenter = api.SPRITES.find((item) => item.id === "budowniczy");
     const castle = api.SPRITES.find((item) => item.id === "castle");
     const tree = api.SPRITES.find((item) => item.id === "tree");
     const wand = api.SPRITES.find((item) => item.id === "wand");
     assert.deepEqual(Object.keys(builder.clips), ["walk", "attack", "mine"]);
     assert.equal(builder.clips.mine.frames, 4);
     assert.equal(builder.previewClip, "walk");
+    assert.equal(carpenter.name, "Budowniczy");
+    assert.deepEqual(Object.keys(carpenter.clips), ["walk", "attack"]);
+    assert.equal(carpenter.previewClip, "walk");
     assert.deepEqual(Object.keys(api.SPRITES.find((item) => item.id === "warrior").clips), ["walk", "attack"]);
     assert.deepEqual(Object.keys(castle.clips), ["idle", "work"]);
     assert.equal(castle.previewClip, "idle");
@@ -327,8 +337,8 @@ describe("factory resources page", () => {
     const sprites = api.filterItems(items, { type: "sprite", q: "", page: 1 });
     assert.equal(sprites.length, api.SPRITES.length);
     const mine = api.filterItems(items, { type: "all", q: "kopalnia", page: 1 });
-    assert.equal(mine.length, 1);
-    assert.equal(mine[0].id, "gold-mine");
+    assert.equal(mine.some((item) => item.id === "gold-mine"), true);
+    assert.equal(mine.some((item) => item.id === "rts-gold-mine"), true);
     const folded = api.filterItems(items, { type: "sprite", q: "lucznik", page: 1 });
     assert.equal(folded[0].id, "archer");
     const towerSearch = api.filterItems(items, { type: "sprite", q: "straznica", page: 1 });
@@ -347,10 +357,14 @@ describe("factory resources page", () => {
     assert.equal(page.items.length, api.PAGE_SIZE);
     const walk = api.filterItems(items, { type: "sprite", q: "walk", page: 1 });
     assert.equal(walk.some((item) => item.id === "builder"), true);
+    assert.equal(walk.some((item) => item.id === "budowniczy"), true);
     assert.equal(walk.some((item) => item.id === "tree"), false);
     const mineClip = api.filterItems(items, { type: "sprite", q: "mine", page: 1 });
     assert.equal(mineClip.some((item) => item.id === "builder"), true);
+    assert.equal(mineClip.some((item) => item.id === "aniol-budowniczy"), true);
     assert.equal(mineClip.some((item) => item.id === "warrior"), false);
+    const rts = api.filterItems(items, { type: "sprite", q: "rts", page: 1 });
+    assert.equal(rts.length, 6);
   });
 
   it("animates Dwa obozy unit and building sheets on the shelf and sprite pages", async () => {
@@ -381,7 +395,7 @@ describe("factory resources page", () => {
     const detail = createDom();
     loadResources(detail);
     detail.windowObj.CGFResources.render(detail.app, signedIn(), "sprites/builder");
-    assert.match(detail.app.textContent, /W meczu Chłop jest modelem 3D/);
+    assert.match(detail.app.textContent, /Chłop kopie arkuszem górnika/);
     const builderAnims = detail.app.querySelectorAll(".resources-sprite-anim");
     assert.equal(builderAnims.length, 3);
     assert.equal(builderAnims[0].dataset.clip, "walk");
@@ -391,11 +405,29 @@ describe("factory resources page", () => {
     assert.equal(builderAnims[2].dataset.sheet, "builder-mine.png");
     assert.equal(builderAnims[2].dataset.frames, "4");
     assert.match(String(builderAnims[2].style.backgroundImage), /builder-mine\.png/);
+    assert.equal(builderAnims[0].style.backgroundPosition, "0px 0px");
+    assert.equal(builderAnims[0].style.backgroundSize, "768px 256px");
+    assert.equal(builderAnims[0].style.width, "192px");
+    assert.equal(builderAnims[0].style.height, "256px");
+    assert.equal(builderAnims[0].style.boxSizing, "content-box");
+    const animCss = fs.readFileSync(path.join(rootDir, "styles.css"), "utf8");
+    assert.match(animCss, /\.resources-sprite-anim \{[^}]*box-sizing:\s*content-box/);
     assert.match(detail.app.textContent, /Chód/);
     assert.match(detail.app.textContent, /Atak/);
     assert.match(detail.app.textContent, /Kopanie/);
     assert.equal(detail.app.textContent.includes("Budowniczy"), true);
     assert.equal(detail.app.textContent.includes("Castle Fight"), false);
+
+    const carpenter = createDom();
+    loadResources(carpenter);
+    carpenter.windowObj.CGFResources.render(carpenter.app, signedIn(), "sprites/budowniczy");
+    const carpenterAnims = carpenter.app.querySelectorAll(".resources-sprite-anim");
+    assert.equal(carpenterAnims.length, 2);
+    assert.equal(carpenterAnims[0].dataset.clip, "walk");
+    assert.equal(carpenterAnims[0].dataset.sheet, "budowniczy-walk.png");
+    assert.equal(carpenterAnims[1].dataset.clip, "attack");
+    assert.match(String(carpenterAnims[0].style.backgroundImage), /\/sprites\/two-camps\/budowniczy-walk\.png/);
+    assert.match(carpenter.app.textContent, /Budowniczy startu Dwa obozy/);
 
     const barracks = createDom();
     loadResources(barracks);
@@ -416,8 +448,12 @@ describe("factory resources page", () => {
     const towerCardEnv = createDom({ search: "?type=sprite&q=straznica" });
     await renderSignedIn(towerCardEnv);
     const towerCard = towerCardEnv.app.querySelector(".resources-catalog-card");
-    assert.equal(towerCard.querySelector(".resources-sprite-anim"), null);
-    assert.equal(towerCard.querySelector("img").src, "/sprites/tower-defense/straznica.png");
+    const towerAnim = towerCard.querySelector(".resources-sprite-anim");
+    assert.equal(towerAnim.dataset.clip, "idle");
+    assert.equal(towerAnim.dataset.sheet, "straznica-idle.png");
+    assert.equal(towerAnim.dataset.square, "1");
+    assert.match(String(towerAnim.style.backgroundImage), /\/sprites\/tower-defense\/straznica-idle\.png/);
+    assert.equal(towerAnim.style.backgroundSize, "512px 128px");
     assert.match(towerCard.textContent, /Strażnica/);
     assert.match(towerCard.textContent, /Wieża/);
     assert.equal(towerCard.textContent.includes("Castle Fight"), false);
@@ -429,8 +465,29 @@ describe("factory resources page", () => {
     assert.match(towerDetail.app.textContent, /Wieża/);
     assert.match(towerDetail.app.textContent, /Sprite 2D mapy Tower Defense/);
     assert.equal(towerDetail.app.textContent.includes("Castle Fight"), false);
-    assert.equal(towerDetail.app.querySelectorAll(".resources-sprite-anim").length, 0);
-    assert.equal(towerDetail.app.querySelector(".resources-sprite-hero").src, "/sprites/tower-defense/swieta.png");
+    const towerAnims = towerDetail.app.querySelectorAll(".resources-sprite-anim");
+    assert.equal(towerAnims.length, 2);
+    assert.equal(towerAnims[0].dataset.clip, "idle");
+    assert.equal(towerAnims[1].dataset.clip, "work");
+    assert.equal(towerAnims[0].style.backgroundSize, "1024px 256px");
+    assert.match(String(towerAnims[1].style.backgroundImage), /\/sprites\/tower-defense\/swieta-work\.png/);
+
+    const rtsDetail = createDom();
+    loadResources(rtsDetail);
+    rtsDetail.windowObj.CGFResources.render(rtsDetail.app, signedIn(), "sprites/aniol-budowniczy");
+    const rtsAnims = rtsDetail.app.querySelectorAll(".resources-sprite-anim");
+    assert.equal(rtsAnims.length, 3);
+    assert.equal(rtsAnims[2].dataset.sheet, "aniol-budowniczy-mine.png");
+    assert.match(String(rtsAnims[0].style.backgroundImage), /\/sprites\/rts\/aniol-budowniczy-walk\.png/);
+    assert.match(rtsDetail.app.textContent, /Sprite 2D mapy RTS/);
+
+    const rtsMine = createDom();
+    loadResources(rtsMine);
+    rtsMine.windowObj.CGFResources.render(rtsMine.app, signedIn(), "sprites/rts-gold-mine");
+    const rtsMineAnims = rtsMine.app.querySelectorAll(".resources-sprite-anim");
+    assert.equal(rtsMineAnims.length, 2);
+    assert.equal(rtsMineAnims[0].dataset.sheet, "gold-mine-idle.png");
+    assert.match(String(rtsMineAnims[1].style.backgroundImage), /\/sprites\/rts\/gold-mine-work\.png/);
   });
 
   it("filters the signed-in shelf by type and search", async () => {

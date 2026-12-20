@@ -459,22 +459,32 @@ canvas.resources-map-hero {
   padding: 16px;
 }
 .resources-sprite-anim {
-  box-sizing: border-box;
+  box-sizing: content-box;
   background-color: #12100e;
   background-repeat: no-repeat;
+  background-origin: content-box;
+  background-clip: content-box;
   image-rendering: pixelated;
 }
 .resources-sprite.resources-sprite-anim {
   object-fit: unset;
+  width: 96px;
+  height: 128px;
+}
+.resources-sprite.resources-sprite-anim[data-square="1"] {
+  width: 128px;
+  height: 128px;
 }
 .resources-sprite-hero.resources-sprite-anim {
-  width: min(240px, 70vw);
-  height: auto;
+  width: 192px;
+  height: 256px;
   padding: 0;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: auto;
 }
 .resources-sprite-hero.resources-sprite-anim[data-square="1"] {
-  aspect-ratio: 1 / 1;
+  width: 256px;
+  height: 256px;
+  aspect-ratio: auto;
 }
 .resources-sprite-clips {
   display: flex;
