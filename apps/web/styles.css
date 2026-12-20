@@ -459,9 +459,11 @@ canvas.resources-map-hero {
   padding: 16px;
 }
 .resources-sprite-anim {
-  box-sizing: border-box;
+  box-sizing: content-box;
   background-color: #12100e;
   background-repeat: no-repeat;
+  background-origin: content-box;
+  background-clip: content-box;
   image-rendering: pixelated;
 }
 .resources-sprite.resources-sprite-anim {

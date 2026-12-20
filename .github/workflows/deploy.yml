@@ -68,6 +68,8 @@ jobs:
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'previewClip: "walk"'
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'previewClip: "idle"'
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "resources-sprite-anim"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'boxSizing = "content-box"'
+          curl -fsS http://127.0.0.1:8088/styles.css | grep -q "box-sizing: content-box"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Moje zasoby"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "resource-search"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Poprzednia"

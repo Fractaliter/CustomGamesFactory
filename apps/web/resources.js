@@ -137,6 +137,7 @@
     const scale = animScale(className);
     const frameW = size.w * scale;
     const frameH = size.h * scale;
+    view.style.boxSizing = "content-box";
     view.style.width = frameW + "px";
     view.style.height = frameH + "px";
     view.style.backgroundImage = 'url("' + sheetUrl(sprite, clip) + '")';

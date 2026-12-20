@@ -409,6 +409,9 @@ describe("factory resources page", () => {
     assert.equal(builderAnims[0].style.backgroundSize, "768px 256px");
     assert.equal(builderAnims[0].style.width, "192px");
     assert.equal(builderAnims[0].style.height, "256px");
+    assert.equal(builderAnims[0].style.boxSizing, "content-box");
+    const animCss = fs.readFileSync(path.join(rootDir, "styles.css"), "utf8");
+    assert.match(animCss, /\.resources-sprite-anim \{[^}]*box-sizing:\s*content-box/);
     assert.match(detail.app.textContent, /Chód/);
     assert.match(detail.app.textContent, /Atak/);
     assert.match(detail.app.textContent, /Kopanie/);
