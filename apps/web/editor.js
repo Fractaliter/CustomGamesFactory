@@ -182,7 +182,35 @@
     return row;
   }
 
+  function renderGate(root) {
+    revokeUrls();
+    document.body.classList.add("editor-mode");
+    document.body.classList.remove("bnet-mode", "admin-mode", "resources-mode");
+    root.innerHTML = "";
+    const panel = el("section", "panel editor-gate");
+    panel.append(el("h1", "", "Edytor map"));
+    panel.append(el("p", "", "Edytor map jest dostępny po zalogowaniu."));
+    const login = el("button", "primary", "Zaloguj");
+    login.type = "button";
+    login.addEventListener("click", () => {
+      sessionStorage.setItem("cgf.afterAuth", "/editor");
+      window.CGFApp.startAuth("/oauth2/authorize");
+    });
+    const register = el("button", "", "Zarejestruj");
+    register.type = "button";
+    register.addEventListener("click", () => {
+      sessionStorage.setItem("cgf.afterAuth", "/editor");
+      window.CGFApp.startAuth("/signup");
+    });
+    panel.append(login, register);
+    root.append(panel);
+  }
+
   async function render(root, user) {
+    if (!user) {
+      renderGate(root);
+      return;
+    }
     revokeUrls();
     document.body.classList.add("editor-mode");
     document.body.classList.remove("bnet-mode", "admin-mode", "resources-mode");
@@ -192,20 +220,7 @@
     wrap.append(el("p", "muted", "Na razie składasz paczkę tylko dla trybu Castle Fight na mapie Dwa obozy. Wybierasz sprite budynku i moba, potem pobierasz paczkę."));
     const mode = el("p", "", "Tryb: Castle Fight · mapa: Dwa obozy");
     wrap.append(mode);
-
-    if (!user) {
-      const note = el("p", "muted", "Oficjalne sprite'y są dostępne bez konta. Po zalogowaniu możesz też użyć własnych wgranych obrazów. Cudze uploady nie są widoczne.");
-      wrap.append(note);
-      const login = el("button", "primary", "Zaloguj");
-      login.type = "button";
-      login.addEventListener("click", () => {
-        sessionStorage.setItem("cgf.afterAuth", "/editor");
-        window.CGFApp.startAuth("/oauth2/authorize");
-      });
-      wrap.append(login);
-    } else {
-      wrap.append(el("p", "muted", "Lista prywatnych sprite'ów pokazuje tylko Twoje wgrane obrazy 2D."));
-    }
+    wrap.append(el("p", "muted", "Lista prywatnych sprite'ów pokazuje tylko Twoje wgrane obrazy 2D."));
 
     const status = el("p", "muted", "Wczytuję katalog sprite'ów…");
     wrap.append(status);

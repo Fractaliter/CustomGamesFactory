@@ -25,7 +25,7 @@ Oficjalna paczka `two-camps` nie niesie katalogu. CGFClient po zgodnym hashu dok
 | `archer.png` | Łucznik | strzelec |
 | `castle.png` | Ratusz | zamek startu |
 
-Kopie leżą w `apps/web/sprites/two-camps/`, pod adresami `/sprites/two-camps/builder.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Półka zasobów nadal pokazuje te cztery karty. Pełniejszy katalog sprite'ów Dwa obozy, w tym Farma, Koszary, Strzelnica, Kopalnia i nowe budynki oraz moby, jest w edytorze pod `/editor`.
+Kopie leżą w `apps/web/sprites/two-camps/`, pod adresami `/sprites/two-camps/builder.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Półka zasobów nadal pokazuje te cztery karty. Pełniejszy katalog sprite'ów Dwa obozy, w tym Farma, Koszary, Strzelnica, Kopalnia i nowe budynki oraz moby, jest w edytorze pod `/editor` po zalogowaniu.
 
 ## Co jest na półce modeli
 
