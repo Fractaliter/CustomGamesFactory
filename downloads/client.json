@@ -1,7 +1,7 @@
 {
   "app": "CGFClient",
-  "required": "0.6.6",
-  "installer": "/download/CGFClient-Setup-0.6.6.exe",
-  "sha256": "f85e5a0895f68dfd0cbdcaf99d0fd0e6fc38ae41c929758f9ae9062b0f78fa42",
-  "size": 44124806
+  "required": "0.6.7",
+  "installer": "/download/CGFClient-Setup-0.6.7.exe",
+  "sha256": "10b71ee05e2eb212256e0cdecb6f2d65cb5d9733b436562b275ad37f4c733915",
+  "size": 44126236
 }
