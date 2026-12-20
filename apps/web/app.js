@@ -507,10 +507,14 @@
       panel.innerHTML = "";
       const title = document.createElement("h1");
       title.textContent = lobby.name;
-      const preview = document.createElement("img");
-      preview.className = "play-preview";
-      preview.src = map.previewUrl;
-      preview.alt = map.name;
+      const preview = (window.CGFMapPreview && window.CGFMapPreview.canRender(map.id))
+        ? window.CGFMapPreview.create(map, "play-preview")
+        : document.createElement("img");
+      if (preview.tagName === "IMG") {
+        preview.className = "play-preview";
+        preview.src = map.previewUrl;
+        preview.alt = map.name;
+      }
       const mapName = document.createElement("p");
       mapName.textContent = "Mapa: " + map.name;
       const view = document.createElement("p");

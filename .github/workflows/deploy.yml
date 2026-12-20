@@ -17,7 +17,7 @@ jobs:
         working-directory: apps/api
         run: npm install --omit=dev
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js packages/pack-schema/validate-pack.test.js
+        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js packages/pack-schema/validate-pack.test.js
       - name: Check pack schema 2 contract
         run: python3 packages/pack-schema/test_validate_pack.py
       - name: Build and start the local site
@@ -57,6 +57,9 @@ jobs:
           if curl -fsS http://127.0.0.1:8088/lobby.js | grep -q "Dołącz"; then exit 1; fi
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/api/maps"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "previewUrl"
+          curl -fsS http://127.0.0.1:8088/map-preview.js | grep -q "CGFMapPreview"
+          curl -fsS http://127.0.0.1:8088/map-preview/two-camps.json | grep -q "\"width\": 48"
+          curl -fsS http://127.0.0.1:8088/map-preview/two-camps-side-lanes.json | grep -q "side-lanes"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/sprites/two-camps/"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Moje zasoby"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "resource-search"

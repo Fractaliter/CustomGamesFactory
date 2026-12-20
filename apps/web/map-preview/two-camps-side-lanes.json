@@ -1,0 +1,127 @@
+{
+  "schema": 2,
+  "id": "two-camps",
+  "width": 48,
+  "height": 28,
+  "starts": [
+    {
+      "id": "start-1",
+      "x": 6,
+      "y": 13,
+      "team": 1
+    },
+    {
+      "id": "start-2",
+      "x": 41,
+      "y": 13,
+      "team": 2
+    }
+  ],
+  "mines": [
+    {
+      "x": 9,
+      "y": 10
+    },
+    {
+      "x": 9,
+      "y": 16
+    },
+    {
+      "x": 38,
+      "y": 10
+    },
+    {
+      "x": 38,
+      "y": 16
+    }
+  ],
+  "placements": [
+    {
+      "unit": "town-hall",
+      "x": 6,
+      "y": 13,
+      "start": "start-1"
+    },
+    {
+      "unit": "peasant",
+      "x": 8,
+      "y": 13,
+      "start": "start-1"
+    },
+    {
+      "unit": "barracks",
+      "x": 8,
+      "y": 14,
+      "start": "start-1"
+    },
+    {
+      "unit": "gold-mine",
+      "x": 9,
+      "y": 10
+    },
+    {
+      "unit": "gold-mine",
+      "x": 9,
+      "y": 16
+    },
+    {
+      "unit": "town-hall",
+      "x": 41,
+      "y": 13,
+      "start": "start-2"
+    },
+    {
+      "unit": "peasant",
+      "x": 39,
+      "y": 13,
+      "start": "start-2"
+    },
+    {
+      "unit": "barracks",
+      "x": 39,
+      "y": 14,
+      "start": "start-2"
+    },
+    {
+      "unit": "gold-mine",
+      "x": 38,
+      "y": 10
+    },
+    {
+      "unit": "gold-mine",
+      "x": 38,
+      "y": 16
+    }
+  ],
+  "layout": "side-lanes",
+  "tiles": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffggggppppppppppppppppppppppppppppppppppggggffw",
+    "wffggggppppppppppppppppppppppppppppppppppggggffw",
+    "wffggggppppppppppppppppppppppppppppppppppggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggpgmggggggggggggggggggggggggggggmgpggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggpgmggggggggggggggggggggggggggggmgpggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
+    "wffggggppppppppppppppppppppppppppppppppppggggffw",
+    "wffggggppppppppppppppppppppppppppppppppppggggffw",
+    "wffggggppppppppppppppppppppppppppppppppppggggffw",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+  ]
+}

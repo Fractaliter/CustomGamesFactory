@@ -18,7 +18,7 @@ Prywatny upload zostaje pod listą, w sekcji **Moje zasoby**.
 
 ## Mapy
 
-Lista oficjalnych map pochodzi z `GET /api/maps`. Dziś API zwraca tylko `two-camps` / Dwa obozy. Karta pokazuje `previewUrl` z tej odpowiedzi. Adres podglądu mapy: `/resources/maps/{id}`.
+Lista oficjalnych map pochodzi z `GET /api/maps`. Dziś API zwraca tylko `two-camps` / Dwa obozy. Karta i strona mapy rysują izometryczny podgląd Dwa obozy z układu `/map-preview/two-camps.json`: trawa, ścieżki, woda, drzewa po bokach, ratusze, koszary, kopalnie na żółtych polach i chłopi. `previewUrl` z API zostaje zapasem. Układ `/map-preview/two-camps-side-lanes.json` ma dwie boczne ścieżki po 3 pola i nie ma środkowego pasa — podgląd przełącza się na niego przez zmianę pliku w `map-preview.js`. Adres podglądu mapy: `/resources/maps/{id}`.
 
 ## Sprite'y 2D mapy Dwa obozy
 
