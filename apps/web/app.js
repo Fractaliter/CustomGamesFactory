@@ -136,7 +136,7 @@
     sessionStorage.removeItem(STORE.state);
     const next = sessionStorage.getItem(STORE.afterAuth);
     sessionStorage.removeItem(STORE.afterAuth);
-    const allowed = next === "/admin" || next === "/resources" || (next && next.startsWith("/resources/"));
+    const allowed = next === "/admin" || next === "/editor" || next === "/resources" || (next && next.startsWith("/resources/"));
     window.location.replace(allowed ? next : "/lobby");
   }
 
@@ -218,6 +218,10 @@
       resources.href = "/resources";
       resources.className = path === "/resources" || path.startsWith("/resources/") ? "button primary" : "button";
       resources.textContent = "Zasoby";
+      const editor = document.createElement("a");
+      editor.href = "/editor";
+      editor.className = path === "/editor" ? "button primary" : "button";
+      editor.textContent = "Edytor";
       const client = document.createElement("button");
       client.type = "button";
       client.textContent = "Uruchom CGFClient";
@@ -236,7 +240,7 @@
       out.type = "button";
       out.textContent = "Wyloguj";
       out.addEventListener("click", signOut);
-      nav.append(email, channel, resources, client, download, account, out);
+      nav.append(email, channel, resources, editor, client, download, account, out);
       return;
     }
     nav.innerHTML = "";
@@ -249,11 +253,15 @@
     register.className = "primary";
     register.textContent = "Zarejestruj";
     register.addEventListener("click", () => startAuth("/signup"));
+    const editor = document.createElement("a");
+    editor.href = "/editor";
+    editor.className = (window.location.pathname.replace(/\/+$/, "") || "/") === "/editor" ? "button primary" : "button";
+    editor.textContent = "Edytor";
     const download = document.createElement("a");
     download.href = "/download";
     download.className = "button";
     download.textContent = "Pobierz";
-    nav.append(login, register, download);
+    nav.append(login, register, editor, download);
   }
 
   function renderHome() {
@@ -580,8 +588,12 @@
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
     document.body.classList.toggle("bnet-mode", path === "/lobby" || path.startsWith("/play/"));
     document.body.classList.toggle("resources-mode", path === "/resources" || path.startsWith("/resources/"));
+    document.body.classList.toggle("editor-mode", path === "/editor");
     if (!(path === "/resources" || path.startsWith("/resources/"))) {
       document.body.classList.remove("resources-mode");
+    }
+    if (path !== "/editor") {
+      document.body.classList.remove("editor-mode");
     }
     if (path === "/callback") {
       app.innerHTML = "<p class='muted'>Kończę logowanie…</p>";
@@ -608,6 +620,10 @@
       renderResources(path === "/resources" ? "" : path.slice("/resources/".length));
       return;
     }
+    if (path === "/editor") {
+      renderEditor();
+      return;
+    }
     if (path === "/download" || path === "/klient") {
       if (path === "/klient") {
         window.history.replaceState({}, "", "/download");
@@ -626,6 +642,16 @@
       return;
     }
     window.CGFResources.render(app, currentUser(), modelId);
+  }
+
+  function renderEditor() {
+    document.body.classList.add("editor-mode");
+    document.body.classList.remove("bnet-mode", "admin-mode", "resources-mode");
+    if (!window.CGFEditor) {
+      renderError("Edytor map nie wstał.");
+      return;
+    }
+    window.CGFEditor.render(app, currentUser());
   }
 
   function renderAdmin() {
