@@ -90,6 +90,7 @@
   }
 
   function sheetUrl(sprite, clip) {
+    if (spriteFolder(sprite) === "two-camps") return "/sprites/two-camps/" + sprite.id + "-" + clip + ".png";
     return "/sprites/" + spriteFolder(sprite) + "/" + sprite.id + "-" + clip + ".png";
   }
 
@@ -177,6 +178,7 @@
   }
 
   function spriteUrl(sprite) {
+    if (spriteFolder(sprite) === "two-camps") return "/sprites/two-camps/" + sprite.file;
     return "/sprites/" + spriteFolder(sprite) + "/" + sprite.file;
   }
 
