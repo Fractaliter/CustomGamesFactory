@@ -61,6 +61,9 @@ jobs:
           curl -fsS http://127.0.0.1:8088/map-preview/two-camps.json | grep -q "\"width\": 48"
           curl -fsS http://127.0.0.1:8088/map-preview/two-camps-side-lanes.json | grep -q "side-lanes"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/sprites/two-camps/"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'previewClip: "walk"'
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'previewClip: "idle"'
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "resources-sprite-anim"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Moje zasoby"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "resource-search"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Poprzednia"
@@ -70,15 +73,25 @@ jobs:
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/gold-mine.png -o /tmp/gold-mine.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/tree.png -o /tmp/tree.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/zaklinacz.png -o /tmp/zaklinacz.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/builder-walk.png -o /tmp/builder-walk.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/warrior-attack.png -o /tmp/warrior-attack.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/castle-idle.png -o /tmp/castle-idle.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/barracks-work.png -o /tmp/barracks-work.png
           head -c 8 /tmp/builder.png | grep -q "PNG"
           head -c 8 /tmp/castle.png | grep -q "PNG"
           head -c 8 /tmp/farm.png | grep -q "PNG"
           head -c 8 /tmp/gold-mine.png | grep -q "PNG"
           head -c 8 /tmp/tree.png | grep -q "PNG"
           head -c 8 /tmp/zaklinacz.png | grep -q "PNG"
+          head -c 8 /tmp/builder-walk.png | grep -q "PNG"
+          head -c 8 /tmp/warrior-attack.png | grep -q "PNG"
+          head -c 8 /tmp/castle-idle.png | grep -q "PNG"
+          head -c 8 /tmp/barracks-work.png | grep -q "PNG"
           test "$(wc -c < /tmp/builder.png)" -gt 1000
           test "$(wc -c < /tmp/castle.png)" -gt 1000
           test "$(wc -c < /tmp/gold-mine.png)" -gt 1000
+          test "$(wc -c < /tmp/builder-walk.png)" -gt 1000
+          test "$(wc -c < /tmp/castle-idle.png)" -gt 1000
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
           curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "\"required\""
