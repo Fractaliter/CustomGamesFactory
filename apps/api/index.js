@@ -10,6 +10,7 @@ const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, mapIsOffered, lobbyMapIsOffered } = require("./maps");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
+const { handleResources } = require("./resources");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
@@ -47,6 +48,11 @@ exports.handler = async (event) => {
     if (path.startsWith("/api/account")) {
       const accountReply = await handleAccount(event, ddb, TABLE, claims, body, reply);
       if (accountReply) return accountReply;
+    }
+
+    if (path.startsWith("/api/resources")) {
+      const resourcesReply = await handleResources(event, ddb, TABLE, claims, body, reply);
+      if (resourcesReply) return resourcesReply;
     }
 
     if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });

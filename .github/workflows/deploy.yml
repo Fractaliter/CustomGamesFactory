@@ -13,8 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install API packages
+        working-directory: apps/api
+        run: npm install --omit=dev
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/chat.test.js
+        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js
       - name: Build and start the local site
         run: docker compose up --build -d
       - name: Check landing, callback route, and auth assets
@@ -46,6 +49,12 @@ jobs:
           if curl -fsS http://127.0.0.1:8088/lobby.js | grep -q "Dołącz"; then exit 1; fi
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/api/maps"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "previewUrl"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/sprites/two-camps/"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Moje zasoby"
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/builder.png -o /tmp/builder.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/castle.png -o /tmp/castle.png
+          head -c 8 /tmp/builder.png | grep -q "PNG"
+          head -c 8 /tmp/castle.png | grep -q "PNG"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
           curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "\"required\""
@@ -107,5 +116,5 @@ jobs:
         run: |
           cd apps/api
           npm install --omit=dev
-          zip -r function.zip index.js admin.js account.js maps.js chat.js package.json node_modules
+          zip -r function.zip index.js admin.js account.js maps.js chat.js resources.js package.json node_modules
           aws lambda update-function-code --function-name customgamesfactory-lobby --zip-file fileb://function.zip
