@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "verbs": ["select", "move", "attack", "hold", "gather", "train"],
+  "units": ["town-hall", "peasant", "footman", "archer", "zaklinacz", "swietlisty", "skrzydlak", "miotacz", "farm", "barracks", "archery-range", "krag-magow", "sanktuarium", "gniazdo", "warsztat", "baszta", "gold-mine"],
+  "win": "eliminate-starts"
+}

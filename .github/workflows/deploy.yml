@@ -17,7 +17,7 @@ jobs:
         working-directory: apps/api
         run: npm install --omit=dev
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js
+        run: node --test apps/api/maps.test.js apps/api/chat.test.js apps/api/resources.test.js apps/web/editor-pack.test.js
       - name: Build and start the local site
         run: docker compose up --build -d
       - name: Check landing, callback route, and auth assets
@@ -35,7 +35,11 @@ jobs:
           curl -fsS http://127.0.0.1:8088/play/g-demo | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/admin | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/resources | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/editor | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/resources"
+          curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Dwa obozy"
+          curl -fsS http://127.0.0.1:8088/editor.js | grep -q "/resources"
+          curl -fsS http://127.0.0.1:8088/app.js | grep -q "/editor"
           curl -fsS http://127.0.0.1:8088/models/bonebeast.glb -o /tmp/bonebeast.glb
           curl -fsS http://127.0.0.1:8088/models/cyclops.glb -o /tmp/cyclops.glb
           head -c 4 /tmp/cyclops.glb | grep -q "glTF"
@@ -53,8 +57,12 @@ jobs:
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Moje zasoby"
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/builder.png -o /tmp/builder.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/castle.png -o /tmp/castle.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/farm.png -o /tmp/farm.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/zaklinacz.png -o /tmp/zaklinacz.png
           head -c 8 /tmp/builder.png | grep -q "PNG"
           head -c 8 /tmp/castle.png | grep -q "PNG"
+          head -c 8 /tmp/farm.png | grep -q "PNG"
+          head -c 8 /tmp/zaklinacz.png | grep -q "PNG"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
           curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "\"required\""
