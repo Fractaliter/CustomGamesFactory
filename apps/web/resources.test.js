@@ -281,6 +281,16 @@ describe("factory resources page", () => {
     assert.equal(api.SPRITES.find((item) => item.id === "farm").note, "Budynek");
     assert.equal(api.SPRITES.find((item) => item.id === "builder").note, "Budowniczy");
     assert.equal(api.SPRITES.find((item) => item.id === "tree").note, "Dekoracja mapy");
+    const builder = api.SPRITES.find((item) => item.id === "builder");
+    const castle = api.SPRITES.find((item) => item.id === "castle");
+    const tree = api.SPRITES.find((item) => item.id === "tree");
+    const wand = api.SPRITES.find((item) => item.id === "wand");
+    assert.deepEqual(Object.keys(builder.clips), ["walk", "attack"]);
+    assert.equal(builder.previewClip, "walk");
+    assert.deepEqual(Object.keys(castle.clips), ["idle", "work"]);
+    assert.equal(castle.previewClip, "idle");
+    assert.equal(tree.clips, undefined);
+    assert.equal(wand.clips, undefined);
     assert.match(env.app.textContent, /Moje zasoby/);
     assert.match(env.app.textContent, /Typ/);
     assert.match(env.app.textContent, /Szukaj/);
@@ -300,6 +310,63 @@ describe("factory resources page", () => {
     const page = api.pageSlice(items, 2);
     assert.equal(page.page, 2);
     assert.equal(page.items.length, api.PAGE_SIZE);
+    const walk = api.filterItems(items, { type: "sprite", q: "walk", page: 1 });
+    assert.equal(walk.some((item) => item.id === "builder"), true);
+    assert.equal(walk.some((item) => item.id === "tree"), false);
+  });
+
+  it("animates Dwa obozy unit and building sheets on the shelf and sprite pages", async () => {
+    const env = createDom({ search: "?type=sprite" });
+    await renderSignedIn(env);
+    const cards = env.app.querySelectorAll(".resources-catalog-card");
+    assert.equal(cards.length, env.windowObj.CGFResources.PAGE_SIZE);
+    const castleCard = cards.find((card) => card.textContent.includes("Ratusz"));
+    const castleAnim = castleCard.querySelector(".resources-sprite-anim");
+    assert.equal(castleAnim.dataset.clip, "idle");
+    assert.equal(castleAnim.dataset.sheet, "castle-idle.png");
+    assert.equal(castleAnim.dataset.frames, "4");
+    assert.match(String(castleAnim.style.backgroundImage), /castle-idle\.png/);
+
+    const unitEnv = createDom({ search: "?type=sprite&q=piechur" });
+    await renderSignedIn(unitEnv);
+    const warriorCard = unitEnv.app.querySelector(".resources-catalog-card");
+    const warriorAnim = warriorCard.querySelector(".resources-sprite-anim");
+    assert.equal(warriorAnim.dataset.clip, "walk");
+    assert.equal(warriorAnim.dataset.sheet, "warrior-walk.png");
+
+    const treeEnv = createDom({ search: "?type=sprite&q=drzewo" });
+    await renderSignedIn(treeEnv);
+    const treeCard = treeEnv.app.querySelector(".resources-catalog-card");
+    assert.equal(treeCard.querySelector(".resources-sprite-anim"), null);
+    assert.equal(treeCard.querySelector("img").src, "/sprites/two-camps/tree.png");
+
+    const detail = createDom();
+    loadResources(detail);
+    detail.windowObj.CGFResources.render(detail.app, signedIn(), "sprites/builder");
+    assert.match(detail.app.textContent, /W meczu Chłop jest modelem 3D/);
+    const builderAnims = detail.app.querySelectorAll(".resources-sprite-anim");
+    assert.equal(builderAnims.length, 2);
+    assert.equal(builderAnims[0].dataset.clip, "walk");
+    assert.equal(builderAnims[1].dataset.clip, "attack");
+    assert.equal(builderAnims[1].dataset.frames, "3");
+    assert.match(detail.app.textContent, /Chód/);
+    assert.match(detail.app.textContent, /Atak/);
+
+    const barracks = createDom();
+    loadResources(barracks);
+    barracks.windowObj.CGFResources.render(barracks.app, signedIn(), "sprites/barracks");
+    const barracksAnims = barracks.app.querySelectorAll(".resources-sprite-anim");
+    assert.equal(barracksAnims.length, 2);
+    assert.equal(barracksAnims[0].dataset.clip, "idle");
+    assert.equal(barracksAnims[1].dataset.clip, "work");
+    assert.match(barracks.app.textContent, /Bezczynność/);
+    assert.match(barracks.app.textContent, /Praca/);
+
+    const still = createDom();
+    loadResources(still);
+    still.windowObj.CGFResources.render(still.app, signedIn(), "sprites/wand");
+    assert.equal(still.app.querySelectorAll(".resources-sprite-anim").length, 0);
+    assert.equal(still.app.querySelector(".resources-sprite-hero").src, "/sprites/two-camps/wand.png");
   });
 
   it("filters the signed-in shelf by type and search", async () => {

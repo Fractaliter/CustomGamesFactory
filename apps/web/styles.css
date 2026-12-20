@@ -458,6 +458,38 @@ canvas.resources-map-hero {
   height: auto;
   padding: 16px;
 }
+.resources-sprite-anim {
+  box-sizing: border-box;
+  background-color: #12100e;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.resources-sprite.resources-sprite-anim {
+  object-fit: unset;
+}
+.resources-sprite-hero.resources-sprite-anim {
+  width: min(240px, 70vw);
+  height: auto;
+  padding: 0;
+  aspect-ratio: 3 / 4;
+}
+.resources-sprite-hero.resources-sprite-anim[data-square="1"] {
+  aspect-ratio: 1 / 1;
+}
+.resources-sprite-clips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.resources-sprite-clip {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.resources-sprite-clip figcaption {
+  text-align: center;
+}
 .resources-upload {
   display: grid;
   gap: 8px;

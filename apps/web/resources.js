@@ -6,26 +6,34 @@
     { id: "cyclops", name: "Cyklop", note: "Boss HeavenFall", file: "cyclops.glb" },
     { id: "seraphine", name: "Seraphine", note: "Grywalna postać", file: "seraphine.glb" },
   ];
+  const UNIT_CLIPS = {
+    walk: { frames: 4, fps: 8, label: "Chód" },
+    attack: { frames: 3, fps: 12, label: "Atak" },
+  };
+  const BUILDING_CLIPS = {
+    idle: { frames: 4, fps: 4, label: "Bezczynność" },
+    work: { frames: 4, fps: 6, label: "Praca" },
+  };
   const SPRITES = [
-    { id: "castle", name: "Ratusz", note: "Zamek startu", file: "castle.png" },
-    { id: "farm", name: "Farma", note: "Budynek", file: "farm.png" },
-    { id: "barracks", name: "Koszary", note: "Budynek", file: "barracks.png" },
-    { id: "archery-range", name: "Strzelnica", note: "Budynek", file: "archery-range.png" },
-    { id: "gold-mine", name: "Kopalnia", note: "Budynek", file: "gold-mine.png" },
-    { id: "krag-magow", name: "Krąg Magów", note: "Budynek", file: "krag-magow.png" },
-    { id: "sanktuarium", name: "Sanktuarium", note: "Budynek", file: "sanktuarium.png" },
-    { id: "gniazdo", name: "Gniazdo", note: "Budynek", file: "gniazdo.png" },
-    { id: "warsztat", name: "Warsztat", note: "Budynek", file: "warsztat.png" },
-    { id: "baszta", name: "Baszta", note: "Budynek", file: "baszta.png" },
-    { id: "builder", name: "Chłop", note: "Budowniczy", file: "builder.png" },
-    { id: "warrior", name: "Piechur", note: "Wojownik", file: "warrior.png" },
-    { id: "archer", name: "Łucznik", note: "Strzelec", file: "archer.png" },
-    { id: "miotacz", name: "Miotacz", note: "Jednostka", file: "miotacz.png" },
-    { id: "swietlisty", name: "Świetlisty", note: "Jednostka", file: "swietlisty.png" },
-    { id: "skrzydlak", name: "Skrzydlak", note: "Jednostka", file: "skrzydlak.png" },
-    { id: "zaklinacz", name: "Zaklinacz", note: "Jednostka", file: "zaklinacz.png" },
+    { id: "castle", name: "Ratusz", note: "Zamek startu", file: "castle.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "farm", name: "Farma", note: "Budynek", file: "farm.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "barracks", name: "Koszary", note: "Budynek", file: "barracks.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "archery-range", name: "Strzelnica", note: "Budynek", file: "archery-range.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "gold-mine", name: "Kopalnia", note: "Budynek", file: "gold-mine.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "krag-magow", name: "Krąg Magów", note: "Budynek", file: "krag-magow.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "sanktuarium", name: "Sanktuarium", note: "Budynek", file: "sanktuarium.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "gniazdo", name: "Gniazdo", note: "Budynek", file: "gniazdo.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "warsztat", name: "Warsztat", note: "Budynek", file: "warsztat.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "baszta", name: "Baszta", note: "Budynek", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "builder", name: "Chłop", note: "Budowniczy", file: "builder.png", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "warrior", name: "Piechur", note: "Wojownik", file: "warrior.png", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "archer", name: "Łucznik", note: "Strzelec", file: "archer.png", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "miotacz", name: "Miotacz", note: "Jednostka", file: "miotacz.png", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "swietlisty", name: "Świetlisty", note: "Jednostka", file: "swietlisty.png", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "skrzydlak", name: "Skrzydlak", note: "Jednostka", file: "skrzydlak.png", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "zaklinacz", name: "Zaklinacz", note: "Jednostka", file: "zaklinacz.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "tree", name: "Drzewo", note: "Dekoracja mapy", file: "tree.png" },
-    { id: "wand", name: "Różdżka", note: "Broń budowniczego", file: "wand.png" },
+    { id: "wand", name: "Różdżka", note: "Broń budowniczego", file: "wand.png", square: true },
   ];
   const PAGE_SIZE = 8;
   const TYPE_LABELS = {
@@ -36,6 +44,7 @@
   };
   let viewer = null;
   let objectUrls = [];
+  let animStops = [];
   let listHref = "/resources";
 
   function el(tag, className, text) {
@@ -50,6 +59,76 @@
       viewer.dispose();
       viewer = null;
     }
+  }
+
+  function stopAnims() {
+    animStops.forEach((stop) => stop());
+    animStops = [];
+  }
+
+  function sheetUrl(sprite, clip) {
+    return "/sprites/two-camps/" + sprite.id + "-" + clip + ".png";
+  }
+
+  function stillSprite(sprite, className) {
+    const img = document.createElement("img");
+    img.className = className;
+    img.src = spriteUrl(sprite);
+    img.alt = sprite.name;
+    return img;
+  }
+
+  function mountSpriteAnim(sprite, clip, className) {
+    const spec = sprite.clips[clip];
+    const view = el("div", className + " resources-sprite-anim");
+    view.setAttribute("role", "img");
+    view.setAttribute("aria-label", sprite.name + ", " + spec.label);
+    view.dataset.sprite = sprite.id;
+    view.dataset.clip = clip;
+    view.dataset.frames = String(spec.frames);
+    view.dataset.sheet = sprite.id + "-" + clip + ".png";
+    if (sprite.square) view.dataset.square = "1";
+    const frames = spec.frames;
+    view.style.backgroundImage = 'url("' + sheetUrl(sprite, clip) + '")';
+    view.style.backgroundRepeat = "no-repeat";
+    view.style.backgroundSize = frames * 100 + "% 100%";
+    let frame = 0;
+    function paint() {
+      const x = frames <= 1 ? 0 : (frame / (frames - 1)) * 100;
+      view.style.backgroundPosition = x + "% 0%";
+      view.dataset.frame = String(frame);
+    }
+    paint();
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const raf = window.requestAnimationFrame && window.requestAnimationFrame.bind(window);
+    const caf = window.cancelAnimationFrame && window.cancelAnimationFrame.bind(window);
+    if (reduce || !raf || frames <= 1) return view;
+    const delay = Math.max(40, Math.round(1000 / spec.fps));
+    let last = 0;
+    let handle = 0;
+    let stopped = false;
+    function loop(now) {
+      if (stopped) return;
+      if (!last) last = now;
+      if (now - last >= delay) {
+        const steps = Math.floor((now - last) / delay);
+        frame = (frame + steps) % frames;
+        last += steps * delay;
+        paint();
+      }
+      handle = raf(loop);
+    }
+    handle = raf(loop);
+    animStops.push(() => {
+      stopped = true;
+      if (caf) caf(handle);
+    });
+    return view;
+  }
+
+  function spritePreview(sprite, className) {
+    if (sprite.clips && sprite.previewClip) return mountSpriteAnim(sprite, sprite.previewClip, className);
+    return stillSprite(sprite, className);
   }
 
   function revokeUrls() {
@@ -231,7 +310,7 @@
         note: sprite.note,
         href: "/resources/sprites/" + sprite.id,
         previewUrl: spriteUrl(sprite),
-        search: [sprite.id, sprite.name, sprite.note, sprite.file, "sprite", "2d"].join(" "),
+        search: [sprite.id, sprite.name, sprite.note, sprite.file, "sprite", "2d", sprite.previewClip || "", sprite.clips ? Object.keys(sprite.clips).join(" ") : ""].join(" "),
       });
     });
     MODELS.forEach((model) => {
@@ -270,6 +349,7 @@
 
   function renderGate(root) {
     stopViewer();
+    stopAnims();
     revokeUrls();
     document.body.classList.add("resources-mode");
     document.body.classList.remove("bnet-mode", "admin-mode");
@@ -301,11 +381,8 @@
       card.append(mapPreview(item, "resources-map-preview"));
     } else if (item.type === "sprite") {
       card.className += " resources-sprite-card";
-      const img = document.createElement("img");
-      img.className = "resources-sprite";
-      img.src = item.previewUrl;
-      img.alt = item.name;
-      card.append(img);
+      const sprite = spriteById(item.id);
+      card.append(sprite ? spritePreview(sprite, "resources-sprite") : previewImage(item.previewUrl, item.name, "resources-sprite"));
     }
     card.append(el("span", "resources-kind", TYPE_LABELS[item.type]));
     card.append(el("strong", "", item.name));
@@ -321,6 +398,7 @@
 
   async function renderList(root, user) {
     stopViewer();
+    stopAnims();
     revokeUrls();
     document.body.classList.add("resources-mode");
     document.body.classList.remove("bnet-mode", "admin-mode");
@@ -397,6 +475,7 @@
     let mapsError = "";
 
     function paintCatalog(nextFilters) {
+      stopAnims();
       const filtersNow = nextFilters || readFilters();
       const matched = filterItems(officialItems(maps), filtersNow);
       const sliced = pageSlice(matched, filtersNow.page);
@@ -532,6 +611,7 @@
 
   async function renderMap(root, mapId) {
     stopViewer();
+    stopAnims();
     revokeUrls();
     document.body.classList.add("resources-mode");
     document.body.classList.remove("bnet-mode", "admin-mode");
@@ -560,6 +640,7 @@
 
   function renderSprite(root, sprite) {
     stopViewer();
+    stopAnims();
     revokeUrls();
     document.body.classList.add("resources-mode");
     document.body.classList.remove("bnet-mode", "admin-mode");
@@ -569,16 +650,27 @@
     wrap.append(back);
     wrap.append(el("h1", "", sprite.name));
     wrap.append(el("p", "muted", sprite.note + ". Sprite 2D mapy Dwa obozy."));
-    const img = document.createElement("img");
-    img.className = "resources-sprite-hero";
-    img.src = spriteUrl(sprite);
-    img.alt = sprite.name;
-    wrap.append(img);
+    if (sprite.id === "builder") {
+      wrap.append(el("p", "muted", "W meczu Chłop jest modelem 3D. Tutaj animują się arkusze sprite'ów."));
+    }
+    if (sprite.clips) {
+      const clips = el("div", "resources-sprite-clips");
+      Object.keys(sprite.clips).forEach((clip) => {
+        const block = el("figure", "resources-sprite-clip");
+        block.append(mountSpriteAnim(sprite, clip, "resources-sprite-hero"));
+        block.append(el("figcaption", "muted", sprite.clips[clip].label));
+        clips.append(block);
+      });
+      wrap.append(clips);
+    } else {
+      wrap.append(stillSprite(sprite, "resources-sprite-hero"));
+    }
     root.append(wrap);
   }
 
   async function renderModel(root, model) {
     stopViewer();
+    stopAnims();
     revokeUrls();
     document.body.classList.add("resources-mode");
     document.body.classList.remove("bnet-mode", "admin-mode");
@@ -613,6 +705,7 @@
 
   async function renderUpload(root, user, uploadId) {
     stopViewer();
+    stopAnims();
     revokeUrls();
     document.body.classList.add("resources-mode");
     document.body.classList.remove("bnet-mode", "admin-mode");
@@ -674,6 +767,7 @@
     officialItems,
     readFilters,
     filtersHref,
+    stopAnims,
     render(root, user, pathId) {
       if (!user) {
         renderGate(root);
