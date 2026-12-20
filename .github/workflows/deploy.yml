@@ -63,6 +63,8 @@ jobs:
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/sprites/two-camps/"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "tower-defense"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "Strażnica"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "budowniczy"
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q "aniol-budowniczy"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'previewClip: "walk"'
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'previewClip: "idle"'
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "resources-sprite-anim"
@@ -81,9 +83,14 @@ jobs:
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'mine: { frames: 4'
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/castle-idle.png -o /tmp/castle-idle.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/barracks-work.png -o /tmp/barracks-work.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/budowniczy.png -o /tmp/budowniczy.png
+          curl -fsS http://127.0.0.1:8088/sprites/two-camps/budowniczy-walk.png -o /tmp/budowniczy-walk.png
           curl -fsS http://127.0.0.1:8088/sprites/tower-defense/straznica.png -o /tmp/straznica.png
           curl -fsS http://127.0.0.1:8088/sprites/tower-defense/swieta.png -o /tmp/swieta.png
           curl -fsS http://127.0.0.1:8088/sprites/tower-defense/obleznicza.png -o /tmp/obleznicza.png
+          curl -fsS http://127.0.0.1:8088/sprites/tower-defense/straznica-idle.png -o /tmp/straznica-idle.png
+          curl -fsS http://127.0.0.1:8088/sprites/rts/aniol-budowniczy-walk.png -o /tmp/aniol-budowniczy-walk.png
+          curl -fsS http://127.0.0.1:8088/sprites/rts/gold-mine-work.png -o /tmp/rts-gold-mine-work.png
           head -c 8 /tmp/builder.png | grep -q "PNG"
           head -c 8 /tmp/castle.png | grep -q "PNG"
           head -c 8 /tmp/farm.png | grep -q "PNG"
@@ -95,9 +102,14 @@ jobs:
           head -c 8 /tmp/warrior-attack.png | grep -q "PNG"
           head -c 8 /tmp/castle-idle.png | grep -q "PNG"
           head -c 8 /tmp/barracks-work.png | grep -q "PNG"
+          head -c 8 /tmp/budowniczy.png | grep -q "PNG"
+          head -c 8 /tmp/budowniczy-walk.png | grep -q "PNG"
           head -c 8 /tmp/straznica.png | grep -q "PNG"
           head -c 8 /tmp/swieta.png | grep -q "PNG"
           head -c 8 /tmp/obleznicza.png | grep -q "PNG"
+          head -c 8 /tmp/straznica-idle.png | grep -q "PNG"
+          head -c 8 /tmp/aniol-budowniczy-walk.png | grep -q "PNG"
+          head -c 8 /tmp/rts-gold-mine-work.png | grep -q "PNG"
           test "$(wc -c < /tmp/builder.png)" -gt 1000
           test "$(wc -c < /tmp/castle.png)" -gt 1000
           test "$(wc -c < /tmp/gold-mine.png)" -gt 1000
