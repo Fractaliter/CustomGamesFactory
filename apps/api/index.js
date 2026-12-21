@@ -19,8 +19,8 @@ const MAX_HOSTED = 5;
 const COUNTDOWN_MS = 5000;
 const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
 const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/download/client.json";
-const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.6.9";
-const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-0.6.9.exe";
+const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.7.0";
+const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-0.7.0.exe";
 const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
