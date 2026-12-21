@@ -45,7 +45,7 @@ Region API i tabel: `eu-central-1`, to samo konto `000475613569`.
 | `/` | Start |
 | `/lobby` | Podgląd kanału: gry, mapy, czat |
 | `/resources` | Zasoby, po zalogowaniu: mapy, sprite'y, modele, filtry i strony |
-| `/editor` | Edytor map, po zalogowaniu: paczka Castle Fight na mapie Dwa obozy |
+| `/editor` | Edytor map, po zalogowaniu: przegląd i podgląd oficjalnych map. Edycja: Wkrótce |
 | `/download` | Instalator CGFClient |
 | `/account` | Konto |
 | `/admin` | Panel admina |
@@ -63,7 +63,7 @@ Kolejność, w jakiej mają zacząć działać:
 3. **Konto.** E-mail z Cognito, nick gracza, wylogowanie. Zapis nicku przechodzi tylko wtedy, gdy nick jest wolny. Adres `/account`.
 4. **Zasoby.** Po zalogowaniu oficjalne mapy z `GET /api/maps` i podgląd każdej mapy, sprite'y 2D mapy Dwa obozy z animacjami jednostek, Budowniczego, kopania Chłopa i budynków, wieże Tower Defense z bezczynnością i pracą, osobne sprite'y RTS, półka modeli fabryki oraz prywatny upload własnych zasobów 2D i 3D. Lista ma filtr typu, wyszukiwanie i strony. Adres `/resources`. Opis: `docs/resources.md`.
 5. **Pobranie.** Instalator CGFClient. Adres `/download`.
-6. **Edytor.** Po zalogowaniu składa paczkę Castle Fight na mapie Dwa obozy z wyborem sprite'ów. Adres `/editor`. Opis: `docs/editor.md`.
+6. **Edytor.** Po zalogowaniu przegląda oficjalne mapy i ich podgląd. Edycja map: **Wkrótce**. Adres `/editor`. Opis: `docs/editor.md`.
 
 ## Serwer przeglądania
 
@@ -74,7 +74,7 @@ API nie serwuje bajtów mapy. Serwuje fakty o mapach i o pokojach.
 | `GET /api/maps` | każdy | oficjalne mapy: id, nazwa, `view`, hash, bajty, adres podglądu |
 | `GET /api/maps/{id}` | każdy | jedna mapa |
 | `GET /api/lobbies` | każdy | otwarte pokoje: id, nazwa, mapa, hash, miejsca, zajęte |
-| `POST /api/lobbies` | zalogowany | zakładka pokój na wybranej mapie |
+| `POST /api/lobbies` | zalogowany | zakłada pokój; pusta nazwa albo nazwa już użyta przez otwarty pokój jest odrzucana |
 | `GET /api/lobbies/{id}` | każdy | stan pokoju |
 | `DELETE /api/lobbies/{id}` | gospodarz | zamyka pokój |
 

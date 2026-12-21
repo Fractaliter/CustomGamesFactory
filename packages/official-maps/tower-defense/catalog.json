@@ -168,7 +168,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 2,
+      "size": 3,
       "life": true,
       "cost": 0,
       "spawn": "",
@@ -196,7 +196,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 40,
       "spawn": "",
@@ -224,7 +224,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 55,
       "spawn": "",
@@ -252,7 +252,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 70,
       "spawn": "",
@@ -280,7 +280,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 65,
       "spawn": "",
@@ -308,7 +308,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 80,
       "spawn": "",
@@ -336,7 +336,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 90,
       "spawn": "",
@@ -364,7 +364,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 100,
       "spawn": "",
@@ -392,7 +392,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 85,
       "spawn": "",
@@ -420,7 +420,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 120,
       "spawn": "",
@@ -448,7 +448,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 110,
       "spawn": "",
@@ -469,6 +469,22 @@
     {
       "id": "tree",
       "texture": "textures/tree.png"
+    },
+    {
+      "id": "terrain-grass",
+      "texture": "textures/terrain-grass.png"
+    },
+    {
+      "id": "terrain-dirt",
+      "texture": "textures/terrain-dirt.png"
+    },
+    {
+      "id": "terrain-water",
+      "texture": "textures/terrain-water.png"
+    },
+    {
+      "id": "terrain-road",
+      "texture": "textures/terrain-road.png"
     }
   ]
 }

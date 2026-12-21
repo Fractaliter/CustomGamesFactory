@@ -565,38 +565,45 @@ body.editor-mode main {
   display: grid;
   gap: 12px;
 }
-.editor h2 { margin: 12px 0 0; font-size: 1.15rem; font-weight: normal; }
-.editor-slots { display: grid; gap: 10px; }
-.editor-slot {
+.editor-soon {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #c4b49a;
+  background: #1a1612;
+  color: #f3efe8;
+}
+.editor-soon strong {
+  color: #e8d7b0;
+  letter-spacing: 0.04em;
+}
+.editor-maps {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) minmax(180px, 280px);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 280px));
   gap: 12px;
-  align-items: center;
+}
+.editor-map-card {
+  display: grid;
+  gap: 8px;
   padding: 10px;
   border: 1px solid #2a2622;
+  color: inherit;
+  text-decoration: none;
 }
-.editor-slot-preview {
-  width: 64px;
-  height: 64px;
-  object-fit: contain;
-  image-rendering: pixelated;
-  background: #12100e;
-  border: 1px solid #2a2622;
-}
-.editor-slot-meta { display: grid; gap: 4px; }
-.editor-slot select {
+.editor-map-preview,
+.editor-map-hero {
+  display: block;
   width: 100%;
-  background: #141210;
-  color: #f3efe8;
-  border: 1px solid #c4b49a;
-  padding: 8px 10px;
-  font: inherit;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border: 1px solid #2a2622;
+  background: #6d675f;
 }
-.editor-result { display: grid; gap: 8px; justify-items: start; }
+.editor-map-hero { max-width: 920px; }
 .editor-hash { word-break: break-all; }
 .editor-gate { margin: 48px auto; text-align: center; }
 .editor-gate button { margin: 0 6px; }
-.editor button.primary, .editor .button.primary { justify-self: start; }
+.editor .button { justify-self: start; }
 
 body.admin-mode {
   background: #0b0a09;
@@ -679,8 +686,6 @@ body.admin-mode main {
 }
 
 @media (max-width: 800px) {
-  .editor-slot { grid-template-columns: 64px minmax(0, 1fr); }
-  .editor-slot select { grid-column: 1 / -1; }
   .admin-shell { grid-template-columns: 1fr; }
   .admin-nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid #2a2622; }
   .bnet-body { grid-template-columns: 1fr; }

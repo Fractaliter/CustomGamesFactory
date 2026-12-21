@@ -6,14 +6,14 @@
   "starts": [
     {
       "id": "start-1",
-      "x": 6,
-      "y": 13,
+      "x": 3,
+      "y": 11,
       "team": 1
     },
     {
       "id": "start-2",
-      "x": 41,
-      "y": 13,
+      "x": 42,
+      "y": 11,
       "team": 2
     }
   ],
@@ -27,31 +27,25 @@
       "y": 16
     },
     {
-      "x": 38,
+      "x": 37,
       "y": 10
     },
     {
-      "x": 38,
+      "x": 37,
       "y": 16
     }
   ],
   "placements": [
     {
       "unit": "town-hall",
-      "x": 6,
-      "y": 13,
+      "x": 3,
+      "y": 11,
       "start": "start-1"
     },
     {
       "unit": "peasant",
-      "x": 8,
+      "x": 6,
       "y": 13,
-      "start": "start-1"
-    },
-    {
-      "unit": "barracks",
-      "x": 8,
-      "y": 14,
       "start": "start-1"
     },
     {
@@ -66,57 +60,51 @@
     },
     {
       "unit": "town-hall",
+      "x": 42,
+      "y": 11,
+      "start": "start-2"
+    },
+    {
+      "unit": "peasant",
       "x": 41,
       "y": 13,
       "start": "start-2"
     },
     {
-      "unit": "peasant",
-      "x": 39,
-      "y": 13,
-      "start": "start-2"
-    },
-    {
-      "unit": "barracks",
-      "x": 39,
-      "y": 14,
-      "start": "start-2"
-    },
-    {
       "unit": "gold-mine",
-      "x": 38,
+      "x": 37,
       "y": 10
     },
     {
       "unit": "gold-mine",
-      "x": 38,
+      "x": 37,
       "y": 16
     }
   ],
-  "layout": "0.6.7",
+  "layout": "official",
   "tiles": [
     "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
     "wffggggggggggggggggggggggggggggggggggggggggggffw",
     "wffggggggggggggggggggggggggggggggggggggggggggffw",
     "wffggggggggggggggggggggggggggggggggggggggggggffw",
     "wffggggggggggggggggggggggggggggggggggggggggggffw",
-    "wffggggggggggggggggggggggggggggggggggggggggggffw",
-    "wffggggppppppppppppppppppppppppppppppppppggggffw",
+    "wffgggppppppppppppppppppppppppppppppppppppgggffw",
+    "wffgggppppppppppppppppppppppppppppppppppppgggffw",
+    "wffgggppppppppppppppppppppppppppppppppppppgggffw",
+    "wffgggpppggggggggggggggggggggggggggggggpppgggffw",
+    "wffgggpppggggggggggggggggggggggggggggggpppgggffw",
+    "wffgggpppmgggggggggggggggggggggggggggmgpppgggffw",
+    "wffgggpppggggggggggggggggggggggggggggggpppgggffw",
+    "wffgggpppggggggggggggggggggggggggggggggpppgggffw",
     "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggpgmggggggggggggggggggggggggggggmgpggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggppppppppppppppppppppppppppppppppppggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggpgmggggggggggggggggggggggggggggmgpggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggpggggggggggggggggggggggggggggggggpggggffw",
-    "wffggggppppppppppppppppppppppppppppppppppggggffw",
-    "wffggggggggggggggggggggggggggggggggggggggggggffw",
+    "wffgggpppggggggggggggggggggggggggggggggpppgggffw",
+    "wffgggpppggggggggggggggggggggggggggggggpppgggffw",
+    "wffgggpppmgggggggggggggggggggggggggggmgpppgggffw",
+    "wffgggpppggggggggggggggggggggggggggggggpppgggffw",
+    "wffgggpppggggggggggggggggggggggggggggggpppgggffw",
+    "wffgggppppppppppppppppppppppppppppppppppppgggffw",
+    "wffgggppppppppppppppppppppppppppppppppppppgggffw",
+    "wffgggppppppppppppppppppppppppppppppppppppgggffw",
     "wffggggggggggggggggggggggggggggggggggggggggggffw",
     "wffggggggggggggggggggggggggggggggggggggggggggffw",
     "wffggggggggggggggggggggggggggggggggggggggggggffw",

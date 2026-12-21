@@ -700,7 +700,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 80,
       "lumber": 20,
@@ -943,7 +943,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 130,
       "lumber": 40,
@@ -1001,6 +1001,22 @@
     {
       "id": "tree",
       "texture": "textures/tree.png"
+    },
+    {
+      "id": "terrain-grass",
+      "texture": "textures/terrain-grass.png"
+    },
+    {
+      "id": "terrain-dirt",
+      "texture": "textures/terrain-dirt.png"
+    },
+    {
+      "id": "terrain-water",
+      "texture": "textures/terrain-water.png"
+    },
+    {
+      "id": "terrain-road",
+      "texture": "textures/terrain-road.png"
     }
   ]
 }
