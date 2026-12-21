@@ -115,6 +115,8 @@ jobs:
           head -c 8 /tmp/obleznicza.png | grep -q "PNG"
           head -c 8 /tmp/straznica-idle.png | grep -q "PNG"
           head -c 8 /tmp/aniol-budowniczy-walk.png | grep -q "PNG"
+          head -c 8 /tmp/aniol-straznik-walk.png | grep -q "PNG"
+          head -c 8 /tmp/demon-koszary-idle.png | grep -q "PNG"
           head -c 8 /tmp/rts-gold-mine-work.png | grep -q "PNG"
           test "$(wc -c < /tmp/builder.png)" -gt 1000
           test "$(wc -c < /tmp/castle.png)" -gt 1000
