@@ -94,6 +94,8 @@ jobs:
           curl -fsS http://127.0.0.1:8088/sprites/tower-defense/obleznicza.png -o /tmp/obleznicza.png
           curl -fsS http://127.0.0.1:8088/sprites/tower-defense/straznica-idle.png -o /tmp/straznica-idle.png
           curl -fsS http://127.0.0.1:8088/sprites/rts/aniol-budowniczy-walk.png -o /tmp/aniol-budowniczy-walk.png
+          curl -fsS http://127.0.0.1:8088/sprites/rts/aniol-straznik-walk.png -o /tmp/aniol-straznik-walk.png
+          curl -fsS http://127.0.0.1:8088/sprites/rts/demon-koszary-idle.png -o /tmp/demon-koszary-idle.png
           curl -fsS http://127.0.0.1:8088/sprites/rts/gold-mine-work.png -o /tmp/rts-gold-mine-work.png
           head -c 8 /tmp/builder.png | grep -q "PNG"
           head -c 8 /tmp/castle.png | grep -q "PNG"
@@ -113,6 +115,8 @@ jobs:
           head -c 8 /tmp/obleznicza.png | grep -q "PNG"
           head -c 8 /tmp/straznica-idle.png | grep -q "PNG"
           head -c 8 /tmp/aniol-budowniczy-walk.png | grep -q "PNG"
+          head -c 8 /tmp/aniol-straznik-walk.png | grep -q "PNG"
+          head -c 8 /tmp/demon-koszary-idle.png | grep -q "PNG"
           head -c 8 /tmp/rts-gold-mine-work.png | grep -q "PNG"
           test "$(wc -c < /tmp/builder.png)" -gt 1000
           test "$(wc -c < /tmp/castle.png)" -gt 1000

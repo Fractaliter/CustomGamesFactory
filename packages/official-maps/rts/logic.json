@@ -23,6 +23,10 @@
     "demon-ratusz",
     "barracks",
     "archery-range",
+    "demon-strzelnica",
+    "aniol-strzelnica",
+    "demon-koszary",
+    "aniol-koszary",
     "krag-magow",
     "sanktuarium",
     "gniazdo",
@@ -34,20 +38,20 @@
       "name": "Anioły",
       "hall": "aniol-ratusz",
       "worker": "aniol-budowniczy",
-      "melee": "footman",
-      "ranged": "archer",
-      "barracks": "barracks",
-      "range": "archery-range"
+      "melee": "aniol-straznik",
+      "ranged": "aniol-lucznik",
+      "barracks": "aniol-koszary",
+      "range": "aniol-strzelnica"
     },
     {
       "id": "demony",
       "name": "Demony",
       "hall": "demon-ratusz",
       "worker": "demon-budowniczy",
-      "melee": "footman",
-      "ranged": "archer",
-      "barracks": "barracks",
-      "range": "archery-range"
+      "melee": "demon-wojownik",
+      "ranged": "demon-lucznik",
+      "barracks": "demon-koszary",
+      "range": "demon-strzelnica"
     }
   ],
   "economy": {

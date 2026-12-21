@@ -72,14 +72,22 @@ Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresam
 
 ## Sprite'y 2D mapy RTS
 
-Półka pokazuje sprite'y RTS, które nie są kopią kart Dwa obozy. Wspólne jednostki i budynki RTS korzystają z tych samych arkuszy co Dwa obozy. Osobne karty RTS leżą w `apps/web/sprites/rts/`.
+Półka pokazuje sprite'y RTS, które nie są kopią kart Dwa obozy. Anioły i Demony mają własne jednostki i budynki startu, koszar oraz strzelnicy. Wspólne jednostki i budynki RTS, takie jak Zaklinacz i Krąg Magów, korzystają z tych samych arkuszy co Dwa obozy. Osobne karty RTS leżą w `apps/web/sprites/rts/`.
 
 | Plik | Nazwa | Klipy |
 |------|--------|------|
 | `aniol-budowniczy.png` | Budowniczy Aniołów | chód, atak, kopanie |
 | `demon-budowniczy.png` | Budowniczy Demonów | chód, atak, kopanie |
+| `aniol-straznik.png` | Strażnik Aniołów | chód, atak |
+| `demon-wojownik.png` | Wojownik Demonów | chód, atak |
+| `aniol-lucznik.png` | Łucznik Aniołów | chód, atak |
+| `demon-lucznik.png` | Łucznik Demonów | chód, atak |
 | `aniol-ratusz.png` | Ratusz Aniołów | bezczynność, praca |
 | `demon-ratusz.png` | Ratusz Demonów | bezczynność, praca |
+| `aniol-koszary.png` | Koszary Aniołów | bezczynność, praca |
+| `demon-koszary.png` | Koszary Demonów | bezczynność, praca |
+| `aniol-strzelnica.png` | Strzelnica Aniołów | bezczynność, praca |
+| `demon-strzelnica.png` | Strzelnica Demonów | bezczynność, praca |
 | `dom.png` | Dom | bezczynność, praca |
 | `gold-mine.png` | Kopalnia RTS | bezczynność, praca |
 
