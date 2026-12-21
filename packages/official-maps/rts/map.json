@@ -276,6 +276,114 @@
       "x": 108,
       "y": 95,
       "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 48,
+      "y": 68,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 47,
+      "y": 67,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 48,
+      "y": 67,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 32,
+      "y": 52,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 31,
+      "y": 51,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 32,
+      "y": 51,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 57,
+      "y": 43,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 56,
+      "y": 42,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 56,
+      "y": 43,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 78,
+      "y": 72,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 77,
+      "y": 71,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 78,
+      "y": 71,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 97,
+      "y": 77,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 96,
+      "y": 76,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 97,
+      "y": 76,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 102,
+      "y": 52,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 101,
+      "y": 51,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 102,
+      "y": 51,
+      "start": ""
     }
   ],
   "paths": [],
