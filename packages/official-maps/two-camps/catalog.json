@@ -240,7 +240,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": false,
-      "size": 2,
+      "size": 3,
       "life": true,
       "cost": 0,
       "spawn": "",
@@ -267,7 +267,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 0,
       "spawn": "",
@@ -294,7 +294,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 150,
       "spawn": "footman",
@@ -322,7 +322,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 200,
       "spawn": "archer",
@@ -350,7 +350,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 230,
       "spawn": "zaklinacz",
@@ -378,7 +378,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 240,
       "spawn": "swietlisty",
@@ -406,7 +406,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 210,
       "spawn": "skrzydlak",
@@ -434,7 +434,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 190,
       "spawn": "miotacz",
@@ -462,7 +462,7 @@
       "mobile": false,
       "canAttack": true,
       "ranged": true,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 130,
       "spawn": "",
@@ -490,7 +490,7 @@
       "mobile": false,
       "canAttack": false,
       "ranged": false,
-      "size": 1,
+      "size": 2,
       "life": false,
       "cost": 0,
       "spawn": "",
@@ -511,6 +511,22 @@
     {
       "id": "tree",
       "texture": "textures/tree.png"
+    },
+    {
+      "id": "terrain-grass",
+      "texture": "textures/terrain-grass.png"
+    },
+    {
+      "id": "terrain-dirt",
+      "texture": "textures/terrain-dirt.png"
+    },
+    {
+      "id": "terrain-water",
+      "texture": "textures/terrain-water.png"
+    },
+    {
+      "id": "terrain-road",
+      "texture": "textures/terrain-road.png"
     }
   ]
 }
