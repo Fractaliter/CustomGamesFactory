@@ -20,3 +20,5 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`. Push na `main` wgryw
 Pokój wygasa po 120 sekundach bez heartbeat. Lista sama odrzuca wygasłe rekordy. TTL tylko sprząta.
 
 Czat pokoju i kanału zapisuje `at` (czas wysłania w milisekundach). Przy `status=counting` serwer dopisuje `Start za 5.` … `Start za 1.` jako osobne linie.
+
+Linie meczu `~m~` i rasy RTS `~r~` nadal trafiają na czat pokoju, żeby starszy CGFClient je widział. API zapisuje je też w `lobby.wire`: `~m~go` zostaje do końca pokoju, potwierdzenie taktu zostaje jako ostatni ack danego miejsca, a rozkazy i ostatnia rasa każdego gracza nie giną przy limicie 40 linii czatu. `GET /api/lobbies/{id}` zwraca `wire` obok `chat`.

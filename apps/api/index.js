@@ -11,6 +11,7 @@ const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, mapIsOffered, lobbyMapIsOffered } = require("./maps");
 const { allowedSlots, raceAllowed } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
+const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
@@ -291,6 +292,8 @@ async function createLobby(user, body) {
     slots,
     players: [seat(user, 0)],
     chat: [chatLine("Gra", user.name + " utworzył grę. Ustaw gotowość.")],
+    wire: [],
+    wireAcks: {},
     status: "open",
     countdownEndsAt: 0,
     createdAt,
@@ -373,6 +376,7 @@ async function sayRoom(id, user, body) {
   if (!text) fail(400, "Pusta wiadomość.");
   return publicLobby(await mutate(id, async (lobby) => {
     seated(lobby, user);
+    if (isWireLine(text)) appendWire(lobby, user.name, text);
     pushChat(lobby, user.name, text);
     lobby.expiresAt = freshExpiry();
     return lobby;
@@ -537,6 +541,7 @@ function publicLobby(item) {
     slots: item.slots,
     players: item.players || [],
     chat: item.chat || [],
+    wire: publicWire(item),
     status: item.status,
     countdownEndsAt: item.countdownEndsAt || 0,
     expiresAt: item.expiresAt,
