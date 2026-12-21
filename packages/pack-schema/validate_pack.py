@@ -9,7 +9,7 @@ from pathlib import Path
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_TRIS = 40000
-MAX_SPRITE_SIDE = 256
+MAX_SPRITE_SIDE = 1024
 SCHEMA1_FILES = {"manifest.json", "map.json", "logic.json", "preview.png"}
 SCHEMA2_FILES = SCHEMA1_FILES | {"catalog.json", "paths.json"}
 SCHEMA1_UNITS = {"town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"}

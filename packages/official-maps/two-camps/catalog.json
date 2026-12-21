@@ -52,15 +52,15 @@
       "projectileSpeed": 0,
       "bounty": 0,
       "walkSheet": "textures/builder-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/builder-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "mineSheet": "textures/builder-mine.png",
-      "mineFrames": 4,
+      "mineFrames": 6,
       "builderWalkSheet": "textures/budowniczy-walk.png",
-      "builderWalkFrames": 4,
+      "builderWalkFrames": 8,
       "builderAttackSheet": "textures/budowniczy-attack.png",
-      "builderAttackFrames": 3,
+      "builderAttackFrames": 6,
       "attackType": "Normalny",
       "armorType": "Nieopancerzony"
     },
@@ -85,9 +85,9 @@
       "projectileSpeed": 0,
       "bounty": 4,
       "walkSheet": "textures/warrior-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/warrior-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Normalny",
       "armorType": "Ciężki"
     },
@@ -112,9 +112,9 @@
       "projectileSpeed": 8,
       "bounty": 5,
       "walkSheet": "textures/archer-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/archer-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Przebijający",
       "armorType": "Średni"
     },
@@ -139,9 +139,9 @@
       "projectileSpeed": 7,
       "bounty": 8,
       "walkSheet": "textures/zaklinacz-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/zaklinacz-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Magiczny",
       "armorType": "Nieopancerzony"
     },
@@ -166,9 +166,9 @@
       "projectileSpeed": 0,
       "bounty": 7,
       "walkSheet": "textures/swietlisty-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/swietlisty-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Bohater",
       "armorType": "Bohater"
     },
@@ -193,9 +193,9 @@
       "projectileSpeed": 0,
       "bounty": 7,
       "walkSheet": "textures/skrzydlak-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/skrzydlak-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Chaos",
       "armorType": "Lekki"
     },
@@ -220,9 +220,9 @@
       "projectileSpeed": 6,
       "bounty": 6,
       "walkSheet": "textures/miotacz-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/miotacz-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Oblężniczy",
       "armorType": "Ciężki"
     }
@@ -527,6 +527,86 @@
     {
       "id": "terrain-road",
       "texture": "textures/terrain-road.png"
+    },
+    {
+      "id": "terrain-atlas",
+      "texture": "textures/terrain-atlas.png"
+    },
+    {
+      "id": "terrain-water-2",
+      "texture": "textures/terrain-water-2.png"
+    },
+    {
+      "id": "builder-death",
+      "texture": "textures/builder-death.png"
+    },
+    {
+      "id": "budowniczy-death",
+      "texture": "textures/budowniczy-death.png"
+    },
+    {
+      "id": "warrior-death",
+      "texture": "textures/warrior-death.png"
+    },
+    {
+      "id": "archer-death",
+      "texture": "textures/archer-death.png"
+    },
+    {
+      "id": "zaklinacz-death",
+      "texture": "textures/zaklinacz-death.png"
+    },
+    {
+      "id": "swietlisty-death",
+      "texture": "textures/swietlisty-death.png"
+    },
+    {
+      "id": "skrzydlak-death",
+      "texture": "textures/skrzydlak-death.png"
+    },
+    {
+      "id": "miotacz-death",
+      "texture": "textures/miotacz-death.png"
+    },
+    {
+      "id": "castle-construct",
+      "texture": "textures/castle-construct.png"
+    },
+    {
+      "id": "farm-construct",
+      "texture": "textures/farm-construct.png"
+    },
+    {
+      "id": "barracks-construct",
+      "texture": "textures/barracks-construct.png"
+    },
+    {
+      "id": "archery-range-construct",
+      "texture": "textures/archery-range-construct.png"
+    },
+    {
+      "id": "krag-magow-construct",
+      "texture": "textures/krag-magow-construct.png"
+    },
+    {
+      "id": "sanktuarium-construct",
+      "texture": "textures/sanktuarium-construct.png"
+    },
+    {
+      "id": "gniazdo-construct",
+      "texture": "textures/gniazdo-construct.png"
+    },
+    {
+      "id": "warsztat-construct",
+      "texture": "textures/warsztat-construct.png"
+    },
+    {
+      "id": "baszta-construct",
+      "texture": "textures/baszta-construct.png"
+    },
+    {
+      "id": "gold-mine-construct",
+      "texture": "textures/gold-mine-construct.png"
     }
   ]
 }

@@ -5,7 +5,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   const MAX_BYTES = 32 * 1024 * 1024;
   const MAX_TRIS = 40000;
-  const MAX_SPRITE_SIDE = 256;
+  const MAX_SPRITE_SIDE = 1024;
   const SCHEMA1_FILES = new Set(["manifest.json", "map.json", "logic.json", "preview.png"]);
   const SCHEMA2_FILES = new Set(["manifest.json", "map.json", "logic.json", "preview.png", "catalog.json", "paths.json"]);
   const SCHEMA1_UNITS = new Set(["town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"]);
