@@ -9,7 +9,7 @@ const {
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, mapIsOffered, lobbyMapIsOffered } = require("./maps");
-const { allowedSlots, raceAllowed } = require("./lobby-rules");
+const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
@@ -261,7 +261,7 @@ async function sayChannel(user, body, quiet) {
 }
 
 async function createLobby(user, body) {
-  const name = String(body.name || "").trim().slice(0, 32);
+  const name = normalizeLobbyName(body.name);
   const mapId = String(body.mapId || "");
   const slots = Number(body.slots);
   if (!name) fail(400, "Podaj nazwę gry.");
@@ -269,7 +269,9 @@ async function createLobby(user, body) {
   const map = await requireOfferedMap(mapId);
   if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
-  const hosted = (await listLobbies()).filter((lobby) => lobby.hostSub === user.sub);
+  const open = await listLobbies();
+  if (openLobbyNameTaken(name, open)) fail(409, "Ta nazwa pokoju jest już zajęta.");
+  const hosted = open.filter((lobby) => lobby.hostSub === user.sub);
   if (hosted.length >= MAX_HOSTED) fail(400, "Możesz mieć najwyżej 5 otwartych gier.");
 
   const id = "g-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);

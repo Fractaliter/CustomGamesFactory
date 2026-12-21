@@ -74,7 +74,7 @@ API nie serwuje bajtów mapy. Serwuje fakty o mapach i o pokojach.
 | `GET /api/maps` | każdy | oficjalne mapy: id, nazwa, `view`, hash, bajty, adres podglądu |
 | `GET /api/maps/{id}` | każdy | jedna mapa |
 | `GET /api/lobbies` | każdy | otwarte pokoje: id, nazwa, mapa, hash, miejsca, zajęte |
-| `POST /api/lobbies` | zalogowany | zakładka pokój na wybranej mapie |
+| `POST /api/lobbies` | zalogowany | zakłada pokój; pusta nazwa albo nazwa już użyta przez otwarty pokój jest odrzucana |
 | `GET /api/lobbies/{id}` | każdy | stan pokoju |
 | `DELETE /api/lobbies/{id}` | gospodarz | zamyka pokój |
 
