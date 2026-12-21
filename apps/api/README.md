@@ -10,7 +10,7 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`. Push na `main` wgryw
 
 - `GET /api/maps`, `GET /api/maps/{id}` — dostępne są oficjalne mapy `two-camps` (Dwa obozy), `tower-defense` i `rts`, gdy są na półce; `ash-valley` jest nieaktywna
 - `POST /api/maps` odrzuca upload gracza, dopóki półka ma tylko dwie oficjalne paczki
-- `GET /api/lobbies`, `POST /api/lobbies`
+- `GET /api/lobbies`, `POST /api/lobbies` — nowy pokój wymaga wolnej nazwy wśród otwartych pokoi
 - `GET /api/lobbies/{id}` oraz `POST` `join`, `leave`, `ready`, `race`, `chat`, `start`, `heartbeat`
 - `GET /api/channel`, `POST /api/channel`
 - `GET /api/account`, `GET /api/account/nickname`, `POST /api/account/nickname`, `POST /api/account/release`
@@ -20,3 +20,5 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`. Push na `main` wgryw
 Pokój wygasa po 120 sekundach bez heartbeat. Lista sama odrzuca wygasłe rekordy. TTL tylko sprząta.
 
 Czat pokoju i kanału zapisuje `at` (czas wysłania w milisekundach). Przy `status=counting` serwer dopisuje `Start za 5.` … `Start za 1.` jako osobne linie.
+
+Linie meczu `~m~` i rasy RTS `~r~` nadal trafiają na czat pokoju, żeby starszy CGFClient je widział. API zapisuje je też w `lobby.wire`: `~m~go` zostaje do końca pokoju, potwierdzenie taktu zostaje jako ostatni ack danego miejsca, a rozkazy i ostatnia rasa każdego gracza nie giną przy limicie 40 linii czatu. `GET /api/lobbies/{id}` zwraca `wire` obok `chat`.
