@@ -272,7 +272,7 @@ describe("factory resources page", () => {
     const env = createDom();
     await renderSignedIn(env);
     const api = env.windowObj.CGFResources;
-    assert.equal(api.SPRITES.length, 36);
+    assert.equal(api.SPRITES.length, 44);
     assert.equal(api.SPRITES.some((item) => item.id === "farm"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "gold-mine"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "tree"), true);
@@ -364,7 +364,9 @@ describe("factory resources page", () => {
     assert.equal(mineClip.some((item) => item.id === "aniol-budowniczy"), true);
     assert.equal(mineClip.some((item) => item.id === "warrior"), false);
     const rts = api.filterItems(items, { type: "sprite", q: "rts", page: 1 });
-    assert.equal(rts.length, 6);
+    assert.equal(rts.length, 14);
+    assert.equal(rts.some((item) => item.id === "aniol-straznik"), true);
+    assert.equal(rts.some((item) => item.id === "demon-koszary"), true);
   });
 
   it("animates Dwa obozy unit and building sheets on the shelf and sprite pages", async () => {
