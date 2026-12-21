@@ -9,6 +9,7 @@ Contract for Custom Games Factory map packs.
 - Mode `rts` carries select, move, attack, gather, train, and build verbs, races Anioły and Demony, supply caps, and a 2-player island map.
 - Catalog entries may carry `attackType`, `armorType`, builder sprite sheets, and RTS `supply`.
 - Hash is SHA-256 of sorted paths and bytes. Schema 2 includes catalog, paths, textures, and models.
+- A catalog texture may be up to 1024 px on a side, so 8-direction sheets and the terrain atlas fit.
 - `validate_pack.py` and `validate-pack.js` run the same checks for the publisher and the website. CGFClient will use this contract in a later stage.
 - A GLB may have up to 40000 triangles so the current builder models fit.
 

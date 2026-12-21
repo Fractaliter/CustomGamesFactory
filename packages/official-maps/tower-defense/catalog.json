@@ -40,11 +40,13 @@
       "projectileSpeed": 0,
       "bounty": 0,
       "walkSheet": "textures/builder-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/builder-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Normalny",
-      "armorType": "Nieopancerzony"
+      "armorType": "Nieopancerzony",
+      "mineSheet": "textures/builder-mine.png",
+      "mineFrames": 6
     },
     {
       "id": "pelzacz",
@@ -67,9 +69,9 @@
       "projectileSpeed": 0,
       "bounty": 3,
       "walkSheet": "textures/pelzacz-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/pelzacz-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Normalny",
       "armorType": "Lekki"
     },
@@ -94,9 +96,9 @@
       "projectileSpeed": 0,
       "bounty": 4,
       "walkSheet": "textures/biegacz-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/biegacz-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Normalny",
       "armorType": "Nieopancerzony"
     },
@@ -121,9 +123,9 @@
       "projectileSpeed": 0,
       "bounty": 6,
       "walkSheet": "textures/pancerny-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/pancerny-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Normalny",
       "armorType": "Ciężki"
     },
@@ -148,9 +150,9 @@
       "projectileSpeed": 0,
       "bounty": 16,
       "walkSheet": "textures/herszt-walk.png",
-      "walkFrames": 4,
+      "walkFrames": 8,
       "attackSheet": "textures/herszt-attack.png",
-      "attackFrames": 3,
+      "attackFrames": 6,
       "attackType": "Bohater",
       "armorType": "Bohater"
     }
@@ -485,6 +487,78 @@
     {
       "id": "terrain-road",
       "texture": "textures/terrain-road.png"
+    },
+    {
+      "id": "terrain-atlas",
+      "texture": "textures/terrain-atlas.png"
+    },
+    {
+      "id": "terrain-water-2",
+      "texture": "textures/terrain-water-2.png"
+    },
+    {
+      "id": "builder-death",
+      "texture": "textures/builder-death.png"
+    },
+    {
+      "id": "pelzacz-death",
+      "texture": "textures/pelzacz-death.png"
+    },
+    {
+      "id": "biegacz-death",
+      "texture": "textures/biegacz-death.png"
+    },
+    {
+      "id": "pancerny-death",
+      "texture": "textures/pancerny-death.png"
+    },
+    {
+      "id": "herszt-death",
+      "texture": "textures/herszt-death.png"
+    },
+    {
+      "id": "portal-construct",
+      "texture": "textures/portal-construct.png"
+    },
+    {
+      "id": "straznica-construct",
+      "texture": "textures/straznica-construct.png"
+    },
+    {
+      "id": "lucznicza-construct",
+      "texture": "textures/lucznicza-construct.png"
+    },
+    {
+      "id": "magiczna-construct",
+      "texture": "textures/magiczna-construct.png"
+    },
+    {
+      "id": "lodowa-construct",
+      "texture": "textures/lodowa-construct.png"
+    },
+    {
+      "id": "ogniowa-construct",
+      "texture": "textures/ogniowa-construct.png"
+    },
+    {
+      "id": "kamienna-construct",
+      "texture": "textures/kamienna-construct.png"
+    },
+    {
+      "id": "gromowa-construct",
+      "texture": "textures/gromowa-construct.png"
+    },
+    {
+      "id": "jadowa-construct",
+      "texture": "textures/jadowa-construct.png"
+    },
+    {
+      "id": "obleznicza-construct",
+      "texture": "textures/obleznicza-construct.png"
+    },
+    {
+      "id": "swieta-construct",
+      "texture": "textures/swieta-construct.png"
     }
   ]
 }
