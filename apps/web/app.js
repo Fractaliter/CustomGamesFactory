@@ -136,7 +136,7 @@
     sessionStorage.removeItem(STORE.state);
     const next = sessionStorage.getItem(STORE.afterAuth);
     sessionStorage.removeItem(STORE.afterAuth);
-    const allowed = next === "/admin" || next === "/editor" || next === "/resources" || (next && next.startsWith("/resources/"));
+    const allowed = next === "/admin" || next === "/editor" || (next && next.startsWith("/editor/")) || next === "/resources" || (next && next.startsWith("/resources/"));
     window.location.replace(allowed ? next : "/lobby");
   }
 
@@ -220,7 +220,7 @@
       resources.textContent = "Zasoby";
       const editor = document.createElement("a");
       editor.href = "/editor";
-      editor.className = path === "/editor" ? "button primary" : "button";
+      editor.className = path === "/editor" || path.startsWith("/editor/") ? "button primary" : "button";
       editor.textContent = "Edytor";
       const client = document.createElement("button");
       client.type = "button";
@@ -588,11 +588,11 @@
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
     document.body.classList.toggle("bnet-mode", path === "/lobby" || path.startsWith("/play/"));
     document.body.classList.toggle("resources-mode", path === "/resources" || path.startsWith("/resources/"));
-    document.body.classList.toggle("editor-mode", path === "/editor");
+    document.body.classList.toggle("editor-mode", path === "/editor" || path.startsWith("/editor/"));
     if (!(path === "/resources" || path.startsWith("/resources/"))) {
       document.body.classList.remove("resources-mode");
     }
-    if (path !== "/editor") {
+    if (!(path === "/editor" || path.startsWith("/editor/"))) {
       document.body.classList.remove("editor-mode");
     }
     if (path === "/callback") {
@@ -620,8 +620,8 @@
       renderResources(path === "/resources" ? "" : path.slice("/resources/".length));
       return;
     }
-    if (path === "/editor") {
-      renderEditor();
+    if (path === "/editor" || path.startsWith("/editor/")) {
+      renderEditor(path === "/editor" ? "" : path.slice("/editor/".length));
       return;
     }
     if (path === "/download" || path === "/klient") {
@@ -644,14 +644,14 @@
     window.CGFResources.render(app, currentUser(), modelId);
   }
 
-  function renderEditor() {
+  function renderEditor(pathId) {
     document.body.classList.add("editor-mode");
     document.body.classList.remove("bnet-mode", "admin-mode", "resources-mode");
     if (!window.CGFEditor) {
       renderError("Edytor map nie wstał.");
       return;
     }
-    window.CGFEditor.render(app, currentUser());
+    window.CGFEditor.render(app, currentUser(), pathId);
   }
 
   function renderAdmin() {
