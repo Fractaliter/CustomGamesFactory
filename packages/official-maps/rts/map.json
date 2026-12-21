@@ -201,8 +201,8 @@
     },
     {
       "unit": "aniol-budowniczy",
-      "x": 38,
-      "y": 87,
+      "x": 37,
+      "y": 88,
       "start": "start-1"
     },
     {
@@ -226,7 +226,7 @@
     {
       "unit": "demon-budowniczy",
       "x": 91,
-      "y": 45,
+      "y": 46,
       "start": "start-2"
     },
     {

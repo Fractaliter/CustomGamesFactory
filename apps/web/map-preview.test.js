@@ -38,20 +38,29 @@ function readMap(name) {
 }
 
 describe("two-camps website map preview", () => {
-  it("draws the 0.6.7 isometric layout with three dirt lanes", () => {
+  it("draws the official two-camps pack layout", () => {
     const api = loadPreview();
     const gameMap = readMap("two-camps.json");
+    const pack = JSON.parse(fs.readFileSync(path.join(rootDir, "..", "..", "packages/official-maps/two-camps/map.json"), "utf8"));
     assert.equal(gameMap.width, 48);
     assert.equal(gameMap.height, 28);
     assert.equal(api.canRender("two-camps"), true);
-    assert.equal(JSON.stringify(api.pathBands(gameMap)), JSON.stringify([6, 13, 20]));
+    assert.deepEqual(gameMap.tiles, pack.tiles);
+    assert.deepEqual(gameMap.starts, pack.starts);
+    assert.deepEqual(gameMap.mines, pack.mines);
+    assert.deepEqual(gameMap.placements, pack.placements);
+    const halls = gameMap.placements.filter((item) => item.unit === "town-hall");
+    assert.deepEqual(halls.map((item) => [item.x, item.y]), [[3, 11], [42, 11]]);
+    assert.equal(gameMap.mines.some((mine) => mine.x === 37), true);
+    const summary = api.sideLaneSummary(gameMap);
+    assert.equal(summary.sidePaths, 2);
+    assert.equal(JSON.stringify(summary.widths), JSON.stringify([3, 3]));
+    assert.equal(summary.middleLane, false);
     const units = gameMap.placements.map((item) => item.unit);
     assert.equal(units.includes("town-hall"), true);
-    assert.equal(units.includes("barracks"), true);
     assert.equal(units.includes("gold-mine"), true);
     assert.equal(units.includes("peasant"), true);
-    const mines = gameMap.tiles.join("");
-    assert.equal(mines.includes("m"), true);
+    assert.equal(gameMap.tiles.join("").includes("m"), true);
     assert.equal(gameMap.tiles[0].startsWith("w"), true);
     assert.equal(gameMap.tiles[1][1], "f");
     assert.equal(gameMap.tiles[1][24], "g");
