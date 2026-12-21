@@ -1,6 +1,8 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { allowedSlots, raceAllowed, racesForMap } = require("./lobby-rules");
+const fs = require("node:fs");
+const path = require("node:path");
+const { allowedSlots, raceAllowed, racesForMap, normalizeLobbyName, openLobbyNameTaken } = require("./lobby-rules");
 
 describe("lobby create and race rules", () => {
   it("allows a 6-slot room for the RTS map", () => {
@@ -32,5 +34,37 @@ describe("lobby create and race rules", () => {
     assert.equal(raceAllowed("rts", "Gajnicy"), true);
     assert.equal(raceAllowed("rts", "Ork"), false);
     assert.equal(raceAllowed("rts", "Człowiek"), false);
+  });
+});
+
+describe("open room names", () => {
+  it("treats a blank name as empty after trim", () => {
+    assert.equal(normalizeLobbyName(""), "");
+    assert.equal(normalizeLobbyName("   "), "");
+    assert.equal(normalizeLobbyName(null), "");
+    assert.equal(normalizeLobbyName("  Arena  "), "Arena");
+  });
+
+  it("rejects a name already used by an open room", () => {
+    const open = [{ name: "Arena" }, { name: "Wieża" }];
+    assert.equal(openLobbyNameTaken("Arena", open), true);
+    assert.equal(openLobbyNameTaken(" arena ", open), true);
+    assert.equal(openLobbyNameTaken("wieża", open), true);
+    assert.equal(openLobbyNameTaken("Nowa", open), false);
+    assert.equal(openLobbyNameTaken("Arena", []), false);
+  });
+
+  it("makes createLobby refuse an empty or taken open-room name", () => {
+    const source = fs.readFileSync(path.join(__dirname, "index.js"), "utf8");
+    const start = source.indexOf("async function createLobby");
+    const end = source.indexOf("async function readLobby");
+    const createLobby = source.slice(start, end);
+    assert.match(createLobby, /if \(!name\) fail\(400, "Podaj nazwę gry."\)/);
+    assert.match(createLobby, /openLobbyNameTaken\(name, open\)/);
+    assert.match(createLobby, /fail\(409, "Ta nazwa pokoju jest już zajęta."\)/);
+    const emptyAt = createLobby.indexOf('fail(400, "Podaj nazwę gry.")');
+    const takenAt = createLobby.indexOf("openLobbyNameTaken");
+    const putAt = createLobby.indexOf("PutCommand");
+    assert.ok(emptyAt >= 0 && takenAt > emptyAt && putAt > takenAt);
   });
 });
