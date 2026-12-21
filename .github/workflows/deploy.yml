@@ -39,10 +39,12 @@ jobs:
           curl -fsS http://127.0.0.1:8088/resources | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/editor | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/resources"
-          curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Dwa obozy"
-          curl -fsS http://127.0.0.1:8088/editor.js | grep -q "/resources"
+          curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Wkrótce"
+          curl -fsS http://127.0.0.1:8088/editor.js | grep -q "/maps"
           curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Edytor map jest dostępny po zalogowaniu"
+          if curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Złóż paczkę"; then exit 1; fi
           curl -fsS http://127.0.0.1:8088/app.js | grep -q "/editor"
+          curl -fsS http://127.0.0.1:8088/editor/maps/two-camps | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/app.js | grep -q 'nav.append(login, register, download)'
           curl -fsS http://127.0.0.1:8088/models/bonebeast.glb -o /tmp/bonebeast.glb
           curl -fsS http://127.0.0.1:8088/models/cyclops.glb -o /tmp/cyclops.glb

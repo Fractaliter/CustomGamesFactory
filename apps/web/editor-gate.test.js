@@ -173,6 +173,12 @@ function createDom(options) {
     },
   };
 
+  const maps = [
+    { id: "two-camps", name: "Dwa obozy", players: 2, view: "isometric", previewUrl: "/preview-two-camps.png", hash: "abc", bytes: 12 },
+    { id: "tower-defense", name: "Tower Defense", players: 2, view: "isometric", previewUrl: "/preview-td.png", hash: "def", bytes: 34 },
+    { id: "rts", name: "RTS", players: 2, view: "isometric", previewUrl: "/preview-rts.png", hash: "ghi", bytes: 56 },
+  ];
+
   const fetches = [];
   const windowObj = {
     location: {
@@ -208,11 +214,20 @@ function createDom(options) {
     btoa: (value) => Buffer.from(value, "binary").toString("base64"),
     fetch: async (url) => {
       fetches.push(String(url));
-      if (String(url).includes("/api/resources")) {
+      const href = String(url);
+      if (href.endsWith("/api/maps") || href.endsWith("/maps")) {
         return {
           ok: true,
-          json: async () => ({ resources: [] }),
+          json: async () => ({ maps }),
         };
+      }
+      const one = href.match(/\/api\/maps\/([^/?#]+)$/) || href.match(/\/maps\/([^/?#]+)$/);
+      if (one) {
+        const map = maps.find((item) => item.id === decodeURIComponent(one[1]));
+        if (!map) {
+          return { ok: false, json: async () => ({ error: "Nie ma tej mapy." }) };
+        }
+        return { ok: true, json: async () => ({ map }) };
       }
       return { ok: false, json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(0) };
     },
@@ -228,49 +243,70 @@ function createDom(options) {
 function loadScript(env, file) {
   const source = fs.readFileSync(path.join(rootDir, file), "utf8");
   vm.runInContext(source, env.context, { filename: file });
-  if (env.context.CGFEditorPack) env.windowObj.CGFEditorPack = env.context.CGFEditorPack;
   if (env.context.CGFEditor) env.windowObj.CGFEditor = env.context.CGFEditor;
   if (env.context.CGFApp) env.windowObj.CGFApp = env.context.CGFApp;
 }
 
+function signedInUser() {
+  return {
+    email: "alice@example.com",
+    sub: "alice",
+    tokens: { id_token: "token", access_token: "token" },
+  };
+}
+
 describe("map editor login gate", () => {
-  it("asks signed-out visitors to log in and hides slots and pack download", async () => {
+  it("asks signed-out visitors to log in and hides map browse and editing tools", async () => {
     const env = createDom({ pathname: "/editor" });
-    loadScript(env, "editor-pack.js");
     loadScript(env, "editor.js");
     await env.windowObj.CGFEditor.render(env.app, null);
     const text = env.app.textContent;
     assert.match(text, /Edytor map jest dostępny po zalogowaniu/);
     assert.match(text, /Zaloguj/);
-    assert.equal(env.app.querySelectorAll(".editor-slot").length, 0);
+    assert.equal(env.app.querySelectorAll(".editor-map-card").length, 0);
+    assert.equal(env.app.querySelectorAll("select").length, 0);
     assert.equal(text.includes("Złóż paczkę"), false);
     assert.equal(text.includes("Pobierz paczkę"), false);
-    assert.equal(text.includes("Ratusz"), false);
+    assert.equal(text.includes("Wkrótce"), false);
     assert.equal(env.fetches.length, 0);
   });
 
-  it("shows the editor slots to a signed-in user", async () => {
+  it("lets a signed-in user browse official maps and hides editing tools", async () => {
     const env = createDom({ pathname: "/editor" });
-    loadScript(env, "editor-pack.js");
     loadScript(env, "editor.js");
-    const user = {
-      email: "alice@example.com",
-      sub: "alice",
-      tokens: { id_token: "token", access_token: "token" },
-    };
-    await env.windowObj.CGFEditor.render(env.app, user);
+    await env.windowObj.CGFEditor.render(env.app, signedInUser());
     const text = env.app.textContent;
     assert.match(text, /Edytor map/);
-    assert.equal(env.app.querySelectorAll(".editor-slot").length, 17);
-    assert.match(text, /Ratusz/);
-    assert.match(text, /Złóż paczkę/);
+    assert.match(text, /Wkrótce/);
+    assert.match(text, /Edycja map pojawi się później/);
+    assert.equal(env.app.querySelectorAll(".editor-map-card").length, 3);
+    assert.match(text, /Dwa obozy/);
+    assert.match(text, /Tower Defense/);
+    assert.match(text, /RTS/);
+    assert.equal(env.app.querySelectorAll("select").length, 0);
+    assert.equal(text.includes("Złóż paczkę"), false);
+    assert.equal(text.includes("Pobierz paczkę"), false);
     assert.equal(text.includes("Edytor map jest dostępny po zalogowaniu"), false);
-    assert.equal(env.fetches.some((url) => url.includes("/api/resources")), true);
+    assert.equal(env.fetches.some((url) => url.includes("/api/maps")), true);
+    assert.equal(env.fetches.some((url) => url.includes("/api/resources")), false);
+  });
+
+  it("shows a map preview page without editing tools", async () => {
+    const env = createDom({ pathname: "/editor/maps/two-camps" });
+    loadScript(env, "editor.js");
+    await env.windowObj.CGFEditor.render(env.app, signedInUser(), "maps/two-camps");
+    const text = env.app.textContent;
+    assert.match(text, /Dwa obozy/);
+    assert.match(text, /Wkrótce/);
+    assert.match(text, /Wróć do listy map/);
+    assert.equal(env.app.querySelectorAll(".editor-map-hero").length, 1);
+    assert.equal(env.app.querySelectorAll("select").length, 0);
+    assert.equal(text.includes("Złóż paczkę"), false);
+    assert.equal(env.fetches.some((url) => url.includes("/api/maps/two-camps")), true);
   });
 
   it("hides the Edytor tab until login and keeps it after login", async () => {
     const signedOut = createDom({ pathname: "/" });
-    loadScript(signedOut, "editor-pack.js");
     loadScript(signedOut, "editor.js");
     loadScript(signedOut, "app.js");
     assert.equal(signedOut.nav.textContent.includes("Edytor"), false);
@@ -287,23 +323,43 @@ describe("map editor login gate", () => {
         access_token: "access",
       },
     });
-    loadScript(signedIn, "editor-pack.js");
     loadScript(signedIn, "editor.js");
     loadScript(signedIn, "app.js");
     assert.match(signedIn.nav.textContent, /Edytor/);
     await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(signedIn.app.querySelectorAll(".editor-slot").length, 17);
-    assert.match(signedIn.app.textContent, /Złóż paczkę/);
+    assert.equal(signedIn.app.querySelectorAll(".editor-map-card").length, 3);
+    assert.match(signedIn.app.textContent, /Wkrótce/);
+    assert.equal(signedIn.app.textContent.includes("Złóż paczkę"), false);
   });
 
   it("keeps signed-out /editor on the login gate when the page routes", async () => {
     const env = createDom({ pathname: "/editor" });
-    loadScript(env, "editor-pack.js");
     loadScript(env, "editor.js");
     loadScript(env, "app.js");
     assert.equal(env.nav.textContent.includes("Edytor"), false);
     assert.match(env.app.textContent, /Edytor map jest dostępny po zalogowaniu/);
-    assert.equal(env.app.querySelectorAll(".editor-slot").length, 0);
+    assert.equal(env.app.querySelectorAll(".editor-map-card").length, 0);
+    assert.equal(env.app.textContent.includes("Złóż paczkę"), false);
+  });
+
+  it("routes a signed-in visitor from /editor/maps/two-camps to the map preview", async () => {
+    const env = createDom({
+      pathname: "/editor/maps/two-camps",
+      tokens: {
+        id_token: fakeJwt({
+          email: "alice@example.com",
+          sub: "alice",
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        }),
+        access_token: "access",
+      },
+    });
+    loadScript(env, "editor.js");
+    loadScript(env, "app.js");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.match(env.app.textContent, /Dwa obozy/);
+    assert.match(env.app.textContent, /Wkrótce/);
+    assert.equal(env.app.querySelectorAll(".editor-map-hero").length, 1);
     assert.equal(env.app.textContent.includes("Złóż paczkę"), false);
   });
 });
