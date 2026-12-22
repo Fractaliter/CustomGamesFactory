@@ -1,6 +1,6 @@
 # Plan wdrożenia
 
-18 grudnia 2026, Europe/Warsaw. Kolejność prac, nie kalendarz. Źródło ustaleń: `docs/decyzje.md`.
+18 grudnia 2026, Europe/Warsaw. Kolejność prac, nie kalendarz. Źródło ustaleń: `docs/decyzje.md`. Dalszy kierunek: `docs/plan-dlugoterminowy.md`.
 
 Dom software'owy nie zaczyna od silnika, edytora i generatora modeli naraz. Zaczyna od rzeczy, którą da się oddać i przestać: najpierw półka z mapami i pokój, potem jedna rozgrywka na jednej maszynie, dopiero potem sieć. Unity nie startuje, dopóki jedna paczka nie przechodzi walidatora. Edytor i Tripo nie startują, dopóki dwie oficjalne mapy nie wiszą w katalogu i da się na nich założyć pokój.
 
@@ -206,7 +206,7 @@ Nie zaczynamy tego, dopóki E6 nie stoi. Kolejność wewnątrz też jest kolejk�
 
 ## Poza zakresem
 
-Importer `.w3x`. Lua, JASS, C# od gracza. FBX, DLL, własny silnik. Hasła w naszej bazie. Symulacja meczu na Lambdzie. Patent formatu pliku.
+Importer `.w3x`. JASS, C# od gracza. Skrypty graczy w piaskownicy są w `docs/plan-dlugoterminowy.md`, etap 2. FBX, DLL, własny silnik. Hasła w naszej bazie. Symulacja meczu na Lambdzie. Patent formatu pliku.
 
 ## Co świadomie zostaje dziurą do swojego epica
 
