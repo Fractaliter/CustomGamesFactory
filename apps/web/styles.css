@@ -161,6 +161,8 @@ main > .panel > :is(h1, h2, p, form) { flex-basis: 100%; }
 }
 .home-enter { display: grid; gap: 16px; padding: 34px 32px; }
 .home-enter .primary { min-height: 76px; font-size: 28px; }
+.home-enter .client-gate-actions { display: grid; margin: 0; }
+.home-enter .client-gate-actions > * { min-height: 60px; font-size: 19px; padding-inline: 10px; text-align: center; }
 .home-more { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .mode {

@@ -267,7 +267,17 @@
     return node;
   }
 
+  // Download and launch buttons for Android, filled after the version check.
+  function androidGame() {
+    const actions = el("div", "client-gate-actions");
+    window.CGFClient.androidActions().then((items) => actions.append(...items)).catch(() => {
+      actions.append(el("p", "", "Nie można teraz sprawdzić wersji na Androida. Odśwież stronę."));
+    });
+    return [...window.CGFClient.androidLines.map((line) => el("p", "muted", line)), actions];
+  }
+
   function renderHome() {
+    const android = Boolean(window.CGFClient && window.CGFClient.isAndroid());
     const user = currentUser();
     const home = el("div", "home");
     const hero = el("section", "home-hero");
@@ -286,22 +296,27 @@
     if (user) {
       const channel = el("a", "button", "Kanał");
       channel.href = "/lobby";
-      more.append(install, channel);
+      more.append(...(android ? [channel] : [install, channel]));
     } else {
       const register = el("button", "", "Zarejestruj");
       register.type = "button";
       register.addEventListener("click", () => startAuth("/signup"));
-      more.append(install, register);
+      more.append(...(android ? [register] : [install, register]));
     }
     const now = el("p", "muted", "");
-    enter.append(
-      el("h1", "", "Wejdź do kuźni"),
-      el("p", "muted", "Trzy tryby strategii 1v1 albo solo z komputerem. Grasz w CGFClient na Windows, a konto jest to samo co tutaj."),
-      launch,
-      more,
-      now,
-    );
-    hero.append(logo, enter);
+    if (android) {
+      enter.append(el("h1", "", "Gra na Androida"), ...androidGame(), more, now);
+    } else {
+      enter.append(
+        el("h1", "", "Wejdź do kuźni"),
+        el("p", "muted", "Trzy tryby strategii 1v1 albo solo z komputerem. Grasz w CGFClient na Windows, a konto jest to samo co tutaj. Na Androida jest wersja próbna solo."),
+        launch,
+        more,
+        now,
+      );
+    }
+    // On a phone the logo fills the first screen, so the buttons go above it.
+    hero.append(...(android ? [enter, logo] : [logo, enter]));
     const modes = el("section", "modes");
     modes.setAttribute("aria-label", "Tryby gry");
     ((window.CGFLobby && window.CGFLobby.modes) || []).forEach((mode) => modes.append(window.CGFLobby.modeCard(mode)));
@@ -323,7 +338,11 @@
     steps.className = "muted";
     steps.textContent = "Zainstaluj CGFClient-Setup.exe. Instalator nie wymaga administratora, rejestruje protokół cgfclient:// i kładzie klienta w %LOCALAPPDATA%\\CGFClient.";
     panel.append(title, steps);
-    if (window.CGFClient && window.CGFClient.isPhone()) {
+    if (window.CGFClient && window.CGFClient.isAndroid()) {
+      title.textContent = "Gra na Androida";
+      steps.remove();
+      panel.append(...androidGame());
+    } else if (window.CGFClient && window.CGFClient.isPhone()) {
       const phone = document.createElement("p");
       phone.textContent = window.CGFClient.phoneMessage;
       panel.append(phone);

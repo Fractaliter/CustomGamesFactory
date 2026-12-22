@@ -21,6 +21,7 @@ Buckety nie są publiczne. Bezpośredni URL S3 zwraca 403.
 |--------|---------|
 | `deploy-static.ps1` | Buckety, dystrybucje, wgranie `apps/web`, manifest `/download/client.json` |
 | `publish-client.ps1` | Instalator CGFClient i manifest pod `/download/` |
+| `publish-android.ps1` | Plik APK pod `/download/` i wpis `android` w `downloads/client.json` |
 | `provision-auth.ps1` | Pula Cognito, klient `web`, domena logowania |
 | `update-cloudfront.py` | Funkcja SPA i przekierowanie `www`, strony `/callback` |
 | `provision-github-oidc.ps1` | Rola OIDC dla GitHub Actions na `main` |

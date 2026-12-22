@@ -195,7 +195,7 @@ function createDom(options) {
     addEventListener() {},
   };
   windowObj.window = windowObj;
-  windowObj.CGFClient = { launch() {} };
+  windowObj.CGFClient = { launch() {}, isAndroid: () => false };
   windowObj.CGFLobby = { render() {} };
   windowObj.CGFAdmin = { render() {} };
   windowObj.CGFResources = { render() {} };

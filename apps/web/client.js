@@ -1,7 +1,12 @@
 (function () {
   const PORTS = [17890, 8088];
   const MANIFEST_URL = "/download/client.json";
-  const PHONE_MESSAGE = "CGFClient na telefonie nie jest jeszcze dostępny. Mecz uruchamia się na komputerze z Windows. Wersja na Androida będzie później.";
+  const PHONE_MESSAGE = "Na tym telefonie nie ma jeszcze gry. Działa na komputerze z Windows, a wersja próbna także na Androidzie.";
+  const ANDROID_PACKAGE = "com.customgamesfactory.trial";
+  const ANDROID_LINES = [
+    "Wersja próbna na telefon: mecze solo z komputerem na trzech mapach. Bez logowania i bez 1v1.",
+    "Po pobraniu otwórz plik. Android zapyta o zgodę na instalowanie aplikacji z przeglądarki, bo gra nie jest jeszcze w Google Play.",
+  ];
 
   function launchUrl(lobbyId) {
     if (lobbyId) return "cgfclient://play/" + encodeURIComponent(lobbyId);
@@ -14,6 +19,17 @@
     if (/Android/i.test(ua) && /Mobile/i.test(ua)) return true;
     if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
     return false;
+  }
+
+  function isAndroid() {
+    const platform = navigator.userAgentData && navigator.userAgentData.platform;
+    return /Android/i.test(platform || "") || (/Android/i.test(navigator.userAgent || "") && !/Windows Phone/i.test(navigator.userAgent || ""));
+  }
+
+  // Opens the installed game. Without it the browser goes to the download page instead of Google Play.
+  function androidLaunchUrl() {
+    const fallback = encodeURIComponent(window.location.origin + "/download");
+    return "intent://launch#Intent;scheme=cgfclient;package=" + ANDROID_PACKAGE + ";S.browser_fallback_url=" + fallback + ";end";
   }
 
   function isWindows() {
@@ -127,6 +143,27 @@
     return probe();
   }
 
+  function androidLabel(android) {
+    const size = Number(android.size) > 0 ? " (" + Math.round(android.size / 1048576) + " MB)" : "";
+    return "Pobierz grę na Androida" + size;
+  }
+
+  async function androidActions() {
+    const manifest = await loadManifest();
+    if (!manifest.android || !manifest.android.apk) throw new Error("Brak wersji na Androida.");
+    const open = linkButton("Uruchom zainstalowaną grę", androidLaunchUrl());
+    open.className = "button";
+    return [linkButton(androidLabel(manifest.android), manifest.android.apk), open];
+  }
+
+  async function showAndroid() {
+    try {
+      showGate("Gra na Androida", ANDROID_LINES, await androidActions());
+    } catch (error) {
+      showGate("Nie można sprawdzić wersji na Androida", ["Sprawdź połączenie i spróbuj ponownie."], [button("Spróbuj ponownie", showAndroid, true)]);
+    }
+  }
+
   function showPhone() {
     showGate("Telefon nie uruchamia meczu", [PHONE_MESSAGE], []);
   }
@@ -159,6 +196,10 @@
   }
 
   async function launch(lobbyId) {
+    if (isAndroid()) {
+      await showAndroid();
+      return { ok: false, reason: "android" };
+    }
     if (isPhone()) {
       showPhone();
       return { ok: false, reason: "phone" };
@@ -198,8 +239,8 @@
   }
 
   function preparePage() {
-    if (!isPhone()) return;
-    showPhone();
+    if (isAndroid()) showAndroid();
+    else if (isPhone()) showPhone();
   }
 
   window.CGFClient = {
@@ -207,7 +248,11 @@
     launchUrl,
     probe,
     isPhone,
+    isAndroid,
     isWindows,
+    androidActions,
+    androidLaunchUrl,
+    androidLines: ANDROID_LINES,
     preparePage,
     phoneMessage: PHONE_MESSAGE,
   };

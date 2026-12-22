@@ -17,7 +17,7 @@ jobs:
         working-directory: apps/api
         run: npm install --omit=dev
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js packages/pack-schema/validate-pack.test.js
+        run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js apps/web/client.test.js packages/pack-schema/validate-pack.test.js
       - name: Check pack schema 2 contract
         run: python3 packages/pack-schema/test_validate_pack.py
       - name: Build and start the local site
@@ -126,6 +126,7 @@ jobs:
           test "$(wc -c < /tmp/castle-idle.png)" -gt 1000
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "cgfclient://launch"
           curl -fsS http://127.0.0.1:8088/client.js | grep -q "isPhone"
+          curl -fsS http://127.0.0.1:8088/client.js | grep -q "isAndroid"
           curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "\"required\""
           curl -fsS http://127.0.0.1:8088/download/client.json | grep -q "/download/"
           curl -sSI http://127.0.0.1:8088/download/klient.json | grep -q "301"
