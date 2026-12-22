@@ -114,7 +114,7 @@ paczka .gpack
 
 - **Unreal to drugi klient,** nie przeróbka obecnego. Strategie zostają w Unity. Wspólne są launcher, konto, pokój, paczka i API skryptów. Kodu C# nie przenosimy.
 - **Pojedynki wymagają serwera, który liczy mecz.** Lockstep przez API się do nich nie nadaje. To pierwszy stały koszt serwerów.
-- **Wyścigi** mało dają RPG. Jeśli celem jest MMO, można je przesunąć albo pominąć.
+- **Wyścigi** mało dają RPG. Są dodatkiem po pojedynkach: można je przesunąć albo pominąć, jeśli opóźniałyby RPG.
 - **RPG** buduje to, czego potrzebuje MMO: trwałą postać, ekwipunek, zadania, instancje. Zapis postaci od początku jest na serwerze.
 - **MMORPG** ma wspólny świat robiony przez nas. Gracze i agent tworzą instancje, lochy i zadania, bo obcy skrypt nie może psuć wspólnej ekonomii.
 
@@ -131,10 +131,12 @@ paczka .gpack
 | Mało graczy | Bramy mówią o ludziach, nie o liczbie funkcji |
 | MMORPG to serwery całą dobę, ekonomia i oszuści | Traktujemy je jako rozrost udanego RPG |
 
-## Do decyzji właściciela
+## Decyzje właściciela
 
-| # | Pytanie | Rekomendacja |
-|---|---------|--------------|
+Potwierdzone 22 grudnia 2026. Zapis: `docs/decyzje.md`, decyzje 16–19.
+
+| # | Pytanie | Decyzja |
+|---|---------|---------|
 | 1 | Czy próba Unreal idzie przed pojedynkami? | Tak |
 | 2 | Czy językiem skryptów jest Luau? | Tak, jeśli przejdzie próbę techniczną |
 | 3 | Czy wyścigi są celem, czy dodatkiem? | Dodatek po pojedynkach |

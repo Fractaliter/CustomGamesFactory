@@ -68,7 +68,10 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 | 13 | Znak towarowy i patent formatu są na później. |
 | 14 | Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Pobranie klienta ma adres `/download`. Etykieta menu może zostać po polsku. Stare `/pobierz` przekierowuje na `/download`. |
 | 15 | Mecz 1v1 idzie w lockstep, a rozkazy i potwierdzenia taktów przechodzą przez `lobby.wire` w API strony (Lambda i rekord pokoju w DynamoDB). To świadome odstępstwo od decyzji 4 („strona nie przenosi pakietów rozgrywki”), przyjęte, bo nie wymaga drugiego serwera. Koszt: w meczu każdy klient odpytuje API co 0,12 s, czyli ok. 8 wywołań Lambdy na sekundę na gracza. Każdy rozkaz i potwierdzenie to zapis rekordu pokoju, a `wire` trzyma ostatnie 400 linii w jednym rekordzie DynamoDB (limit 400 KB). Granica: 1v1 i mecze do kilkudziesięciu minut. Większa liczba graczy albo dłuższe mecze wymagają osobnego transportu, na przykład WebSocket przez API Gateway albo relay. Decyzja do potwierdzenia albo zmiany przed trzecim graczem w meczu. |
-| 16 | Gracze mogą oskryptować mapę i tworzyć własne tryby, które odpala klient Unity, a później Unreal. Skrypt działa w piaskownicy i zna tylko API CGF, nie silnik. Proponowany język to Luau, do potwierdzenia próbą techniczną. Do tego czasu paczka nadal nie wnosi skryptu. Zob. `docs/plan-dlugoterminowy.md`. |
+| 16 | Gracze mogą oskryptować mapę i tworzyć własne tryby, które odpala klient Unity, a później Unreal. Skrypt działa w piaskownicy i zna tylko API CGF, nie silnik. Językiem jest Luau, jeśli przejdzie próbę techniczną. Do tego czasu paczka nadal nie wnosi skryptu. Zob. `docs/plan-dlugoterminowy.md`. |
+| 17 | Próba Unreal idzie przed pojedynkami 3D. Po niej zapada wybór silnika dla gier 3D. Strategie zostają w Unity. |
+| 18 | Wyścigi są dodatkiem po pojedynkach, nie celem. Nie blokują RPG. |
+| 19 | Generowanie map: kilka darmowych dziennie na konto, reszta później płatna. Liczba i cena nie są jeszcze ustalone. |
 
 ## Funkcje
 
