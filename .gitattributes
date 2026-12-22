@@ -1,0 +1,2 @@
+# Pack hashes cover the raw bytes, so these files keep LF on every system.
+packages/official-maps/**/*.json text eol=lf
