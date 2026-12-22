@@ -17,7 +17,7 @@ Trzy miejsca były sprzeczne albo dziurawe. Są poprawione w tym samym PR albo n
 | `strona.md`, ekran pokoju | „Kto siedzi” bez wywołania, które by to zapisało. API ma założenie i zamknięcie pokoju, nie ma dołączenia. | W pierwszej wersji pokój zna gospodarza i mapę. Liczbę graczy w meczu poda klient gry, gdy powstanie. |
 | Hasło pokoju i ping | Wymienione raz przy lobby, nie ma ich w API. | Nie są decyzją. Nie wchodzą do pierwszej listy. |
 | Czasowniki logiki | Przykład skopiowany z HeavenFall (`set_score_limit`, `spawn_catalog`) jest z areny, nie ze strategii. | Zestaw czasowników strategii nie jest jeszcze ustalony. Nie kopiujemy tamtego grafu. |
-| `docs/publish-domena-pl.md` | Opisuje hosting w domena.pl. Domena jest już na CloudFront. | Nieaktualne. Nie rusza produktu. Do wyrzucenia przy porządkach, nie teraz. |
+| `docs/publish-domena-pl.md` | Opisuje hosting w domena.pl. Domena jest już na CloudFront. | Nieaktualne. Usunięte 22 grudnia 2026. |
 
 ## Problemy, które zostały
 
@@ -35,13 +35,27 @@ To nie są sprzeczności w tekście. To dziury w projekcie.
 
 Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić bez klienta gry: `docs/serwer.md`.
 
+### Stan dziur, 22 grudnia 2026
+
+| # | Dziura | Stan |
+|---|--------|------|
+| 1 | Pokój-duch | Zamknięta. Pokój żyje 120 s od ostatniego odświeżenia, lista filtruje `expiresAt` |
+| 2 | Dwóch gospodarzy | Zamknięta inaczej niż w planie: nie ma hosta symulacji. Obaj klienci liczą ten sam mecz w lockstep. Wyjście jednego kończy mecz. Zob. decyzja 15 |
+| 3 | Mapa strategii nie ma z czego powstać | Zamknięta. Schema 2: teren, starty, katalog, logika trybu |
+| 4 | Ścieżki strony na S3, dwa hosty | Zamknięta. Funkcja CloudFront: `www` na apex, ścieżki aplikacji na `index.html` |
+| 5 | Publikacja oficjalnej paczki | Częściowo. `infra/aws/publish-official-maps.py` pieczętuje i publikuje schema 1. Paczki schema 2 pieczętuje, ale ich nie publikuje (`UNPUBLISHED`). Na produkcji są hashe schema 2, więc publikacja poszła poza tym skryptem. Do uporządkowania przy następnej publikacji |
+| 6 | Zalanie listy gier | Zamknięta. Najwyżej 5 otwartych pokoi na konto, nazwa otwartego pokoju unikalna |
+| 7 | Kilka dokumentów mówi to samo | Otwarta z natury. Kolejność zmian: najpierw ten plik, potem `plan.md`, potem reszta |
+| 8 | Konto bez usunięcia | Zamknięta. `/account` usuwa konto w Cognito |
+| 9 | „Graj” nie otwiera programu | Zamknięta. `cgfclient://` rejestruje instalator CGFClient |
+
 ## Decyzje
 
 | # | Decyzja |
 |---|---------|
 | 1 | Pierwszy tryb to strategia izometryczna, w duchu Warcraft III. Akcja 3D jest następnym szablonem, nie startem. |
 | 2 | Starej mapy nie wczytujemy z `.w3x`. Odtwarzamy rodzaj gry naszym terenem, katalogiem i logiką. |
-| 3 | Pierwsze mapy są oficjalne i robimy je my. Dwie. Gracz je hostuje. Edytor i upload community czekają, aż lista i pokój działają. |
+| 3 | Pierwsze mapy są oficjalne i robimy je my. Gracz je hostuje. Edytor i upload community czekają, aż lista i pokój działają. Zmiana z 20 grudnia: zamiast dwóch map są trzy tryby, każdy z własną paczką schema 2: Dwa obozy (`two-camps`), Tower Defense, RTS. |
 | 4 | `customgamesfactory.com` jest interfejsem i serwerem przeglądania. Nie liczy tury ani ruchu. |
 | 5 | Klient, który odpala mapę i multiplayer, powstanie w osobnym repozytorium, prawdopodobnie Unity. |
 | 6 | Paczka jest danymi (`.gpack`). Adresem jest SHA-256. Podgląd wchodzi do hasha. |
@@ -53,14 +67,20 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 | 12 | Tripo woła tylko worker i od razu kopiuje GLB do naszego bucketa. Nie jest potrzebne do pierwszych map. |
 | 13 | Znak towarowy i patent formatu są na później. |
 | 14 | Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Pobranie klienta ma adres `/download`. Etykieta menu może zostać po polsku. Stare `/pobierz` przekierowuje na `/download`. |
+| 15 | Mecz 1v1 idzie w lockstep, a rozkazy i potwierdzenia taktów przechodzą przez `lobby.wire` w API strony (Lambda i rekord pokoju w DynamoDB). To świadome odstępstwo od decyzji 4 („strona nie przenosi pakietów rozgrywki”), przyjęte, bo nie wymaga drugiego serwera. Koszt: w meczu każdy klient odpytuje API co 0,12 s, czyli ok. 8 wywołań Lambdy na sekundę na gracza. Każdy rozkaz i potwierdzenie to zapis rekordu pokoju, a `wire` trzyma ostatnie 400 linii w jednym rekordzie DynamoDB (limit 400 KB). Granica: 1v1 i mecze do kilkudziesięciu minut. Większa liczba graczy albo dłuższe mecze wymagają osobnego transportu, na przykład WebSocket przez API Gateway albo relay. Decyzja do potwierdzenia albo zmiany przed trzecim graczem w meczu. |
 
 ## Funkcje
 
 ### Już jest
 
-- Domena `customgamesfactory.com` i `www`, certyfikat, landing z jedną grafiką.
-- Prywatne buckety: strona, uploady, paczki. Osobna dystrybucja paczek, jeszcze bez opublikowanej paczki.
-- Szkic schematu manifestu.
+Stan na 22 grudnia 2026. Szczegóły: `docs/plan.md`, sekcja „Stan”.
+
+- Domena `customgamesfactory.com` i `www`, certyfikat, CloudFront, prywatne buckety strony, uploadów i paczek.
+- Konto Cognito z nickiem i usunięciem konta. Panel `/admin` z MFA.
+- API: mapy, pokoje, czat, `wire` meczu, zasoby.
+- Strona jako podgląd gier, map i czatu. `/resources`, `/editor` (tylko przegląd), `/download`.
+- Schema 2 i trzy oficjalne tryby na półce.
+- CGFClient: logowanie, pokój, mecz solo i 1v1 we wszystkich trzech trybach.
 
 ### Pierwsza wersja strony
 

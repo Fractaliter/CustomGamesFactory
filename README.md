@@ -3,7 +3,9 @@
 Public brand: **Custom Games Factory**.  
 Credit: provided by **ZróbPostęp**.
 
-Custom games in the Warcraft III sense. This repo is the website: browse maps, preview open games and chat, sign in, and download or launch CGFClient. Rooms are created, joined, readied, and started in CGFClient. First mode is isometric strategy. Third-person 3D comes later. Packs are data, addressed by hash.
+Custom games in the Warcraft III sense. This repo is the website and its API: browse maps, preview open games and chat, sign in, and download or launch CGFClient. Rooms are created, joined, readied, and started in CGFClient. The game client is [CGFClient](https://github.com/Fractaliter/CGFClient) (Unity). It plays three official isometric modes from packs: Dwa obozy, Tower Defense, and RTS, solo or 1v1. Third-person 3D comes later. Packs are data, addressed by hash.
+
+Current state and next steps: `docs/plan.md`, section "Stan".
 
 ## Open in Cursor
 
@@ -17,6 +19,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `apps/api` | Pack metadata, upload, lobby contract |
 | `apps/worker` | Tripo jobs, GLB gate, hash |
 | `packages/pack-schema` | Pack schemas and the shared validator |
+| `packages/official-maps` | Sealed official packs: two-camps, tower-defense, rts, and the inactive ash-valley |
 | `infra/aws` | Planned S3 and CloudFront layout |
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/decyzje.md` | Locked decisions, feature slices, and the architecture review |
@@ -30,7 +33,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `docs/resources.md` | Signed-in factory models at `/resources` |
 | `docs/editor.md` | Signed-in map preview and browse at `/editor` |
 | `docs/research-similar.md` | Research of similar platforms |
-| `docs/publish-domena-pl.md` | Old notes for a registrar host. The domain is on CloudFront now |
+| `docs/aws-dostep.md` | Local AWS CLI access, the CI deploy role, and rules for agents |
 
 ## Live landing
 

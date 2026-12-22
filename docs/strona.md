@@ -15,7 +15,9 @@ Dwa produkty, jeden kontrakt:
 
 ## Co już jest
 
-Landing na CloudFront `E3J785N4DLVDWF`: grafika oraz „Zaloguj” i „Zarejestruj”. Paczki mają osobną dystrybucję `EZTTEB8J8AFUI`. API jeszcze nie ma. Pula Cognito jest opisana w `docs/logowanie.md`. Lokalny podgląd: `docker compose up --build`, potem `http://localhost:8088`.
+Stan na 22 grudnia 2026. Strona na CloudFront `E3J785N4DLVDWF`: start, `/lobby`, `/resources`, `/editor`, `/download`, `/account`, `/admin`, `/play/{lobbyId}`. Paczki mają osobną dystrybucję `EZTTEB8J8AFUI`. API to jedna Lambda `customgamesfactory-lobby` za HTTP API i tabela `customgamesfactory-lobby`, pod `/api/*` tej samej domeny. Pula Cognito jest opisana w `docs/logowanie.md`. Lokalny podgląd: `docker compose up --build`, potem `http://localhost:8088`.
+
+Wyjątek od zasady „strona nie przenosi pakietów rozgrywki”: mecz 1v1 w CGFClient wymienia rozkazy lockstep przez `lobby.wire` tego API. Granice i koszt: `docs/decyzje.md`, decyzja 15.
 
 ## Części strony
 
