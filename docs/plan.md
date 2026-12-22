@@ -4,6 +4,29 @@
 
 Dom software'owy nie zaczyna od silnika, edytora i generatora modeli naraz. Zaczyna od rzeczy, którą da się oddać i przestać: najpierw półka z mapami i pokój, potem jedna rozgrywka na jednej maszynie, dopiero potem sieć. Unity nie startuje, dopóki jedna paczka nie przechodzi walidatora. Edytor i Tripo nie startują, dopóki dwie oficjalne mapy nie wiszą w katalogu i da się na nich założyć pokój.
 
+## Stan na 22 grudnia 2026
+
+E0–E6 są oddane w cztery dni. Plan poniżej zostaje jako zapis kolejności i bram. Bieżąca robota to dopracowanie trzech trybów i porządki po szybkim tempie.
+
+| Epic | Stan | Co stoi na produkcji |
+|------|------|----------------------|
+| E0 Fundament | oddany | Domena, CloudFront, Cognito, deploy z `main` przez rolę OIDC |
+| E1 Katalog i pokoje | oddany | `/api/maps`, `/api/lobbies`, życie pokoju 120 s, limit 5 pokoi na konto, unikalna nazwa otwartego pokoju, czat kanału i pokoju. Strona tylko podgląda gry, mapy i czat. Pokój zakłada się w CGFClient |
+| E2 Kontrakt mapy | oddany, schema 2 | Walidator `packages/pack-schema`, paczka z `map.json`, `logic.json`, `catalog.json`, `paths.json`, teksturami. Hash SHA-256 nad plikami |
+| E3 Oficjalne mapy | oddany, ponad bramę | Trzy tryby zamiast dwóch map: Dwa obozy (`two-camps`), Tower Defense, RTS (Anioły i Demony). `ash-valley` (schema 1) jest nieaktywna |
+| E4 Mecz na jednej maszynie | oddany | CGFClient (Unity 6) liczy mecz z paczki. Gra solo z przeciwnikiem komputerowym |
+| E5 Multiplayer | oddany, 1v1 | Lockstep krok 0,1 s, opóźnienie 3 kroki, rozkazy i potwierdzenia przez `lobby.wire` w API strony. Wyjście drugiego gracza kończy mecz. Odstępstwo od decyzji 4: `docs/decyzje.md`, decyzja 15 |
+| E6 Most | oddany | `cgfclient://`, instalator `/download`, manifest `client.json` z wymaganą wersją (dziś 0.7.2), ciche PKCE klientem `game` |
+| E7 Po pierwszej rozgrywce | zaczęty | Panel `/admin` z grupą `admin` i MFA. `/resources` z modelami i prywatnym uploadem. `/editor` tylko przegląda mapy. Worker i Tripo: brak |
+
+### Następne kroki, w tej kolejności
+
+1. Poprawki RTS z gry testowej: liczby obrażeń i wydobycia, drzewa z zapasem drewna, kopalnia na ziemi. Publikacja nowej paczki RTS po teście.
+2. Dokumentacja zgodna ze stanem: ten plik, `decyzje.md`, `strona.md`, README. Dostęp do AWS: `docs/aws-dostep.md`.
+3. Mały refaktor klienta: lockstep wydzielony z `LobbyApp.cs`, `MatchSim.cs` podzielony na części po trybach. Bez zmiany zachowania.
+4. Decyzja o transporcie meczu (decyzja 15): zostać przy `lobby.wire` albo przejść na WebSocket.
+5. Dopiero potem dalsze E7: edytor, upload społeczności, worker i Tripo.
+
 ## Jak dzielimy robotę
 
 | Poziom | Znaczenie |
