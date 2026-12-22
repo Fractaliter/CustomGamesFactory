@@ -24,6 +24,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/decyzje.md` | Locked decisions, feature slices, and the architecture review |
 | `docs/plan.md` | Delivery order: epics, features, tasks, and the gate before each next step |
+| `docs/plan-android.md` | Plan for the Android client: blockers, stages with gates, owner decisions |
 | `docs/architecture.md` | File-hosting architecture |
 | `docs/strona.md` | Website as the catalog and lobby server; game client is another repo |
 | `docs/serwer.md` | Recommended browse-server shape: HTTP API, Lambda, DynamoDB |
