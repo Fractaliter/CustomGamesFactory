@@ -1,6 +1,8 @@
 # Plan: klient na Androida
 
-Stan na 22 grudnia 2026. To plan, nic z niego nie jest jeszcze zrobione. Decyzje właściciela są na końcu.
+Stan na 22 grudnia 2026. Decyzje właściciela są na końcu.
+
+Zrobione: wersja próbna APK (mecze solo z wbudowanych map, dotyk, bez konta) działa na Nothing Phone (3a). Na Androidzie strona daje ją do pobrania i uruchamia przez `cgfclient://`. Plik wgrywa `infra/aws/publish-android.ps1`. APK ma podpis testowy z komputera, na którym powstał: przed A4 potrzebny jest stały klucz, a jego zmiana wymaga ponownej instalacji gry.
 
 ## Cel
 

@@ -296,7 +296,7 @@
     const now = el("p", "muted", "");
     enter.append(
       el("h1", "", "Wejdź do kuźni"),
-      el("p", "muted", "Trzy tryby strategii 1v1 albo solo z komputerem. Grasz w CGFClient na Windows, a konto jest to samo co tutaj."),
+      el("p", "muted", "Trzy tryby strategii 1v1 albo solo z komputerem. Grasz w CGFClient na Windows, a konto jest to samo co tutaj. Na Androida jest wersja próbna solo."),
       launch,
       more,
       now,
@@ -323,7 +323,16 @@
     steps.className = "muted";
     steps.textContent = "Zainstaluj CGFClient-Setup.exe. Instalator nie wymaga administratora, rejestruje protokół cgfclient:// i kładzie klienta w %LOCALAPPDATA%\\CGFClient.";
     panel.append(title, steps);
-    if (window.CGFClient && window.CGFClient.isPhone()) {
+    if (window.CGFClient && window.CGFClient.isAndroid()) {
+      title.textContent = "Gra na Androida";
+      steps.textContent = window.CGFClient.androidLines[0];
+      const note = el("p", "muted", window.CGFClient.androidLines[1]);
+      const actions = el("div", "client-gate-actions");
+      panel.append(note, actions);
+      window.CGFClient.androidActions().then((items) => actions.append(...items)).catch(() => {
+        actions.append(el("p", "", "Nie można teraz sprawdzić wersji na Androida. Odśwież stronę."));
+      });
+    } else if (window.CGFClient && window.CGFClient.isPhone()) {
       const phone = document.createElement("p");
       phone.textContent = window.CGFClient.phoneMessage;
       panel.append(phone);

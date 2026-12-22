@@ -80,7 +80,7 @@ Na czas przejścia, jeśli stały klucz ma jeszcze zostać: dodaj użytkownikowi
 ## Zasady dla agentów (Claude, Cursor)
 
 - Odczyt bez pytania: `sts get-caller-identity`, `describe-*`, `list-*`, `get-*`, `s3 ls`, `dynamodb query/get-item` na tabeli lobby, `curl` na publiczne adresy.
-- Zapis tylko na wyraźną prośbę, z nazwaną akcją: `publish-official-maps.py`, `publish-client.ps1`, `provision-*.ps1`, `provision-lobby.py`, `deploy-static.ps1`, każde `s3 cp/sync/rm`, `dynamodb put-item/delete-item`, `lambda update-*`, `cloudfront create-invalidation`.
+- Zapis tylko na wyraźną prośbę, z nazwaną akcją: `publish-official-maps.py`, `publish-client.ps1`, `publish-android.ps1`, `provision-*.ps1`, `provision-lobby.py`, `deploy-static.ps1`, każde `s3 cp/sync/rm`, `dynamodb put-item/delete-item`, `lambda update-*`, `cloudfront create-invalidation`.
 - Nigdy: odczyt i wypisywanie `~/.aws/credentials`, wartości sekretów z Secrets Manager (`customgamesfactory/tripo`, `customgamesfactory/ai-agent`), tworzenie kluczy IAM.
 - Po przejściu na SSO agent pracuje na profilu `cgf` (tylko odczyt). Do publikacji człowiek loguje `cgf-admin` i daje zgodę na konkretną komendę.
 
@@ -96,5 +96,6 @@ Na czas przejścia, jeśli stały klucz ma jeszcze zostać: dodaj użytkownikowi
 | `provision-github-oidc.ps1` | Dostawca OIDC GitHub i rola deploy |
 | `publish-official-maps.py` | Bucket paczek pod hashem, rekordy map w DynamoDB |
 | `publish-client.ps1` | Instalator CGFClient w S3 strony |
+| `publish-android.ps1` | Plik APK w S3 strony |
 
 Stan zasobów zapisany przez skrypty: `infra/aws/*-state.json`. To identyfikatory, nie sekrety.
