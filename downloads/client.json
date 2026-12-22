@@ -3,5 +3,11 @@
   "required": "0.8.2",
   "installer": "/download/CGFClient-Setup-0.8.2.exe",
   "sha256": "aacc5dfc48de9e3d98d531dc767462e7b2567e4a9f50bf0f103477d7689a41a9",
-  "size": 50698924
+  "size": 50698924,
+  "android": {
+    "version": "0.8.2",
+    "apk": "/download/CGF-Android-0.8.2.apk",
+    "sha256": "45df5a320622d6ed73ad2c7679d71962da6908ca7be8566b99fd9e37133fff7a",
+    "size": 60221638
+  }
 }
