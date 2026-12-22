@@ -171,6 +171,8 @@ jobs:
             fi
             name="${key#pobierz/}"
             case "$name" in
+              # publish-client.ps1 writes the newest installer here. The copy in pobierz/ is older.
+              CGFClient-Setup.exe) ;;
               *.exe)
                 aws s3 cp "s3://customgamesfactory-web-000475613569/$key" "/tmp/cgf-installers/$name"
                 aws s3 cp "/tmp/cgf-installers/$name" "s3://customgamesfactory-web-000475613569/download/$name" --cache-control "no-cache" --content-type "application/octet-stream"

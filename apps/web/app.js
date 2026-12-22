@@ -297,7 +297,7 @@
       panel.append(phone);
     } else {
       const download = document.createElement("a");
-      download.href = "/download/CGFClient-Setup-0.6.1.exe";
+      download.href = "/download/CGFClient-Setup.exe";
       download.className = "button primary";
       download.textContent = "Pobierz CGFClient";
       panel.append(download);
