@@ -1,18 +1,18 @@
 (function () {
   const API = ((window.CGF_AUTH && window.CGF_AUTH.apiBase) || "/api").replace(/\/+$/, "");
 
+  const MODES = [
+    { id: "rts", name: "RTS", text: "Anioły i Demony. Zbuduj bazę, wydobywaj złoto i drewno, zburz ratusz przeciwnika." },
+    { id: "tower-defense", name: "Tower Defense", text: "Stawiaj wieże i zatrzymaj 10 fal, zanim dojdą do portalu." },
+    { id: "two-camps", name: "Dwa obozy", text: "Stawiaj budynki, a wojsko samo ruszy na ratusz przeciwnika." },
+  ];
+
   window.CGFLobby = {
+    modes: MODES,
+    modeCard,
     render(root, user) {
-      const state = {
-        maps: [],
-        games: [],
-        chat: [],
-        selectedId: null,
-        notice: "",
-        nickname: playerName(user),
-      };
-      let pollTimer = null;
-      let stopped = false;
+      const state = { maps: [], games: [], chat: [], notice: "", loaded: false };
+      let shown = "";
 
       async function api(path) {
         const response = await fetch(API + path, { headers: { "content-type": "application/json" } });
@@ -21,164 +21,108 @@
         return data;
       }
 
-      function stopTimers() {
-        stopped = true;
-        clearInterval(pollTimer);
-      }
-
       function paint() {
-        root.replaceChildren();
-        const shell = el("section", "bnet");
-        shell.append(titleBar(), listPane(), commandBar());
-        root.append(shell);
-        root.querySelectorAll(".bnet-log").forEach((log) => {
-          log.scrollTop = log.scrollHeight;
-        });
+        // The channel is polled every two seconds. An unchanged page keeps its scroll and focus.
+        const next = JSON.stringify(state);
+        if (next === shown) return;
+        shown = next;
+        const old = root.querySelector(".bnet-log");
+        const keep = old && old.scrollTop + old.clientHeight < old.scrollHeight - 8 ? old.scrollTop : null;
+        const shell = el("div", "lobby");
+        const main = el("div", "lobby-main");
+        main.append(playPlate(), gamesPlate(), mapsPlate());
+        shell.append(main, channelPlate());
+        root.replaceChildren(shell);
+        const log = root.querySelector(".bnet-log");
+        log.scrollTop = keep === null ? log.scrollHeight : keep;
       }
 
-      function titleBar() {
-        const bar = el("div", "bnet-title");
-        const channel = el("div", "bnet-channel");
-        channel.textContent = "Kanał: Custom Games";
-        const who = el("div", "bnet-who");
-        who.textContent = state.nickname || playerName(user);
-        bar.append(channel, who);
-        return bar;
+      function playPlate() {
+        const plate = el("section", "panel seam lobby-play");
+        const text = el("div");
+        text.append(el("h1", "", "Kanał Custom Games"), el("p", "muted", "Podgląd. Pokoje zakłada i prowadzi CGFClient."));
+        const actions = el("div", "lobby-actions");
+        const launch = el("button", "primary", "Uruchom CGFClient");
+        launch.type = "button";
+        launch.addEventListener("click", () => {
+          if (window.CGFClient) window.CGFClient.launch();
+        });
+        const download = el("a", "button", "Pobierz CGFClient");
+        download.href = "/download";
+        actions.append(launch, download);
+        plate.append(text, actions);
+        return plate;
       }
 
-      function listPane() {
-        const wrap = el("div", "bnet-body");
-        const board = el("div", "bnet-board");
-        const head = el("div", "bnet-head");
-        ["Gra", "Mapa", "Gospodarz", "Gracze"].forEach((label) => {
-          head.append(el("span", "bnet-col", label));
-        });
-        const list = el("div", "bnet-list");
-        list.setAttribute("role", "listbox");
-        list.setAttribute("aria-label", "Otwarte gry");
+      function gamesPlate() {
+        const plate = el("section", "plate");
+        plate.append(plateHead("Otwarte gry", state.games.length ? "na liście: " + state.games.length : ""));
+        if (state.notice) plate.append(el("p", "error", state.notice));
         if (!state.games.length) {
-          list.append(el("p", "bnet-notice", "Brak otwartych gier."));
+          plate.append(el("p", "muted", state.loaded ? "Brak otwartych gier. Załóż pokój w CGFClient, a pojawi się tutaj." : "Wczytuję listę…"));
+          return plate;
         }
+        const list = el("ul", "games");
         state.games.forEach((game) => {
-          const row = el("button", "bnet-row");
-          row.type = "button";
-          row.setAttribute("role", "option");
-          if (game.id === state.selectedId) row.classList.add("is-selected");
-          row.append(
-            el("span", "bnet-col", game.name),
-            el("span", "bnet-col", game.mapName || mapName(game.mapId)),
-            el("span", "bnet-col", game.hostName),
-            el("span", "bnet-col", game.players + "/" + game.slots),
-          );
-          row.addEventListener("click", () => {
-            state.selectedId = game.id;
-            state.notice = "";
-            paint();
-          });
+          const row = el("li", game.players >= game.slots ? "game is-full" : "game");
+          const text = el("div");
+          text.append(el("span", "game-name", game.name), el("span", "muted", (game.mapName || mapName(game.mapId)) + " · " + game.hostName));
+          row.append(text, el("span", "game-seats", game.players + "/" + game.slots));
           list.append(row);
         });
-        board.append(mapShelf(), head, list);
-        wrap.append(board, chatPane());
-        return wrap;
+        plate.append(list);
+        return plate;
       }
 
-      function chatPane() {
-        const side = el("aside", "bnet-chat");
-        const label = el("div", "bnet-chat-label", "Kanał");
+      function mapsPlate() {
+        const plate = el("section", "plate");
+        plate.append(plateHead("Oficjalne mapy", ""));
+        const row = el("div", "modes");
+        const known = MODES.filter((mode) => state.maps.some((map) => map.id === mode.id));
+        known.forEach((mode) => row.append(modeCard(mode)));
+        state.maps.filter((map) => !MODES.some((mode) => mode.id === map.id)).forEach((map) => {
+          row.append(modeCard({ id: map.id, name: map.name, text: "Miejsca: " + map.players, image: map.previewUrl }));
+        });
+        plate.append(state.maps.length || !state.loaded ? row : el("p", "muted", "Nie ma jeszcze oficjalnej mapy."));
+        return plate;
+      }
+
+      function channelPlate() {
+        const side = el("aside", "plate channel");
+        side.append(plateHead("Kanał", state.nickname));
         const log = el("div", "bnet-log");
-        (state.chat || []).forEach((line) => {
+        log.tabIndex = 0;
+        log.setAttribute("aria-label", "Wiadomości kanału");
+        if (!state.chat.length) log.append(el("p", "muted", "Brak wiadomości."));
+        state.chat.forEach((line) => {
           const row = el("p", "bnet-line");
-          const stamp = formatChatTime(line.at);
-          if (stamp) row.append(el("span", "bnet-time", stamp));
-          const from = el("span", "bnet-from", line.from + ":");
-          row.append(from, document.createTextNode(" " + line.text));
+          row.title = formatChatTime(line.at);
+          const system = line.from === "Kanał" || line.from === "Gra";
+          row.append(el("span", system ? "bnet-from is-system" : "bnet-from", line.from), document.createTextNode(line.text));
           log.append(row);
         });
-        side.append(label, log);
+        side.append(log, el("p", "muted channel-note", "Pisać na kanale możesz w CGFClient."));
         return side;
       }
 
-      function formatChatTime(at) {
-        const value = Number(at);
-        if (!value) return "";
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return "";
-        return date.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-      }
-
-      function commandBar() {
-        const bar = el("div", "bnet-commands");
-        bar.append(
-          button("Odśwież", () => refreshList()),
-          button("Uruchom CGFClient", () => {
-            if (window.CGFClient) window.CGFClient.launch();
-          }),
-        );
-        const download = document.createElement("a");
-        download.className = "bnet-btn";
-        download.href = "/download";
-        download.textContent = "Pobierz CGFClient";
-        bar.append(download);
-        const note = el("p", "bnet-status", state.notice || statusLine());
-        const dock = el("div", "bnet-dock");
-        dock.append(bar, note);
-        return dock;
-      }
-
-      function statusLine() {
-        return "Podgląd. Pokoje zakłada i prowadzi CGFClient. Gier na kanale: " + state.games.length + "  ·  map oficjalnych: " + state.maps.length;
-      }
-
-      function mapShelf() {
-        const shelf = el("div", "bnet-shelf");
-        shelf.append(el("p", "bnet-meta", "Oficjalne mapy strategii"));
-        const row = el("div", "bnet-maps");
-        if (!state.maps.length) row.append(el("p", "bnet-notice", "Nie ma jeszcze oficjalnej mapy z hashem."));
-        state.maps.forEach((item) => {
-          const card = document.createElement("a");
-          card.className = "bnet-map";
-          card.href = "/resources/maps/" + encodeURIComponent(item.id);
-          card.append(mapPreview(item));
-          card.append(el("span", "bnet-map-name", item.name));
-          card.append(el("span", "bnet-meta", item.players + " graczy · " + (item.view || "isometric")));
-          card.append(el("span", "bnet-hash", shortHash(item.hash)));
-          row.append(card);
-        });
-        shelf.append(row);
-        return shelf;
-      }
-
-      function previewImage(url, alt) {
-        if (!url) return el("div", "bnet-preview", "");
-        const img = document.createElement("img");
-        img.className = "bnet-preview";
-        img.src = url;
-        img.alt = alt || "Podgląd mapy";
-        return img;
-      }
-
-      function mapPreview(item) {
-        if (window.CGFMapPreview && item && window.CGFMapPreview.canRender(item.id)) {
-          return window.CGFMapPreview.create(item, "bnet-preview");
-        }
-        return previewImage(item.previewUrl, item.name);
+      function plateHead(title, side) {
+        const head = el("div", "plate-head");
+        head.append(el("h2", "", title), el("span", "muted", side));
+        return head;
       }
 
       async function refreshList() {
         try {
-          const [maps, lobbies, channel] = await Promise.all([
-            api("/maps"),
-            api("/lobbies"),
-            api("/channel"),
-          ]);
+          const [maps, lobbies, channel] = await Promise.all([api("/maps"), api("/lobbies"), api("/channel")]);
           state.maps = maps.maps || [];
           state.games = lobbies.lobbies || [];
           state.chat = channel.chat || [];
-          paint();
+          state.notice = "";
+          state.loaded = true;
         } catch (error) {
           state.notice = error.message;
-          paint();
         }
+        paint();
       }
 
       function mapName(id) {
@@ -186,19 +130,35 @@
         return found ? found.name : "Nieznana mapa";
       }
 
-      function shortHash(hash) {
-        return hash ? hash.slice(0, 12) : "brak";
-      }
-
+      state.nickname = playerName(user);
       paint();
       refreshList();
-      pollTimer = setInterval(() => {
-        if (stopped) return;
-        refreshList();
-      }, 2000);
-      window.addEventListener("pagehide", stopTimers, { once: true });
+      const pollTimer = setInterval(refreshList, 2000);
+      window.addEventListener("pagehide", () => clearInterval(pollTimer), { once: true });
     },
   };
+
+  function modeCard(mode) {
+    const card = el("a", "mode");
+    card.href = "/resources/maps/" + encodeURIComponent(mode.id);
+    const known = MODES.some((item) => item.id === mode.id);
+    if (known || mode.image) {
+      const image = el("img");
+      image.src = known ? "/art/card-" + mode.id + ".jpg" : mode.image;
+      image.alt = "";
+      card.append(image);
+    }
+    const text = el("span", "mode-text");
+    text.append(el("span", "mode-name", mode.name), el("span", "muted", mode.text));
+    card.append(text);
+    return card;
+  }
+
+  function formatChatTime(at) {
+    const date = new Date(Number(at) || NaN);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  }
 
   function playerName(user) {
     const email = user.email || "gracz";
@@ -210,15 +170,6 @@
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text != null) node.textContent = text;
-    return node;
-  }
-
-  function button(label, onClick) {
-    const node = document.createElement("button");
-    node.type = "button";
-    node.className = "bnet-btn";
-    node.textContent = label;
-    if (onClick) node.addEventListener("click", onClick);
     return node;
   }
 })();

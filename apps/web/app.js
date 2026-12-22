@@ -260,31 +260,63 @@
     nav.append(login, register, download);
   }
 
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
   function renderHome() {
-    app.innerHTML = "";
-    const logo = document.createElement("img");
-    logo.className = "logo";
+    const user = currentUser();
+    const home = el("div", "home");
+    const hero = el("section", "home-hero");
+    const logo = el("img", "logo");
     logo.src = "/logo-rock.jpg";
     logo.alt = "Custom Games Factory";
-    app.append(logo);
-    const launch = document.createElement("button");
+    const enter = el("div", "panel seam home-enter");
+    const launch = el("button", "primary", "Uruchom CGFClient");
     launch.type = "button";
-    launch.className = "primary";
-    launch.textContent = "Uruchom CGFClient";
     launch.addEventListener("click", () => {
       if (window.CGFClient) window.CGFClient.launch();
     });
-    const install = document.createElement("a");
+    const more = el("div", "home-more");
+    const install = el("a", "button", "Pobierz CGFClient");
     install.href = "/download";
-    install.className = "button";
-    install.textContent = "Pobierz CGFClient";
-    app.append(launch, install);
+    if (user) {
+      const channel = el("a", "button", "Kanał");
+      channel.href = "/lobby";
+      more.append(install, channel);
+    } else {
+      const register = el("button", "", "Zarejestruj");
+      register.type = "button";
+      register.addEventListener("click", () => startAuth("/signup"));
+      more.append(install, register);
+    }
+    const now = el("p", "muted", "");
+    enter.append(
+      el("h1", "", "Wejdź do kuźni"),
+      el("p", "muted", "Trzy tryby strategii 1v1 albo solo z komputerem. Grasz w CGFClient na Windows, a konto jest to samo co tutaj."),
+      launch,
+      more,
+      now,
+    );
+    hero.append(logo, enter);
+    const modes = el("section", "modes");
+    modes.setAttribute("aria-label", "Tryby gry");
+    ((window.CGFLobby && window.CGFLobby.modes) || []).forEach((mode) => modes.append(window.CGFLobby.modeCard(mode)));
+    home.append(hero, modes);
+    app.replaceChildren(home);
+    fetch(apiBase() + "/lobbies").then((response) => (response.ok ? response.json() : Promise.reject())).then((data) => {
+      const games = data.lobbies || [];
+      now.textContent = games.length ? "Otwarte gry na kanale: " + games.length + "." : "Na kanale nie ma teraz otwartych gier.";
+    }).catch(() => {});
   }
 
   function renderClient() {
     app.innerHTML = "";
     const panel = document.createElement("div");
-    panel.className = "panel";
+    panel.className = "panel seam";
     const title = document.createElement("h1");
     title.textContent = "CGFClient";
     const steps = document.createElement("p");
@@ -556,21 +588,19 @@
     const user = currentUser();
     if (!user) {
       const gate = document.createElement("section");
-      gate.className = "bnet bnet-gate";
+      gate.className = "panel seam";
       const title = document.createElement("h1");
-      title.className = "bnet-room-title";
-      title.textContent = "Custom Games";
+            title.textContent = "Custom Games";
       const text = document.createElement("p");
       text.textContent = "Podgląd kanału jest dostępny po zalogowaniu.";
       const login = document.createElement("button");
       login.type = "button";
-      login.className = "bnet-btn";
+      login.className = "primary";
       login.textContent = "Zaloguj";
       login.addEventListener("click", () => startAuth("/oauth2/authorize"));
       const register = document.createElement("button");
       register.type = "button";
-      register.className = "bnet-btn";
-      register.textContent = "Zarejestruj";
+            register.textContent = "Zarejestruj";
       register.addEventListener("click", () => startAuth("/signup"));
       gate.append(title, text, login, register);
       app.append(gate);
