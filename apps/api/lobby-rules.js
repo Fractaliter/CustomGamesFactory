@@ -33,6 +33,8 @@ function racesForMap(mapId) {
   const mode = modeOfMap(mapId);
   if (mode === "moba") return MOBA_HEROES;
   if (mode === "siege") return SIEGE_HEROES;
+  // A map of a player may have heroes. The server does not open its pack, so it lets through every known choice.
+  if (mode.startsWith("m-")) return [...TWO_CAMPS_RACES, ...SIEGE_HEROES];
   return mode === "rts" ? RTS_RACES : TWO_CAMPS_RACES;
 }
 

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { spawnSync } = require("child_process");
 const validator = require("./validate-pack");
 
 const twoCamps = path.join(__dirname, "..", "official-maps", "two-camps");
@@ -163,6 +164,48 @@ describe("schema 2 pack validator", () => {
     assert.match(await broken("logic.json", (data) => { data.waves[0].groups[0].id = "aurelion"; }), /nieznany atakujący/);
     assert.match(await broken("logic.json", (data) => { data.waves[0].groups[0].road = "zachod"; }), /nieznana droga/);
     assert.match(await broken("logic.json", (data) => { data.win = "destroy-nexus"; }), /logic siege/);
+  });
+
+  it("accepts a pack with a script and refuses a broken one", async () => {
+    const folder = copyPack(path.join(__dirname, "..", "official-maps", "siege"));
+    try {
+      const change = (name, edit) => {
+        const file = path.join(folder, name);
+        const data = JSON.parse(fs.readFileSync(file, "utf8"));
+        edit(data);
+        fs.writeFileSync(file, JSON.stringify(data));
+      };
+      change("manifest.json", (data) => { data.mode = "script"; });
+      change("map.json", (data) => { data.points = [{ id: "brama", px: 1000, py: 2000 }]; });
+      change("logic.json", (data) => {
+        Object.assign(data, { mode: "script", win: "script", script: "script.luau", scriptApi: 1 });
+        ["waves", "firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs"].forEach((field) => delete data[field]);
+      });
+      fs.writeFileSync(path.join(folder, "script.luau"), "cgf.win()\n");
+      const first = await reseal(folder);
+      const files = validator.readFolder(folder);
+      const result = await validator.validatePack(files);
+      assert.equal(result.ok, true, result.errors.join("; "));
+      assert.equal(result.mode, "script");
+      // Both validators have to agree about the hash.
+      const python = spawnSync(process.platform === "win32" ? "python" : "python3", [path.join(__dirname, "validate_pack.py"), folder], { encoding: "utf8" });
+      assert.equal(python.status, 0, python.stdout + python.stderr);
+      assert.ok(python.stdout.includes(first));
+
+      const tried = async (changes) => (await validator.validatePack(Object.assign({}, files, changes), { checkHash: false })).errors.join("; ");
+      assert.match((await validator.validatePack(Object.assign({}, files, { "script.luau": Buffer.from("cgf.lose()\n") }))).errors.join("; "), /hash/);
+      assert.match(await tried({ "script.luau": Buffer.alloc(300 * 1024, 97) }), /256 KB/);
+      assert.match(await tried({ "script.luau": Buffer.from([6, 3, 1, 255]) }), /UTF-8/);
+      assert.match(await tried({ "script.luau": Buffer.from("local key = 'sk-abcdefghijklmnop'") }), /sekret/);
+      assert.match(await tried({ "other.luau": Buffer.from("x") }), /niedozwolony plik/);
+      const logic = JSON.parse(files["logic.json"].toString("utf8"));
+      assert.match(await tried({ "logic.json": Buffer.from(JSON.stringify({ ...logic, scriptApi: 99 })) }), /scriptApi/);
+      const siege = validator.readFolder(path.join(__dirname, "..", "official-maps", "siege"));
+      const smuggled = await validator.validatePack(Object.assign({}, siege, { "script.luau": Buffer.from("x") }), { checkHash: false });
+      assert.match(smuggled.errors.join("; "), /niedozwolony plik/);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("fails when catalog is missing", async () => {

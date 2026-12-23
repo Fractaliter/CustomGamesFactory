@@ -66,7 +66,7 @@ Projekt kroków A–C: `docs/modele-3d.md`. Krok D wymaga skryptów z etapu 2, a
 
 **Krok F, założenia:** eksport jest przewidywalny, gdy zasady gry są w danych i skrypcie, a nie w kliencie. Eksport do Unity to szablon projektu z naszym silnikiem gry i paczką mapy. Do Unreal wymaga drugiego klienta, więc czeka na etap 3. Przed startem trzeba ustalić licencję na nasz kod w pobranym projekcie, prawa do użytych modeli innych graczy oraz to, czy projekt ma multiplayer bez naszych serwerów.
 
-**Baza skryptów, propozycja do potwierdzenia:** zacząć od silnika Oblężenia zamiast Tower Defense. Liczy na liczbach całkowitych, więc łatwiej o zgodny mecz na dwóch komputerach.
+**Baza skryptów:** silnik Oblężenia zamiast Tower Defense. Liczy na liczbach całkowitych, więc łatwiej o zgodny mecz na dwóch komputerach. Pierwsza wersja: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.md`.
 
 ## Etap 2. Skrypty i tryby graczy
 
