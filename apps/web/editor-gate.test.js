@@ -332,6 +332,21 @@ describe("map editor login gate", () => {
     assert.equal(signedIn.app.textContent.includes("Złóż paczkę"), false);
   });
 
+  it("shows Moje mapy only where the map agent runs", () => {
+    for (const mapAgent of [false, true]) {
+      const env = createDom({
+        pathname: "/my-maps",
+        tokens: { id_token: fakeJwt({ email: "a@example.com", sub: "a", exp: Math.floor(Date.now() / 1000) + 3600 }), access_token: "access" },
+      });
+      env.windowObj.CGF_AUTH.mapAgent = mapAgent;
+      let shown = 0;
+      env.windowObj.CGFMyMaps = { render() { shown += 1; } };
+      loadScript(env, "app.js");
+      assert.equal(env.nav.textContent.includes("Moje mapy"), mapAgent);
+      assert.equal(shown, mapAgent ? 1 : 0);
+    }
+  });
+
   it("keeps signed-out /editor on the login gate when the page routes", async () => {
     const env = createDom({ pathname: "/editor" });
     loadScript(env, "editor.js");

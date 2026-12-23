@@ -2,7 +2,23 @@
 
 Decyzja właściciela z 23 grudnia 2026. Mapy graczy działają jak custom maps w Warcraft III, z jedną różnicą: mapę robi agent w naszej chmurze, na kluczu API gracza.
 
-Stan: projekt. Silnik agenta i ocena botem są w repo CGFClient (`tools/sim`). W AWS nic z tego jeszcze nie stoi.
+Stan: kroki 1–3 działają lokalnie. Silnik agenta, rozmowa i ocena botem są w repo CGFClient (`tools/sim`), API w `apps/api/my-maps.js`, worker w `apps/agent/worker.js`, ekran w `apps/web/my-maps.js`. W AWS nic z tego jeszcze nie stoi: `mapAgent: false` w `apps/web/config.js` ukrywa ekran, a API bez klucza KMS i kolejki odpowiada 503.
+
+## Uruchomienie lokalne
+
+```text
+cd apps/api && npm install && cd ../..
+node tools/local-agent/server.js --pretend
+node tools/local-agent/server.js
+```
+
+Potem `http://localhost:8090/my-maps`. Pierwsza wersja ma udawany model i nic nie kosztuje, wystarczy klucz w stylu `sk-ant-test-test-test-test-test`. Druga pyta prawdziwy model na podanym kluczu. Logowanie jest udawane: konta alicja i bartek. Mapy zostają w `tools/local-agent/data*`, klucz znika z końcem programu.
+
+## Koszt i czas
+
+Każda mapa pokazuje koszt i czas generacji: osobno dla każdej wersji i łącznie dla całej rozmowy. Liczą się też nieudane próby, bo gracz za nie płaci. Suma obejmuje również odpowiedzi samym tekstem. Czas to praca agenta (model, składanie paczki, mecze bota), bez czekania na gracza i bez czekania w kolejce. Koszt pochodzi z cennika dostawcy i liczby tokenów, więc rachunek dostawcy może się trochę różnić.
+
+Te dane są w rekordzie mapy, nie w paczce. Publikacja (krok 5) ma je przenieść na kartę mapy.
 
 ## Droga mapy
 
@@ -45,7 +61,7 @@ Granica tej ochrony: agent w chmurze musi na chwilę odszyfrować klucz, żeby g
 
 ## Agent w chmurze
 
-- Osobna funkcja Lambda z kontenerem .NET: ten sam kod `tools/sim`, który sprawdza mapy lokalnie.
+- Osobna funkcja Lambda z kontenera, w którym `apps/agent/worker.js` uruchamia `cgf-sim talk --step` z `tools/sim`. To ten sam kod, który działa lokalnie.
 - Jedno zadanie w kolejce SQS to jedna próba: zapytanie do modelu, złożenie paczki, mecz bota. Po próbie funkcja zapisuje stan i dokłada następną. Dzięki temu długa rozmowa nie przekracza limitu 15 minut.
 - Zapytanie do modelu nie powtarza się samo po błędzie, bo gracz zapłaciłby dwa razy.
 - Najwyżej dwie próby naraz na całe konto AWS na początek. Limit Lambdy wynosi dziś 10 równoczesnych wywołań razem z API strony i drugim projektem, więc agent bez tego ograniczenia mógłby zatrzymać stronę.
@@ -58,13 +74,17 @@ Granica tej ochrony: agent w chmurze musi na chwilę odszyfrować klucz, żeby g
 |-----------|---------|
 | `GET`, `POST /api/agent/key`, `POST /api/agent/key/delete` | Czy klucz jest ustawiony, zapis, usunięcie |
 | `GET /api/my-maps`, `POST /api/my-maps` | Moje mapy, nowa mapa z opisu |
-| `GET /api/my-maps/{id}` | Stan, wersje, rozmowa, postęp |
-| `POST /api/my-maps/{id}/messages` | Uwaga do agenta, na przykład „daj trudniejsze fale” |
+| `GET /api/my-maps/{id}` | Stan, rozmowa, postęp, koszt i czas |
+| `GET /api/my-maps/{id}/preview` | Pole gracza, wieże, potwory i fale obecnej wersji, do podglądu na stronie |
+| `POST /api/my-maps/{id}/delete` | Usunięcie mapy z rozmową |
+| `POST /api/my-maps/{id}/messages` | Uwaga do agenta, na przykład „daj trudniejsze fale”, albo ponowienie po błędzie |
 | `GET /api/my-maps/{id}/files` | Krótkotrwałe adresy plików szkicu, tylko dla autora |
 | `POST /api/my-maps/{id}/tested` | Autor zagrał wersję o tym hashu |
 | `POST /api/my-maps/{id}/publish`, `/unpublish` | Publikacja i zdjęcie |
 | `GET /api/maps?source=players` | Publiczna półka map graczy |
 | `POST /api/maps/{id}/report` | Zgłoszenie mapy |
+
+Z tej listy nie ma jeszcze `files`, `tested`, `publish`, `unpublish`, `report` i półki `source=players`. Wejdą w krokach 5 i 6.
 
 Cudza mapa odpowiada 404, tak jak dziś `/api/resources`. Stare wersje klienta dalej widzą w `GET /api/maps` tylko mapy oficjalne.
 

@@ -13,6 +13,7 @@ const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken } = re
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
+const { handleMyMaps } = require("./my-maps");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
@@ -55,6 +56,8 @@ exports.handler = async (event) => {
       const resourcesReply = await handleResources(event, ddb, TABLE, claims, body, reply);
       if (resourcesReply) return resourcesReply;
     }
+
+    if (path.startsWith("/api/agent") || path.startsWith("/api/my-maps")) return await handleMyMaps(event, ddb, TABLE, claims, body, reply);
 
     if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
     const user = await identity(claims);

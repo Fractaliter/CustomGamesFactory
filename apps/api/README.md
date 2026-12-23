@@ -15,6 +15,7 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`. Push na `main` wgryw
 - `GET /api/channel`, `POST /api/channel`
 - `GET /api/account`, `GET /api/account/nickname`, `POST /api/account/nickname`, `POST /api/account/release`
 - `GET /api/resources`, `POST /api/resources`, `GET /api/resources/{id}`, `GET /api/resources/{id}/file`, `POST /api/resources/{id}/complete` — prywatne zasoby 2D i 3D zalogowanego właściciela
+- `/api/agent/key`, `/api/my-maps` — mapy graczy robione przez agenta, na razie tylko lokalnie; opis w `docs/mapy-graczy.md`
 - `/api/admin/*` tylko dla grupy `admin` z MFA: użytkownicy, półka map, pokoje, klucze write-only, dziennik
 
 Pokój wygasa po 120 sekundach bez heartbeat. Lista sama odrzuca wygasłe rekordy. TTL tylko sprząta.

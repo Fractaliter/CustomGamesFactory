@@ -1,0 +1,183 @@
+// The site with player maps on this computer: real API code, real agent and simulation, pretend AWS and login.
+//   node tools/local-agent/server.js            your own Claude API key, real cost
+//   node tools/local-agent/server.js --pretend  a scripted model, any key like sk-ant-test-test-test-test-test
+// Needs apps/api/node_modules, the .NET SDK 9 and the CGFClient repo (CGF_CLIENT or a sibling folder).
+const { execFileSync } = require("child_process");
+const fs = require("fs");
+const http = require("http");
+const os = require("os");
+const path = require("path");
+const { fakeDdb, fakeKms, fakeS3 } = require("./fakes");
+
+const ROOT = path.join(__dirname, "../..");
+const WEB = path.join(ROOT, "apps/web");
+const PORT = Number(process.env.PORT || 8090);
+const PRETEND = process.argv.includes("--pretend");
+const SAVE = path.join(__dirname, PRETEND ? "data-pretend" : "data");
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
+  ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".glb": "model/gltf-binary",
+};
+
+process.env.UPLOADS_BUCKET = "local";
+const { handleMyMaps } = require("../../apps/api/my-maps");
+const { handleJob, runSim } = require("../../apps/agent/worker");
+
+function findClient() {
+  const near = path.join(ROOT, "../CGFClient");
+  const places = [process.env.CGF_CLIENT, path.join(near, "headless-sim"), path.join(near, "CGFClient"), near].filter(Boolean);
+  const found = places.find((place) => fs.existsSync(path.join(place, "tools/sim/MapAgent/MapTalk.cs")));
+  if (!found) throw new Error("Nie ma repo CGFClient z tools/sim/MapAgent/MapTalk.cs. Wskaż je w CGF_CLIENT.");
+  return found;
+}
+
+// Maps and talks stay between runs. The key does not: it is sealed with a secret that lives only in this process.
+function load() {
+  const items = new Map();
+  const objects = new Map();
+  const table = path.join(SAVE, "table.json");
+  if (fs.existsSync(table)) for (const item of JSON.parse(fs.readFileSync(table, "utf8"))) items.set(item.pk + "\t" + item.sk, item);
+  const files = path.join(SAVE, "files.json");
+  if (fs.existsSync(files)) for (const [key, value] of Object.entries(JSON.parse(fs.readFileSync(files, "utf8")))) objects.set(key, Buffer.from(value, "base64"));
+  return { items, objects };
+}
+
+function save(items, objects) {
+  fs.mkdirSync(SAVE, { recursive: true });
+  const kept = [...items.values()].filter((item) => item.sk.startsWith("MYMAP#"));
+  fs.writeFileSync(path.join(SAVE, "table.json"), JSON.stringify(kept));
+  fs.writeFileSync(path.join(SAVE, "files.json"), JSON.stringify(Object.fromEntries([...objects].map(([key, value]) => [key, value.toString("base64")]))));
+}
+
+function json(response, status, value) {
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  response.end(JSON.stringify(value));
+}
+
+async function readBody(request) {
+  const parts = [];
+  for await (const part of request) parts.push(part);
+  return Buffer.concat(parts).toString("utf8");
+}
+
+// Answers like the Claude API: first a map that is too easy, then harder ones until the bot is pleased. A remark with "?" gets text, "trudn" a harder map.
+function pretendModel(client) {
+  const spec = JSON.parse(fs.readFileSync(path.join(client, "tools/sim/example-map.json"), "utf8"));
+  const scaled = (scale, more) => ({
+    ...spec, ...more,
+    waves: { ...spec.waves, list: spec.waves.list.map((wave) => ({ ...wave, hpScale: Math.round(wave.hpScale * scale * 100) / 100 })) },
+  });
+  return http.createServer(async (request, response) => {
+    const { messages } = JSON.parse(await readBody(request));
+    const spoken = messages.filter((message) => message.role === "user" && typeof message.content === "string");
+    const tries = messages.length - 1 - messages.lastIndexOf(spoken.at(-1));
+    const said = spoken.at(-1).content.split("Gracz pisze:\n").at(-1);
+    const maps = spoken.filter((message) => /trudniej/i.test(message.content)).length;
+    let content;
+    if (spoken.length > 1 && said.includes("?")) content = [{ type: "text", text: "Pająki idą środkiem, więc najlepiej zacząć od wież przy wejściu na bagno." }];
+    else {
+      const harder = /trudniej/i.test(said);
+      const map = scaled((maps ? 1.1 + maps * 0.2 : 0.6) + tries * 0.175, harder ? { goal: "harder" } : {});
+      content = [
+        { type: "text", text: harder ? "Potwory mają więcej zdrowia, teren zostaje." : "Bagno z dwoma stawami i pajęczą królową na końcu." },
+        { type: "tool_use", id: "toolu_" + messages.length, name: "submit_map", input: map },
+      ];
+    }
+    setTimeout(() => json(response, 200, {
+      stop_reason: "tool_use", content, usage: { input_tokens: 1500, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    }), 1500);
+  });
+}
+
+// Two pretend accounts, so it is easy to check that one does not see the maps of the other.
+function login(url, response) {
+  const back = new URL(url.searchParams.get("redirect_uri") || "/callback", "http://localhost:" + PORT);
+  if (back.host !== "localhost:" + PORT) return json(response, 400, { error: "redirect_uri" });
+  const link = (name) => {
+    back.search = new URLSearchParams({ code: name, state: url.searchParams.get("state") || "" });
+    return "<p><a href=\"" + back.href.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + "\">" + name + "</a></p>";
+  };
+  response.writeHead(200, { "content-type": TYPES[".html"] });
+  response.end("<!doctype html><title>Udawane logowanie</title><h1>Udawane logowanie</h1>" + link("alicja") + link("bartek"));
+}
+
+function claimsOf(request) {
+  const token = (request.headers.authorization || "").replace(/^Bearer /, "").split(".")[1];
+  try {
+    return JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+async function main() {
+  const client = findClient();
+  const bin = path.join(os.tmpdir(), "cgf-local-agent");
+  console.log("Kompiluję cgf-sim z " + client);
+  execFileSync("dotnet", ["build", path.join(client, "tools/sim/CgfSim.csproj"), "-c", "Release", "-nologo", "-v", "q", "-o", path.join(bin, "bin"),
+    "-p:BaseIntermediateOutputPath=" + path.join(bin, "obj").replace(/\\/g, "/") + "/"], { stdio: ["ignore", "ignore", "inherit"] });
+  const extraEnv = {};
+  if (PRETEND) {
+    const model = pretendModel(client);
+    await new Promise((resolve) => model.listen(0, "127.0.0.1", resolve));
+    extraEnv.CGF_AGENT_URL = "http://127.0.0.1:" + model.address().port;
+  }
+
+  const { items, objects } = load();
+  const command = ["dotnet", path.join(bin, "bin/cgf-sim.dll")];
+  const template = path.join(client, "Assets/StreamingAssets/Packs/tower-defense");
+  const deps = {
+    ddb: fakeDdb(items), table: "local", bucket: "local", s3: fakeS3(objects), kms: fakeKms(), kmsKey: "local",
+    queue: async (job) => {
+      setImmediate(() => handleJob(job, deps).then(() => save(items, objects), (error) => console.error("worker: " + error.name)));
+    },
+    run: (folder, item, key) => runSim(command, template, folder, item, key, extraEnv),
+    log: (text) => console.log(text),
+  };
+
+  const site = http.createServer(async (request, response) => {
+    const url = new URL(request.url, "http://localhost:" + PORT);
+    try {
+      // Another page open in the browser must not reach this server under its own name.
+      if (request.headers.host !== "localhost:" + PORT) return json(response, 403, { error: "Otwórz http://localhost:" + PORT });
+      if (url.pathname === "/config.js") {
+        response.writeHead(200, { "content-type": TYPES[".js"], "cache-control": "no-store" });
+        return response.end("window.CGF_AUTH = " + JSON.stringify({
+          region: "local", clientId: "local", domain: "http://localhost:" + PORT, scopes: "openid", apiBase: "/api", mapAgent: true,
+        }) + ";");
+      }
+      if (url.pathname === "/oauth2/authorize" || url.pathname === "/signup") return login(url, response);
+      if (url.pathname === "/logout") {
+        response.writeHead(302, { location: "/" });
+        return response.end();
+      }
+      if (url.pathname === "/oauth2/token") {
+        const name = new URLSearchParams(await readBody(request)).get("code") === "bartek" ? "bartek" : "alicja";
+        const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+        const token = [part({ alg: "none" }), part({ sub: name, email: name + "@localhost", exp: Math.floor(Date.now() / 1000) + 86400 }), "x"].join(".");
+        return json(response, 200, { id_token: token, access_token: token, expires_in: 86400 });
+      }
+      if (url.pathname.startsWith("/api/")) {
+        if (!/^\/api\/(agent|my-maps)/.test(url.pathname)) return json(response, 404, { error: "Lokalnie działają tylko mapy graczy." });
+        const text = await readBody(request);
+        const event = { requestContext: { http: { method: request.method } }, rawPath: url.pathname };
+        const answer = await handleMyMaps(event, deps.ddb, "local", claimsOf(request), text ? JSON.parse(text) : {}, (status, value) => ({ status, value }), deps);
+        if (request.method === "POST") save(items, objects);
+        return json(response, answer.status, answer.value);
+      }
+      let file = path.join(WEB, path.normalize(decodeURIComponent(url.pathname)));
+      if (!file.startsWith(WEB + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB, "index.html");
+      response.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      return response.end(fs.readFileSync(file));
+    } catch (error) {
+      if (!error.status) console.error(url.pathname + ": " + error.name);
+      return json(response, error.status || 500, { error: error.status ? error.message : "Błąd serwera." });
+    }
+  });
+  site.listen(PORT, "127.0.0.1", () => console.log("Gotowe: http://localhost:" + PORT + "/my-maps" + (PRETEND ? " (udawany model)" : " (prawdziwy model, płaci twój klucz)")));
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

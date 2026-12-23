@@ -3,6 +3,7 @@ const {
   DeleteCommand,
   TransactWriteCommand,
 } = require("@aws-sdk/lib-dynamodb");
+const { releaseMyMaps } = require("./my-maps");
 
 const NICK_MIN = 3;
 const NICK_MAX = 16;
@@ -175,6 +176,7 @@ async function handleAccount(event, ddb, table, claims, body, reply) {
     return reply(200, await saveNickname(ddb, table, claims, body.nickname || body.name || ""));
   }
   if (method === "POST" && path === "/api/account/release") {
+    await releaseMyMaps(ddb, table, claims.sub);
     return reply(200, await releaseAccount(ddb, table, claims.sub));
   }
   fail(400, "Nieznana ścieżka.");
