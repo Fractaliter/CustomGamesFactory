@@ -33,9 +33,9 @@ COLORS = {
     "r": (96, 92, 84),
     "m": (196, 164, 48),
 }
-OFFICIAL = ("ash-valley", "two-camps", "tower-defense", "rts", "moba")
+OFFICIAL = ("ash-valley", "two-camps", "tower-defense", "rts", "moba", "rts-2v2", "moba-2v2")
 INACTIVE = {"ash-valley"}
-UNPUBLISHED = {"two-camps", "tower-defense", "rts", "moba"}
+UNPUBLISHED = {"two-camps", "tower-defense", "rts", "moba", "rts-2v2", "moba-2v2"}
 
 
 def aws(*args, check=True):

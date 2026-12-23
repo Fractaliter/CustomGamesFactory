@@ -1,0 +1,473 @@
+{
+  "schema": 2,
+  "width": 128,
+  "height": 128,
+  "tiles": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwpppppppppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwpppppppppppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwppppppppppppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwpppppppppwwwwwwwwwwwwwwwwwwwwwwwwffggggfppppppppppppppppwwwwwwwwwwwwwwwwwwwwwwwggggwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwgggppppppppppwwwwwwwwwwwwwwwpwwwwgggggggggppppppppppppppppppwwwwwwwwwwwgggggppppgggggwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwfgggfgggppppppppwwwwwwwwwwwppppwwwgggggggggpppppppppppppppppppwwwwwwwwgggggggpppgggggggwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwgggfgggggggggppppwwwppppppppgggppfgggggggggpppppppppppppppppfgpwwwwwwggggggggfppgggggggwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwgggggffgggggggppppppppppppppggggfggggggggggpppppppppppppppppfgppwwwgggggggggffffgggggggwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggfgffffgfggggppppppppppppppgggffgfgffffffggpppppppppppppppppppppppgggggggffffffggggggggwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwppwwwwwwwwwwwgggfgfffgffgggppppppppppppppfgffffgggfgfgggggppppppppppppppppppppppgggggffffffffffggggggwwwwww",
+    "wwwwwwwwwwwwwwwwwwwpppppgggwwwwwwwgggfgfgfggfggggppppffpppgggpfffffggggffgggggfffppppppppppgpppppppppffffffffgggggggfffgggwwwwww",
+    "wwwwwwwwwwwwwwwwwwpppppggggggpwwwwgggfggggggfffgggpppffpppgggpfgfffgffffffggggfffppppppppppppppppppppgfffffffgggggggggfffgpwwwww",
+    "wwwwwwwwwwwwwwwppppggggggggggpppppfggfffffgggfffgggffffpggggpppggffgffffffggggfffppppppggppppppggppppgffffffffggggggggfffgpwwwww",
+    "wwwwwwwwwwwwpppppppgggggggggggppppgggfffffffgggfffgffffppppppppgggggfgggggfgggffgppppppgggpppppggppppgffffffffggmmggffffgggpwwww",
+    "wwwwwwwwwwwwppppgggggggggggggfffggggggfffgffggggfggpppppppppppggggggggggggfgggfppppggggggggppppggppppgfffffffgggmmggffgggggpwwww",
+    "wwwwwwwwwwwpppppggggggggggggffffffggggggggfffffgfgpppppppppppfggggggggggfgggfgppppgggggggpppppppppppppgffffffggggggggggggggpwwww",
+    "wwwwwwwwwwwppppggggggggggggfffffffggggggggffffffggpppppppgggfffggggggggffggffppppgggggggggpppggggppppppgffffffggffgggggggggpwwww",
+    "wwwwwwwwwwwppppgggggggggggggffffffgggggggggfffffffppppppggffffggggggfggggggffpppgggggggggggggggggggpppppfffffffffggggggggggwwwww",
+    "wwwwwwwwwwwpppppgggggggggggggfffffggffgggggggpgfffpppppgfffffffggggggfggggfffppgggggggggggggggggggggpppppgfffffffgggggggggwwwwww",
+    "wwwwwwwwwwwpppppfggmmggggggggggfgggfffggggggpppgffpppppfffffffffggfffffgggfffgggggggggggggggggggggggggppppgffffffggggggggwwwwwww",
+    "wwwwwwwwwwwwppppfggmmggggggggggggggfffggggggppgffgpppppffgffgggggffffffggggffgggggggggggggggffffffggggpggppgfffffggggggggwwwwwww",
+    "wwwwwwwwwwwwppgggggggggggggggggggggffgggggggggffffpppppffgffgfggggggfffgggfffggggggggggggggfggggffgggggpgppgpppgfgggggggwwwwwwww",
+    "wwwwwwwwwwwwppgggfgggggggggggggggggfggggggggfffffpppppgfgggfgggggggggffgggfffgggggggggggggfggggggfgggggpgppgppppgggggggwwwwwwwww",
+    "wwwwwwwwwwwwppggggggggggggggggggggffggggggggffffppggppffgggggfgggggggffggggffggggggggggggfffgggggggggggppppfppppggggggwwwwwwwwww",
+    "wwwwwwwwwwwwwppgggggggggggggggggggggggggggfffffppppppppfggggfffgggggggffggggfgggggggggggffffggmmggfggggppppppppppggwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwppppgggggggggggggggggggggggfffgggpppppppppgggfgfffgfpggggfffggggggggggggggfffffggmmggfggggppppppppppppwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwpppgggggggggggffgggggggpppfggggggppppppppggggfgfgppppggfffgggggggggggfffggggggggggfgggggppppppppppppwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwggppppggfffgggppfpppppffffffpppgpppppfggfgfgppppgffffgggggggggfffpgggggggfffffgggggpppppppppgppwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwppppgfffgppppfpgpppffffffffpgpggppffgggggppppffffgggggggggggggppggggggggffggggggpppppppppgppwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwpggfffgppppppppppffffffffpppggpppffgggppggpfffggggggggggfgggppgggggggffgggggggpppppppppppwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwggggffppppppppppppppggggffppppppppfgfffggffffgggfffffggfffggpfggggggffggggggggpppppppppppwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwgggggggffpppppppppppppppppgggppppppppppffffffffgggfffffffffffffffggggggggggggggggpppppppppppwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwggggggggffpppppppgffppppppgggggggppppppppffffffggggfffffffffffffffppppgfgggggggggppppppppppppwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwgggggggggffpppppgpgffpppppgggggggggfffggpppppppggggfffffffffffffgffpppppfggggggggppppppppppgppwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwgggggggggggfpppppgggfppppppggggggggfffffpppppppppgffgggffffffffffffffggggfgggggggpppppppppppgppwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwggggggggggggfppppppggfpppppppggggggggfffpgppppppppggfgggffffffffffffffggggfgggggggppppppppppppppwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwggggggggggfgfpppppppffpppppppgggggggggfgpgggppppppfffgggpppppffffffffffgggggggggggpppppppppppppwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwggggggggggfffpppppppppppppppppgggggggggfppgggppggppffggggggpppffffffffffggggfgggggpppppppppppppwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwgwwgggggggggggffffpppppppppppppppggpgggggggfppgppppggppfggggggggppgggffffffffggggffgggppppppppppppwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwggggggggggggggfffffpppppppfgpppppppppggggggfppggppppppppfggggggggppgggffffffffgggffgggppppppppppppwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwggggggggggggggffffffppppfffgggppgggpppggggggfppggpppppppgpfggfggggppgggfffffffppppppppppppppppppppwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwgggggggggggggggffffgpppppfffggggggggggpggggffpppgppffffppppgfggggggpggggfpfffggpppppppppppppppppppwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwgggggggggggfffffggpgpppppfgggggggffggggggggfffppgppggfffppppppgfggggggggpgggppppppppppppppppppppppwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwggggggggggffffgfffpppppppfffggfgffffgfffffgffgpggppfgffffpppppppppggggppggggppppggpgggppppfgfgggggpwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwggggggggfffffgffffpppppppfffggffgfffgggggfffffpggppffffffgppppggggppppppggppppppggpggggpppffgggggggggwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwggggggggggffffffffppppppfgfgggfgfgfgggggpppppppgppffffffgfppgggggggppppppppppppppppppppppfffgggggggggpwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwggggfgggggfffffffppppppfffgpgfggggggggppppppppgpfffffffggfffppgpppppppppppppppppppppggppffggggggggggfpwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwgggffgggggggffffffppggppfggpppffffggffppppppppppfffggfgfffffppgpppppppppgggfffffpppppppffffggggggggffppwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwffffggmmgggffffffgpggppgggpppggffgfffpppgppppgffggffgfgffffppppggppppppggggggfgffpppppffffgggggffffffppwwwwwwwwwwww",
+    "wwwwwwwwwwwwwfgffggmmggffffffffppgppgggpgggggfffffppppppppfffgffffgffffppppgggpppppffgggggggffppgppfffffffffggffffffwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwggggggggffffgffffpggpppgfgggggffppppppppppppffffgfffgfffpppgggppppppggfgggppggfffpgppffffffggggggffffggwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwgffgffgggggffffppgggppppgfggfgpppppppppppppffffgfgfgfffpppgppppppppggffgpppggfffpgpppfffffggggggffffggwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwffgggggggggfffpppgggpppppppppppppppppppppppfffgggggfppppppppppppppggffgppppgfffppppfgffffgggmmgfggggggwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwggggggggggffpppppggggppppppppppppppppppggpppfggggfgppppgppppppppfffgggggggpfffppppffgfffgggmmgfgggggggwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwgfggggggffppppppggggpppgggggggpfffffggggpppffffffgffpppppppfffffggggggggggfffpgppffgfffggggggfgggggggwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwggggggffppppppgpggpppppppggpfgggfffffgfpppfffffffffppppgfffffggfgggggggffffppppgggffffgggggggggggggwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwpppggggpppppppfffppppppggggggggggffffffppgfffgfffggppggffffggfffggggggffffpppppggfffffffggggggggggwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwppppggggppppppffffppgfffffggggggggggggffpgggffffpppppfffggggfgfffgffgggffffpppppfffggggggggggggggggwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwppppgggpgggpgffffffggffffffggggppggggggfffpggpppppppppffggggppgfgfgpggggfffppppppffffggggggggggggggwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwpppppgppppggfffffffgggffffffggggppgggggggffppgpppppppppfgggggppgfgfgpppggffppppppffffgggggggggggwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwppppppppppppffgfffggggffffffggggpppggggfggfpppppppppppfgggggpppgggggpppppppppppppfffgggggggggggwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwpppppppppppppggggffffggffffffggggppppgggfggfpppppppppppgggggggpggggpppppppppppppppfffggggggggggwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwpppggpppppppppgggggggfffggfffffffgfffppppgggfgpppppppppppggggggggggpppppppppppppppppffggggggggggwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwppppggpppppppppgggggggfffggffffffffffffffgggfffpppppppppppfgggggggggppppppppppppppppffggggggggggwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwppggppppppppppggggggggfffggfffffffggfffffgggfgggpgfppppggpffggggggggppppppppppppppppffggggggggggwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwpggppppppppppggggggggfffgggfffffffffffffggfgggggffffppggpppggggggggpppppppppppppppgffgggggggggwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwpppppppppppppgggggggggfffgggffffgfffffffffffggggffgfffgpppppppppggggppggppppppppppgggfggggggggwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwppppppppppppgggggggggfgffgggggffffffffffffffgggfffffffffppppppppppppppggppppppppppppffgggggggwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwpppppppppppggggggggggggggggggggffffgggfffffgggfffgffffffffpppppppppggppggffpppppppppgfggggwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwpppppppppppggggggggfggggggggggggggggggfffffggfffgggggggffffpppggppgggffffffppppppppggffggpwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwpppppppppppgggggggffgggggggfffgfgggggggffgggfffppgggggggffffppggppffffffffppppppppgggfffgppwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwpppppppppppggggggfffgggggggffffffggggggggggfffgppgggggggffffppggpppgfffffpppppffpggggffffgppwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwpppppppggppggggggfffgggggggffffffffggggggggfffgppgggggggggggfpggpppggggggppppffffgggggfffggppgggppppppwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwpppppppggppgggggfffggggggggfffggfffffgggggggffggpgggggggggggffggpppppppgpppffgfffggggggggggggggggpggpppwwwwwwwwwww",
+    "wwwwwwwwwwwwwwppfpppppggggggggfggggggggggfgggggggfffffgggggfgggggffggggggfffpppppppfffffggggggfggggggggggggggggggggppwwwwwwwwwww",
+    "wwwwwwwwwwwgggggfpppppfggggggggggggggfffgggggggggggffffgggggggfgffffgfgggffpppppffffffggggggggfggggggggggggggggggggppwwwwwwwwwww",
+    "wwwwwwwwwwggggggfppppffggggggggggmmgggfgggggggggggggfffggggggggfgfffgggggffpppppfffffggggggggffggggggggggggggggggggppwwwwwwwwwww",
+    "wwwwwwwwwgggggggffgppffggggggggggmmgfffgggggggggggggfffgggffgggfgfgfgggggffpppgffffgggggggggffggggggggggggggfgggggggppwwwwwwwwww",
+    "wwwwwwwwggggggggffffffffggggggfgggggfgggggggggggggggfffgggfffgffgggggfggffffpgffffppgggggggfffggggggggggggggggggggggpppwwwwwwwww",
+    "wwwwwwwwggggggggffffffffgggggggfgggfgggggggggggggggggffggggfffffgggfffgffffppppfffpppggggggfffggggggggggggggggggggggpppwwwwwwwww",
+    "wwwwwwwgggggggggffffffffggggggggggggggggggggggggggggfffggggggffggggfffffffppppppffppgggggggffgggfggggggggggggggggggggppwwwwwwwww",
+    "wwwwwwggggggggggffffffffffggggggggggggggggggggggggggfffggffggggggggfffffppppppppffgggggggggfggggffggggggggggmmgfgggggppwwwwwwwww",
+    "wwwwwwgggggggggffffffffffffgggggggggppggggggggggggggffgfffffffgggggfffppppppppppgfffffffggfggggggffgggggggggmmggpppppppwwwwwwwww",
+    "wwwwwwggggggggfffffgffffffffggggggggpppgggggggggggggfggffggfffggggggffpppppppffggggfffffgggggffgfffggggggfggggggpppppppwwwwwwwww",
+    "wwwwwwggggggfffggggffffffffffgggggggpppppggggggggggffggfggggffggggppppppppppffffgffggfgffffffffgpfffggggggfffgppppppppwwwwwwwwww",
+    "wwwwwwggggffgggggggffffffffffgggggpppppppggggpggggffgggfggggffgfffppppppggppffffffffggffffffffgpppfgggggggggggppppppwwwwwwwwwwww",
+    "wwwwwwwggfffggggggfgffffffffgppppppppppppppppppgffffgggffgfffffffffppggggggpfggggfffffgfffffggpppppgggggggggpppppwwwwwwwwwwwwwww",
+    "wwwwwwwgfffggggmmgfffffffffffpppppppppppppppppppffffggggfffggffffffppgppgggpgggggggfffggffffggppwwppggggggpppppwwwwwwwwwwwwwwwww",
+    "wwwwwwwggfffgggmmgfffffffffffppppppppppgppppppppfffggggggffgggfffffpppppgggppppggggfffffgfffggppwwwwwggggppppwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwgggfffgggggfffffffffffpppppppppppppppppppgggggggggggffffffffppppppgppppppggggffggggggggppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwggggggfgggfffffgggggfppppppppppppppppppppgggffffffgfffffffggpppppppwpppppgggffggfggggggppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwggggggfggfffgggggggwppppppppppppppppppppggpgfffffffffffggggpppppppwwwpppggggggfffgggggpwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwggggggggggggggggggwwwwwwwppfpppppppppppppppgggggggggfgwwgggpppppppwwwwwwpgggfgfffgggggpwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwgggggggggggggggggwwwwwwwwwpppppppppppppppppggggggggggwwwgggpppppwwwwwwwwpgggfgfgfgggggpwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwggggggggggggggggwwwwwwwwwwwppppppppppppppppgggggggggwwwwwwwwwwwwwwwwwwwwwwwwggfgfggfggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwgggggwwwwwwgwwwwwwwwwwwwwwwppppppppppppgppgggggggfwwwwwwwwwwwwwwwwwwwwwwwwwwggggggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwpppppppfpppgppgggggfwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwpppppppppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+  ],
+  "starts": [
+    {
+      "id": "start-1",
+      "x": 37,
+      "y": 85,
+      "team": 1
+    },
+    {
+      "id": "start-2",
+      "x": 90,
+      "y": 43,
+      "team": 2
+    },
+    {
+      "id": "start-3",
+      "x": 25,
+      "y": 36,
+      "team": 1
+    },
+    {
+      "id": "start-4",
+      "x": 102,
+      "y": 92,
+      "team": 2
+    }
+  ],
+  "mines": [
+    {
+      "x": 19,
+      "y": 33
+    },
+    {
+      "x": 19,
+      "y": 62
+    },
+    {
+      "x": 33,
+      "y": 90
+    },
+    {
+      "x": 15,
+      "y": 101
+    },
+    {
+      "x": 94,
+      "y": 38
+    },
+    {
+      "x": 108,
+      "y": 66
+    },
+    {
+      "x": 112,
+      "y": 27
+    },
+    {
+      "x": 108,
+      "y": 95
+    }
+  ],
+  "placements": [
+    {
+      "unit": "aniol-ratusz",
+      "x": 37,
+      "y": 85,
+      "start": "start-1"
+    },
+    {
+      "unit": "aniol-budowniczy",
+      "x": 35,
+      "y": 86,
+      "start": "start-1"
+    },
+    {
+      "unit": "aniol-budowniczy",
+      "x": 36,
+      "y": 87,
+      "start": "start-1"
+    },
+    {
+      "unit": "aniol-budowniczy",
+      "x": 37,
+      "y": 88,
+      "start": "start-1"
+    },
+    {
+      "unit": "demon-ratusz",
+      "x": 90,
+      "y": 43,
+      "start": "start-2"
+    },
+    {
+      "unit": "demon-budowniczy",
+      "x": 88,
+      "y": 44,
+      "start": "start-2"
+    },
+    {
+      "unit": "demon-budowniczy",
+      "x": 89,
+      "y": 45,
+      "start": "start-2"
+    },
+    {
+      "unit": "demon-budowniczy",
+      "x": 91,
+      "y": 46,
+      "start": "start-2"
+    },
+    {
+      "unit": "gold-mine",
+      "x": 19,
+      "y": 33,
+      "start": ""
+    },
+    {
+      "unit": "gold-mine",
+      "x": 19,
+      "y": 62,
+      "start": ""
+    },
+    {
+      "unit": "gold-mine",
+      "x": 33,
+      "y": 90,
+      "start": ""
+    },
+    {
+      "unit": "gold-mine",
+      "x": 15,
+      "y": 101,
+      "start": ""
+    },
+    {
+      "unit": "gold-mine",
+      "x": 94,
+      "y": 38,
+      "start": ""
+    },
+    {
+      "unit": "gold-mine",
+      "x": 108,
+      "y": 66,
+      "start": ""
+    },
+    {
+      "unit": "gold-mine",
+      "x": 112,
+      "y": 27,
+      "start": ""
+    },
+    {
+      "unit": "gold-mine",
+      "x": 108,
+      "y": 95,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 48,
+      "y": 68,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 47,
+      "y": 67,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 48,
+      "y": 67,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 32,
+      "y": 52,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 31,
+      "y": 51,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 32,
+      "y": 51,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 57,
+      "y": 43,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 56,
+      "y": 42,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 56,
+      "y": 43,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 78,
+      "y": 72,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 77,
+      "y": 71,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 78,
+      "y": 71,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 97,
+      "y": 77,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 96,
+      "y": 76,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 97,
+      "y": 76,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 102,
+      "y": 52,
+      "start": ""
+    },
+    {
+      "unit": "oboz-straznik",
+      "x": 101,
+      "y": 51,
+      "start": ""
+    },
+    {
+      "unit": "oboz-lucznik",
+      "x": 102,
+      "y": 51,
+      "start": ""
+    },
+    {
+      "unit": "aniol-ratusz",
+      "x": 25,
+      "y": 36,
+      "start": "start-3"
+    },
+    {
+      "unit": "aniol-budowniczy",
+      "x": 23,
+      "y": 37,
+      "start": "start-3"
+    },
+    {
+      "unit": "aniol-budowniczy",
+      "x": 24,
+      "y": 38,
+      "start": "start-3"
+    },
+    {
+      "unit": "aniol-budowniczy",
+      "x": 26,
+      "y": 38,
+      "start": "start-3"
+    },
+    {
+      "unit": "demon-ratusz",
+      "x": 102,
+      "y": 92,
+      "start": "start-4"
+    },
+    {
+      "unit": "demon-budowniczy",
+      "x": 100,
+      "y": 93,
+      "start": "start-4"
+    },
+    {
+      "unit": "demon-budowniczy",
+      "x": 101,
+      "y": 94,
+      "start": "start-4"
+    },
+    {
+      "unit": "demon-budowniczy",
+      "x": 103,
+      "y": 94,
+      "start": "start-4"
+    }
+  ],
+  "paths": [],
+  "buildZones": [
+    {
+      "team": 1,
+      "x": 2,
+      "y": 2,
+      "width": 124,
+      "height": 124
+    },
+    {
+      "team": 2,
+      "x": 2,
+      "y": 2,
+      "width": 124,
+      "height": 124
+    }
+  ],
+  "lanes": [
+    {
+      "id": "main",
+      "from": "start-1",
+      "to": "start-2"
+    }
+  ]
+}

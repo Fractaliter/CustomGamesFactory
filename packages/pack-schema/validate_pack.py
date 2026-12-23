@@ -243,10 +243,10 @@ def _check_manifest(manifest, errors):
             errors.append("mode two-camps wymaga 2 graczy")
         if mode == "tower-defense" and manifest.get("players") != 2:
             errors.append("mode tower-defense wymaga 2 graczy")
-        if mode == "rts" and manifest.get("players") != 2:
-            errors.append("mode rts wymaga 2 graczy")
-        if mode == "moba" and manifest.get("players") != 2:
-            errors.append("mode moba wymaga 2 graczy")
+        if mode == "rts" and manifest.get("players") not in (2, 4):
+            errors.append("mode rts wymaga 2 albo 4 graczy")
+        if mode == "moba" and manifest.get("players") not in (2, 4):
+            errors.append("mode moba wymaga 2 albo 4 graczy")
     models = manifest.get("models") or []
     if models and not isinstance(models, list):
         errors.append("manifest.models musi być listą")
@@ -272,6 +272,12 @@ def _cell(game_map, x, y, errors, label):
     except Exception:
         errors.append(f"{label}: brak kafelka {x},{y}")
         return None
+
+
+def _even_teams(starts):
+    """One start for each team, or two in a 2v2 map."""
+    teams = [start.get("team") if isinstance(start, dict) else None for start in starts]
+    return teams.count(1) > 0 and teams.count(1) == teams.count(2) and len(teams) == 2 * teams.count(1)
 
 
 def _check_map_common(game_map, manifest, errors):
@@ -538,8 +544,8 @@ def _check_moba(game_map, logic, catalog, paths, file_map, errors):
 
     if game_map.get("placements"):
         errors.append("mode moba używa structures zamiast placements")
-    if {start.get("team") for start in _moba_list(game_map.get("starts"))} != {1, 2}:
-        errors.append("mode moba wymaga po jednym starcie dla drużyny 1 i 2")
+    if not _even_teams(_moba_list(game_map.get("starts"))):
+        errors.append("mode moba wymaga tylu samo startów dla drużyny 1 i 2")
     structures = _moba_list(game_map.get("structures"))
     for place in structures:
         spot(place, str(place.get("id")))
@@ -989,8 +995,8 @@ def _check_rts_logic(logic, game_map, ids, by_id, catalog, errors):
     if not logic.get("producers"):
         errors.append("mode rts wymaga co najmniej jednego producenta")
     starts = game_map.get("starts") or []
-    if len(starts) != 2:
-        errors.append("mode rts wymaga dwóch startów")
+    if not _even_teams(starts):
+        errors.append("mode rts wymaga tylu samo startów dla drużyny 1 i 2")
     _check_start_life_and_builders(logic, game_map, errors)
     races = logic.get("races")
     if not isinstance(races, list) or len(races) < 2:
