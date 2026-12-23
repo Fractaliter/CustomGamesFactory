@@ -72,10 +72,15 @@
     try {
       const claims = decodeJwt(tokens.id_token);
       if (claims.exp && claims.exp * 1000 < Date.now()) return null;
-      return { email: claims.email || claims["cognito:username"] || "konto", sub: claims.sub, tokens };
+      return { email: claims.email || claims["cognito:username"] || "konto", sub: claims.sub, groups: claims["cognito:groups"] || [], tokens };
     } catch {
       return null;
     }
+  }
+
+  // true: everyone, "admin": only that group, false: nobody.
+  function mapAgentOn(user) {
+    return AUTH.mapAgent === true || Boolean(AUTH.mapAgent && user && user.groups.includes(AUTH.mapAgent));
   }
 
   async function startAuth(path) {
@@ -173,6 +178,8 @@
       headers,
       body: settings.body ? JSON.stringify(settings.body) : undefined,
     });
+    // CloudFront replaces every 403 and 404 with the start page and status 200.
+    if (response.ok && response.headers && /text\/html/.test(response.headers.get("content-type"))) throw new Error("Nie ma tego albo nie masz dostępu.");
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || data.message || ("Serwer odrzucił żądanie (" + response.status + ")."));
     return data;
@@ -241,7 +248,7 @@
       out.textContent = "Wyloguj";
       out.addEventListener("click", signOut);
       nav.append(email, channel, resources, editor);
-      if (AUTH.mapAgent) {
+      if (mapAgentOn(user)) {
         const mine = document.createElement("a");
         mine.href = "/my-maps";
         mine.className = path === "/my-maps" || path.startsWith("/my-maps/") ? "button primary" : "button";
@@ -652,7 +659,7 @@
     if (!(path === "/editor" || path.startsWith("/editor/"))) {
       document.body.classList.remove("editor-mode");
     }
-    const myMaps = AUTH.mapAgent && (path === "/my-maps" || path.startsWith("/my-maps/"));
+    const myMaps = mapAgentOn(currentUser()) && (path === "/my-maps" || path.startsWith("/my-maps/"));
     document.body.classList.toggle("my-maps-mode", Boolean(myMaps));
     if (myMaps && window.CGFMyMaps) {
       window.CGFMyMaps.render(app, currentUser(), path.slice("/my-maps/".length));

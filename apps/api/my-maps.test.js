@@ -95,6 +95,16 @@ describe("player maps", () => {
     assert.equal(off, 503);
   });
 
+  it("lets only the chosen groups in during the tests", async () => {
+    process.env.AGENT_GROUPS = "admin";
+    try {
+      const ask = (groups) => handleMyMaps({ rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice", "cognito:groups": groups }, {}, (status) => status, world);
+      assert.deepEqual([await ask(undefined), await ask("[players administrators]"), await ask("[players admin]"), await ask("admin")], [403, 403, 200, 200]);
+    } finally {
+      delete process.env.AGENT_GROUPS;
+    }
+  });
+
   it("makes a map in steps and answers a remark", async () => {
     const map = await firstMap();
     assert.equal(map.status, "working");

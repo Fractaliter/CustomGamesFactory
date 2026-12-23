@@ -2,7 +2,17 @@
 
 Decyzja właściciela z 23 grudnia 2026. Mapy graczy działają jak custom maps w Warcraft III, z jedną różnicą: mapę robi agent w naszej chmurze, na kluczu API gracza.
 
-Stan: kroki 1–3 działają lokalnie. Silnik agenta, rozmowa i ocena botem są w repo CGFClient (`tools/sim`), API w `apps/api/my-maps.js`, worker w `apps/agent/worker.js`, ekran w `apps/web/my-maps.js`. W AWS nic z tego jeszcze nie stoi: `mapAgent: false` w `apps/web/config.js` ukrywa ekran, a API bez klucza KMS i kolejki odpowiada 503.
+Stan: kroki 1–3 działają lokalnie. Silnik agenta, rozmowa i ocena botem są w repo CGFClient (`tools/sim`), API w `apps/api/my-maps.js`, worker w `apps/agent/worker.js`, ekran w `apps/web/my-maps.js`. W AWS stoi klucz KMS, kolejka i funkcja `customgamesfactory-agent`. Koszty: `docs/koszty-aws.md`.
+
+## Uruchomienie w AWS
+
+```text
+python infra/aws/provision-agent.py            agent, bez połączenia ze stroną
+python infra/aws/provision-agent.py --connect  łączy API strony, tylko dla grupy admin
+python infra/aws/provision-agent.py --open     dla wszystkich
+```
+
+Na czas testów wpuszcza tylko grupa `admin`: `AGENT_GROUPS` w API i `mapAgent: "admin"` w `apps/web/config.js`. Otwarcie dla wszystkich wymaga obu zmian. Push na `main` nie wgrywa funkcji agenta, więc po zmianie w `tools/sim` albo `apps/agent` trzeba uruchomić pierwszą komendę.
 
 ## Uruchomienie lokalne
 
@@ -61,7 +71,7 @@ Granica tej ochrony: agent w chmurze musi na chwilę odszyfrować klucz, żeby g
 
 ## Agent w chmurze
 
-- Osobna funkcja Lambda z kontenera, w którym `apps/agent/worker.js` uruchamia `cgf-sim talk --step` z `tools/sim`. To ten sam kod, który działa lokalnie.
+- Osobna funkcja Lambda, w której `apps/agent/worker.js` uruchamia `cgf-sim talk --step` z `tools/sim`. To ten sam kod, który działa lokalnie. Program jest spakowany razem z funkcją, bez kontenera.
 - Jedno zadanie w kolejce SQS to jedna próba: zapytanie do modelu, złożenie paczki, mecz bota. Po próbie funkcja zapisuje stan i dokłada następną. Dzięki temu długa rozmowa nie przekracza limitu 15 minut.
 - Zapytanie do modelu nie powtarza się samo po błędzie, bo gracz zapłaciłby dwa razy.
 - Najwyżej dwie próby naraz na całe konto AWS na początek. Limit Lambdy wynosi dziś 10 równoczesnych wywołań razem z API strony i drugim projektem, więc agent bez tego ograniczenia mógłby zatrzymać stronę.
@@ -106,6 +116,8 @@ Serwer bierze szkic, liczy hash od nowa, uruchamia walidator i mecz bota, dopier
 | 6 | Zgłoszenia, zdejmowanie map, wyszukiwanie, liczba rozegranych gier | Admin zdejmuje mapę i nie da się założyć na niej pokoju |
 
 Na początek tylko Tower Defense i tylko klucz Claude. Dwa obozy, RTS, następni dostawcy i skrypty graczy wchodzą tą samą drogą.
+
+Następny klient wychodzi raz, z trybem MOBA (gotowy na `main`), mapami graczy i połączeniem z serwerem meczu (`docs/serwer-meczu.md` w PR #66). MOBA 1v1 bez tego serwera ma około 0,4 s opóźnienia rozkazów.
 
 ## Ryzyka
 

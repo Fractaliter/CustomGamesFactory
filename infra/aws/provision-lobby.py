@@ -221,8 +221,13 @@ def zip_lambda():
 
 
 def ensure_lambda(role_arn, zip_path):
-    existing = aws("lambda", "get-function", "--function-name", FUNCTION, check=False)
-    env = f"Variables={{TABLE_NAME={TABLE},UPLOADS_BUCKET={UPLOADS},USER_POOL_ID={USER_POOL}}}"
+    existing = aws("lambda", "get-function", "--function-name", FUNCTION, "--output", "json", check=False)
+    variables = {"TABLE_NAME": TABLE, "UPLOADS_BUCKET": UPLOADS, "USER_POOL_ID": USER_POOL}
+    if existing.returncode == 0:
+        # provision-agent.py adds its own variables, and this call replaces the whole set.
+        current = json.loads(existing.stdout)["Configuration"].get("Environment", {}).get("Variables", {})
+        variables = {**current, **variables}
+    env = json.dumps({"Variables": variables})
     if existing.returncode != 0:
         for attempt in range(6):
             created = aws(

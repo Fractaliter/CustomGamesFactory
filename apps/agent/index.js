@@ -1,0 +1,25 @@
+// Lambda customgamesfactory-agent: takes jobs from the queue. Deployed with infra/aws/provision-agent.py.
+const path = require("path");
+const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
+const { DynamoDBDocumentClient } = require("@aws-sdk/lib-dynamodb");
+const { S3Client } = require("@aws-sdk/client-s3");
+const { KMSClient } = require("@aws-sdk/client-kms");
+const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
+const { handleJob, runSim } = require("./worker");
+
+const ROOT = process.env.LAMBDA_TASK_ROOT || __dirname;
+const sqs = new SQSClient({});
+const deps = {
+  ddb: DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }),
+  table: process.env.TABLE_NAME,
+  bucket: process.env.UPLOADS_BUCKET,
+  s3: new S3Client({}),
+  kms: new KMSClient({}),
+  queue: (job) => sqs.send(new SendMessageCommand({ QueueUrl: process.env.AGENT_QUEUE_URL, MessageBody: JSON.stringify(job) })),
+  run: (folder, item, key) => runSim([path.join(ROOT, "cgf-sim")], path.join(ROOT, "tower-defense"), folder, item, key),
+  log: (text) => console.log(text),
+};
+
+exports.handler = async (event) => {
+  for (const record of event.Records) await handleJob(JSON.parse(record.body), deps);
+};
