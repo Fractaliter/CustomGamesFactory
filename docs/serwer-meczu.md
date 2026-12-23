@@ -1,0 +1,80 @@
+# Serwer meczu
+
+Decyzja właściciela z 22 grudnia 2026: mecze przechodzą z odpytywania API (`lobby.wire`) na własny serwer z WebSocketami. Kod: `apps/match`.
+
+## Stan
+
+| Krok | Co | Stan |
+|---|---|---|
+| 1 | Serwer i test obciążenia z botami | zrobione, tylko lokalnie |
+| 2 | Bilet z API pokoju, klient na WebSocketach, powrót do meczu, sumy kontrolne | do zrobienia |
+| 3 | Uruchomienie na EC2 | do zrobienia, wymaga zgody właściciela na koszt |
+| 4 | Mecze powyżej 2 graczy | do zrobienia. Mapy mają dziś po dwa miejsca startowe, a zasady wygranej znają dwie strony |
+
+## Podział pracy
+
+```text
+API strony (Lambda, DynamoDB)   konta, pokoje, start meczu
+        | bilet na jedno miejsce, podpisany wspólnym kluczem
+        v
+serwer meczu                    kolejność rozkazów, tempo, powroty
+        |
+        v
+klienci                         każdy liczy ten sam mecz
+```
+
+Serwer nie zna zasad gry i nie czyta rozkazów. Układa je w tury po 0,1 s i wysyła wszystkim to samo. Nie łączy się z bazą. Stan meczu jest w pamięci, więc restart serwera kończy trwające mecze.
+
+## Bilet
+
+`base64url(JSON).base64url(HMAC-SHA256)`. Pola: `v` = 1, `room`, `seat` (od 0), `seats` (1–16), `sub`, `name`, `exp` (sekundy). Klucz `MATCH_TICKET_KEY` ma co najmniej 32 znaki i znają go tylko API oraz serwer meczu. Bilet musi być ważny także przy powrocie, więc `exp` powinien obejmować cały mecz.
+
+## Protokół
+
+Adres `/match`, wiadomości tekstowe JSON, do 2 KB. Pierwsza wiadomość to `join`, najpóźniej po 5 s.
+
+| Klient wysyła | Znaczenie |
+|---|---|
+| `{t:"join", ticket, have}` | `have` to ostatnia policzona tura, 0 na początku |
+| `{t:"cmd", id, c}` | Rozkaz. `id` rośnie od 1. Powtórzony `id` liczy się raz |
+| `{t:"ack", n}` | Policzona tura |
+| `{t:"hash", n, h}` | Suma kontrolna stanu po turze `n`, zastępuje `ack` |
+| `{t:"chat", text}`, `{t:"leave"}` | Czat, wyjście |
+
+| Serwer wysyła | Znaczenie |
+|---|---|
+| `{t:"welcome", seat, names, turn, lastId, running, wait}` | Po wejściu. Klient ponawia rozkazy z `id` większym niż `lastId` |
+| `{t:"log", to, turns}` | Zaległe tury. Tury, których nie ma na liście, są puste |
+| `{t:"turn", n, c}` | Tura. `c` to lista `[miejsce, id, rozkaz]`, brak `c` to pusta tura |
+| `{t:"wait", seats}` | Mecz czeka na te miejsca. Pusta lista: gra dalej |
+| `{t:"desync", n, hashes}` | Stany graczy się różnią |
+| `{t:"chat", seat, text}` | Czat |
+
+Rozkaz `!left` z `id` 0 pochodzi od serwera: gracz odszedł. Przychodzi w turze, więc wszyscy widzą to w tej samej chwili meczu.
+
+| Kod zamknięcia | Znaczenie |
+|---|---|
+| 4000 | Wyjście albo koniec meczu |
+| 4001 | To samo konto połączyło się ponownie |
+| 4002, 4003 | Brak `join` na czas, zły bilet |
+| 4004 | Nie można wejść: `over`, `seat`, `left`, `lost` |
+| 1008, 1009 | Błędna, zbyt częsta albo za duża wiadomość |
+| 1012, 1013 | Restart serwera, brak miejsca |
+
+## Zasady
+
+- Start, gdy wszyscy wejdą. Po 60 s nieobecni odpadają.
+- Zerwane połączenie: mecz czeka 45 s, potem gracz odpada.
+- Gracz spóźniony o ponad 30 tur zatrzymuje mecz, a po 60 s odpada.
+- Mecz trwa najwyżej 3 godziny. Serwer przyjmuje 200 pokoi (`MATCH_MAX_ROOMS`).
+
+## Testy
+
+```bash
+cd apps/match
+npm ci
+npm test
+node load.js 50 8 25   # pokoje, gracze w pokoju, sekundy
+```
+
+Test obciążenia sprawdza, że wszystkie boty w pokoju mają tę samą historię, także po zerwaniu i powrocie. Wyniki z komputera dewelopera nie mówią, ile udźwignie mały serwer EC2. Test trzeba powtórzyć na nim przed otwarciem dla graczy.

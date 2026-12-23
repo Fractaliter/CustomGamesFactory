@@ -18,6 +18,13 @@ jobs:
         run: npm install --omit=dev
       - name: Check map offering rules
         run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/api/my-maps.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js apps/web/client.test.js packages/pack-schema/validate-pack.test.js
+      - name: Check the match server
+        working-directory: apps/match
+        run: |
+          npm ci
+          npm test
+          node load.js 10 8 6
+          docker build -t cgf-match .
       - name: Check pack schema 2 contract
         run: python3 packages/pack-schema/test_validate_pack.py
       - name: Build and start the local site
