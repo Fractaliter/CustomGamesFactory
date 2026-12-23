@@ -1,6 +1,8 @@
 // The site with player maps on this computer: real API code, real agent and simulation, pretend AWS and login.
 //   node tools/local-agent/server.js            your own Claude API key, real cost
 //   node tools/local-agent/server.js --pretend  a scripted model, any key like sk-ant-test-test-test-test-test
+//   node tools/local-agent/server.js --models   only 3D models in /admin and /resources, without .NET and CGFClient
+// Models: with --pretend Tripo is pretend too. Without it the key from /admin#keys is real, lives in memory, and Tripo takes credits.
 // Needs apps/api/node_modules, the .NET SDK 9 and the CGFClient repo (CGF_CLIENT or a sibling folder).
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -13,6 +15,7 @@ const ROOT = path.join(__dirname, "../..");
 const WEB = path.join(ROOT, "apps/web");
 const PORT = Number(process.env.PORT || 8090);
 const PRETEND = process.argv.includes("--pretend");
+const ONLY_MODELS = process.argv.includes("--models");
 const SAVE = path.join(__dirname, PRETEND ? "data-pretend" : "data");
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
@@ -22,6 +25,8 @@ const TYPES = {
 process.env.UPLOADS_BUCKET = "local";
 const { handleMyMaps } = require("../../apps/api/my-maps");
 const { handleJob, runSim } = require("../../apps/agent/worker");
+const { handleAdminModels, handleShelf } = require("../../apps/api/models");
+const { handleJob: handleModelJob } = require("../../apps/models/worker");
 
 function findClient() {
   const near = path.join(ROOT, "../CGFClient");
@@ -44,7 +49,7 @@ function load() {
 
 function save(items, objects) {
   fs.mkdirSync(SAVE, { recursive: true });
-  const kept = [...items.values()].filter((item) => item.sk.startsWith("MYMAP#"));
+  const kept = [...items.values()].filter((item) => /^(MYMAP|MODEL)#/.test(item.sk));
   fs.writeFileSync(path.join(SAVE, "table.json"), JSON.stringify(kept));
   fs.writeFileSync(path.join(SAVE, "files.json"), JSON.stringify(Object.fromEntries([...objects].map(([key, value]) => [key, value.toString("base64")]))));
 }
@@ -89,6 +94,29 @@ function pretendModel(client) {
   });
 }
 
+// Answers like Tripo: the task takes four looks. A description with "zepsuj" fails.
+function pretendTripo() {
+  const tasks = new Map();
+  const server = http.createServer(async (request, response) => {
+    const here = "http://127.0.0.1:" + server.address().port;
+    if (request.url === "/model.glb") return response.end(fs.readFileSync(path.join(WEB, "models/bonebeast.glb")));
+    if (request.url === "/preview.png") return response.end(fs.readFileSync(path.join(WEB, "sprites/tower-defense/kamienna.png")));
+    if (request.url === "/account/balance") return json(response, 200, { code: 0, data: { balance: 600, frozen: 0 } });
+    if (request.method === "POST") {
+      const id = "task-" + (tasks.size + 1);
+      tasks.set(id, { looks: 0, bad: /zepsuj/i.test(JSON.parse(await readBody(request)).prompt) });
+      return json(response, 200, { code: 0, data: { task_id: id } });
+    }
+    const task = tasks.get(request.url.split("/").pop());
+    if (!task) return json(response, 400, { code: 2006, status: "error" });
+    task.looks += 1;
+    if (task.looks < 4) return json(response, 200, { code: 0, data: { status: "running", progress: task.looks * 25 } });
+    if (task.bad) return json(response, 200, { code: 0, data: { status: "failed", error_code: 1 } });
+    return json(response, 200, { code: 0, data: { status: "success", progress: 100, credits_consumed: 40, output: { model_url: here + "/model.glb", rendered_image_url: here + "/preview.png" } } });
+  });
+  return server;
+}
+
 // Two pretend accounts, so it is easy to check that one does not see the maps of the other.
 function login(url, response) {
   const back = new URL(url.searchParams.get("redirect_uri") || "/callback", "http://localhost:" + PORT);
@@ -111,13 +139,13 @@ function claimsOf(request) {
 }
 
 async function main() {
-  const client = findClient();
+  const client = ONLY_MODELS ? "" : findClient();
   const bin = path.join(os.tmpdir(), "cgf-local-agent");
-  console.log("Kompiluję cgf-sim z " + client);
-  execFileSync("dotnet", ["build", path.join(client, "tools/sim/CgfSim.csproj"), "-c", "Release", "-nologo", "-v", "q", "-o", path.join(bin, "bin"),
+  if (client) console.log("Kompiluję cgf-sim z " + client);
+  if (client) execFileSync("dotnet", ["build", path.join(client, "tools/sim/CgfSim.csproj"), "-c", "Release", "-nologo", "-v", "q", "-o", path.join(bin, "bin"),
     "-p:BaseIntermediateOutputPath=" + path.join(bin, "obj").replace(/\\/g, "/") + "/"], { stdio: ["ignore", "ignore", "inherit"] });
   const extraEnv = {};
-  if (PRETEND) {
+  if (PRETEND && client) {
     const model = pretendModel(client);
     await new Promise((resolve) => model.listen(0, "127.0.0.1", resolve));
     extraEnv.CGF_AGENT_URL = "http://127.0.0.1:" + model.address().port;
@@ -134,6 +162,36 @@ async function main() {
     run: (folder, item, key) => runSim(command, template, folder, item, key, extraEnv),
     log: (text) => console.log(text),
   };
+
+  let tripoKey = "";
+  const modelDeps = {
+    ddb: deps.ddb, table: "local", bucket: "local", s3: deps.s3, log: deps.log,
+    key: async () => tripoKey,
+    link: async (key) => "/local-file/" + key,
+    queue: async (job, seconds) => {
+      setTimeout(() => handleModelJob(job, modelDeps).then(() => save(items, objects), (error) => console.error("models: " + error.name)), (PRETEND ? 1 : seconds || 0) * 1000);
+    },
+  };
+  if (PRETEND) {
+    const tripo = pretendTripo();
+    await new Promise((resolve) => tripo.listen(0, "127.0.0.1", resolve));
+    modelDeps.url = "http://127.0.0.1:" + tripo.address().port;
+    modelDeps.allowHttp = true;
+  }
+
+  // Here alicja is the admin. In AWS requireAdmin asks Cognito for the group and MFA.
+  async function modelsApi(request, url) {
+    const claims = claimsOf(request);
+    const text = await readBody(request);
+    const body = text ? JSON.parse(text) : {};
+    if (url.pathname === "/api/models") return handleShelf(request.method, url.pathname, deps.ddb, "local", claims, modelDeps);
+    if (!claims || claims.sub !== "alicja") throw Object.assign(new Error("Ta strona jest tylko dla administratora."), { status: 401 });
+    if (url.pathname === "/api/admin/keys") {
+      if (request.method === "POST" && body.name === "tripo") tripoKey = String(body.value || "").trim();
+      return { keys: { tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false } } };
+    }
+    return handleAdminModels(request.method, url.pathname, deps.ddb, "local", claims.sub, body, async () => {}, modelDeps);
+  }
 
   const site = http.createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost:" + PORT);
@@ -157,6 +215,13 @@ async function main() {
         const token = [part({ alg: "none" }), part({ sub: name, email: name + "@localhost", exp: Math.floor(Date.now() / 1000) + 86400 }), "x"].join(".");
         return json(response, 200, { id_token: token, access_token: token, expires_in: 86400 });
       }
+      if (url.pathname.startsWith("/local-file/models/")) {
+        const bytes = objects.get(url.pathname.slice("/local-file/".length));
+        response.writeHead(bytes ? 200 : 404);
+        return response.end(bytes);
+      }
+      if (/^\/api\/(models$|admin\/(models|keys))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
+      if (url.pathname === "/api/maps") return json(response, 200, { maps: [] });
       if (url.pathname.startsWith("/api/")) {
         if (!/^\/api\/(agent|my-maps)/.test(url.pathname)) return json(response, 404, { error: "Lokalnie działają tylko mapy graczy." });
         const text = await readBody(request);
@@ -174,7 +239,7 @@ async function main() {
       return json(response, error.status || 500, { error: error.status ? error.message : "Błąd serwera." });
     }
   });
-  site.listen(PORT, "127.0.0.1", () => console.log("Gotowe: http://localhost:" + PORT + "/my-maps" + (PRETEND ? " (udawany model)" : " (prawdziwy model, płaci twój klucz)")));
+  site.listen(PORT, "127.0.0.1", () => console.log("Gotowe: http://localhost:" + PORT + (ONLY_MODELS ? "/admin#models" : "/my-maps") + (PRETEND ? " (udawany model)" : " (prawdziwy model, płaci twój klucz)")));
 }
 
 main().catch((error) => {

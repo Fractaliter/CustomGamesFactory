@@ -47,6 +47,27 @@ Próba Unreal jest przed pojedynkami, żeby nie pisać walki dwa razy. Skrypty s
 
 Kolejność generatora: Tower Defense, Dwa obozy, RTS. Tower Defense jest pierwszy, bo najłatwiej go ocenić: bot przechodzi fale albo nie.
 
+## Od modelu do własnej gry
+
+Kierunek właściciela z 23 grudnia 2026. Fabryka zarabia na kredytach: najpierw za modele 3D, potem za gry z opisu.
+
+| Krok | Co powstaje | Brama do następnego |
+|------|-------------|---------------------|
+| A. Modele administratora | Klucz Tripo fabryki, opis → model → nasza chmura → oficjalna półka | Administrator zrobił model i jest on na półce |
+| B. Kredyty | Księga, kredyty testowe, potem płatności | Doładowanie i zwrot za nieudany model zgadzają się co do kredytu |
+| C. Modele graczy | Generowanie za kredyty, własne zasoby, publikacja dla innych | Obca osoba płaci, dostaje model i publikuje go |
+| D. Gra z opisu, administrator | Agent pyta o zasady i zasoby z półki, pisze skrypt, składa i testuje paczkę | Nowy tryb z opisu działa w 1v1 bez zmiany klienta |
+| E. Gra z opisu, gracze | To samo za kredyty | Koszt gry i marża są znane |
+| F. Gra samodzielna | Agent wydziela gotową mapę jako projekt z kodem do pobrania, Unity albo Unreal | Pobrany projekt buduje się i działa bez fabryki |
+
+Projekt kroków A–C: `docs/modele-3d.md`. Krok D wymaga skryptów z etapu 2, a modele z Tripo szkieletu i animacji.
+
+**Przykład kroku D:** „stwórz moją wersję mapy Legion TD”. Agent odtwarza rodzaj gry (kupujesz jednostki, walczą z falami, wysyłasz potwory przeciwnikowi), pokazuje plan zasad, pyta, których modeli z półki użyć, i składa grę. Nazwa, postacie i grafika są własne. Cudzych plików i znaków nie kopiujemy.
+
+**Krok F, założenia:** eksport jest przewidywalny, gdy zasady gry są w danych i skrypcie, a nie w kliencie. Eksport do Unity to szablon projektu z naszym silnikiem gry i paczką mapy. Do Unreal wymaga drugiego klienta, więc czeka na etap 3. Przed startem trzeba ustalić licencję na nasz kod w pobranym projekcie, prawa do użytych modeli innych graczy oraz to, czy projekt ma multiplayer bez naszych serwerów.
+
+**Baza skryptów, propozycja do potwierdzenia:** zacząć od silnika Oblężenia zamiast Tower Defense. Liczy na liczbach całkowitych, więc łatwiej o zgodny mecz na dwóch komputerach.
+
 ## Etap 2. Skrypty i tryby graczy
 
 ### Trzy poziomy tworzenia

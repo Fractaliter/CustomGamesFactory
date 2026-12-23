@@ -5,6 +5,7 @@
     ["overview", "Przegląd"],
     ["users", "Użytkownicy"],
     ["maps", "Mapy"],
+    ["models", "Modele"],
     ["rooms", "Pokoje"],
     ["keys", "Klucze"],
     ["audit", "Dziennik"],
@@ -93,7 +94,9 @@
       shell.append(nav, main);
       root.append(shell);
 
-      let view = "overview";
+      let view = MENU.some(([id]) => "#" + id === window.location.hash) ? window.location.hash.slice(1) : "overview";
+      let viewer = null;
+      let timer = 0;
       MENU.forEach(([id, label]) => {
         const item = button(label, () => {
           view = id;
@@ -149,7 +152,14 @@
         }
       }
 
+      function leave() {
+        clearTimeout(timer);
+        if (viewer) viewer.dispose();
+        viewer = null;
+      }
+
       async function load() {
+        leave();
         paintNav();
         notice("Wczytuję…");
         try {
@@ -162,6 +172,9 @@
           } else if (view === "maps") {
             const data = await api("/admin/maps");
             renderMaps(data.maps || []);
+          } else if (view === "models") {
+            const data = await api("/admin/models");
+            renderModels(data);
           } else if (view === "rooms") {
             const data = await api("/admin/rooms");
             renderRooms(data.rooms || []);
@@ -256,6 +269,191 @@
         });
         table.append(body);
         main.append(table);
+      }
+
+      // The list is painted again while something is being made, so the form keeps its text apart from it.
+      function renderModels(first) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Modele 3D"));
+        main.append(el("p", "muted", "Opis idzie do Tripo na kluczu fabryki. Gotowy model zostaje w naszej chmurze, a na oficjalną półkę trafia dopiero po publikacji."));
+
+        const connection = el("div", "admin-key");
+        const state = el("span", "muted", "");
+        const check = button("Sprawdź połączenie z Tripo", () => act(async () => {
+          paintCheck((await api("/admin/models/check", { method: "POST", body: {} })).check);
+          schedule(2000);
+        }));
+        connection.append(check, state);
+
+        const form = el("form", "admin-model-form");
+        const prompt = document.createElement("textarea");
+        prompt.placeholder = "Opisz model, np. kamienny golem z mchem na ramionach, stoi prosto, ręce lekko odsunięte";
+        prompt.maxLength = 1024;
+        prompt.rows = 4;
+        prompt.required = true;
+        prompt.setAttribute("aria-label", "Opis modelu");
+        const name = document.createElement("input");
+        name.placeholder = "Nazwa (opcjonalna)";
+        name.maxLength = 48;
+        name.setAttribute("aria-label", "Nazwa modelu");
+        const faces = document.createElement("select");
+        faces.setAttribute("aria-label", "Szczegółowość");
+        [["20000", "do 20 000 trójkątów (bohater, boss)"], ["10000", "do 10 000 (jednostka)"], ["5000", "do 5 000 (tłum, ozdoba)"]].forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          faces.append(option);
+        });
+        const send = el("button", "primary", "Wygeneruj");
+        send.type = "submit";
+        form.append(prompt, name, faces, send, el("p", "muted", "Według cennika Tripo z grudnia 2026 jeden model kosztuje około 40 kredytów Tripo."));
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          send.disabled = true;
+          act(async () => {
+            await api("/admin/models", { method: "POST", body: { prompt: prompt.value, name: name.value, faces: Number(faces.value) } });
+            prompt.value = "";
+            name.value = "";
+            await refresh();
+          }).finally(() => { send.disabled = false; });
+        });
+
+        const problem = el("p", "error", "");
+        const detail = el("div", "admin-model-detail");
+        const list = el("div", "admin-models");
+        main.append(connection, form, problem, detail, list);
+        let opened = "";
+        const cards = new Map();
+
+        async function act(work) {
+          problem.textContent = "";
+          try {
+            await work();
+          } catch (error) {
+            problem.textContent = error.message;
+          }
+        }
+
+        function schedule(delay) {
+          clearTimeout(timer);
+          timer = setTimeout(async () => {
+            if (!main.contains(list)) return;
+            try {
+              await refresh();
+            } catch (error) {
+              problem.textContent = error.message;
+              schedule(15000);
+            }
+          }, delay);
+        }
+
+        function paintCheck(item) {
+          state.className = item && item.error ? "error" : "muted";
+          state.textContent = !item ? "Nie sprawdzano" : item.waiting ? "Sprawdzam…"
+            : item.ok ? "Działa. Saldo: " + item.balance + " kredytów Tripo (" + new Date(item.at).toLocaleString("pl-PL") + ")"
+              : item.error || "Brak odpowiedzi. Spróbuj ponownie.";
+        }
+
+        async function refresh() {
+          const data = await api("/admin/models");
+          if (main.contains(list)) paint(data);
+        }
+
+        function paint(data) {
+          paintCheck(data.check);
+          const ids = new Set(data.models.map((model) => model.id));
+          Array.from(cards.keys()).filter((id) => !ids.has(id)).forEach((id) => {
+            cards.get(id).node.remove();
+            cards.delete(id);
+          });
+          data.models.forEach((model, index) => {
+            // Links to pictures change with every answer, so only a real change paints a card again.
+            const mark = JSON.stringify({ ...model, previewUrl: "" });
+            const old = cards.get(model.id);
+            if (!old || old.mark !== mark) {
+              const node = modelCard(model);
+              if (old) old.node.replaceWith(node);
+              cards.set(model.id, { mark, node });
+            }
+            const { node } = cards.get(model.id);
+            if (list.children[index] !== node) list.insertBefore(node, list.children[index] || null);
+          });
+          if (data.models.some((model) => model.status === "working") || (data.check && data.check.waiting)) schedule(4000);
+        }
+
+        function modelCard(model) {
+          const card = el("article", "admin-model");
+          if (model.previewUrl) {
+            const image = document.createElement("img");
+            image.src = model.previewUrl;
+            image.alt = model.name;
+            card.append(image);
+          }
+          card.append(el("strong", "", model.name));
+          const about = el("p", "muted", model.prompt);
+          about.title = model.prompt;
+          card.append(about);
+          const post = (action) => act(async () => {
+            await api("/admin/models/" + encodeURIComponent(model.id) + "/" + action, { method: "POST", body: {} });
+            await refresh();
+          });
+          if (model.status === "working") {
+            const bar = document.createElement("progress");
+            bar.max = 100;
+            bar.value = model.progress;
+            card.append(bar, el("span", "muted", "Powstaje… " + model.progress + "%"));
+            return card;
+          }
+          const actions = el("div", "admin-model-actions");
+          if (model.status === "error") {
+            card.append(el("span", "error", model.error));
+            actions.append(button(model.paidRetry ? "Ponów (nowe zlecenie)" : "Ponów bez opłaty", () => post("retry"), true));
+          } else {
+            card.append(el("span", "muted", (model.bytes / 1048576).toFixed(1).replace(".", ",") + " MB · " + model.credits + " kredytów Tripo" + (model.listed ? " · na półce" : "")));
+            actions.append(button("Obejrzyj", () => act(() => show(model.id))));
+            actions.append(button(model.listed ? "Zdejmij z półki" : "Na półkę fabryki", () => post(model.listed ? "unpublish" : "publish"), !model.listed));
+          }
+          if (!model.listed) {
+            actions.append(button("Usuń", () => {
+              if (!window.confirm("Usunąć model „" + model.name + "”? Pliku nie da się odzyskać.")) return;
+              if (opened === model.id) closeDetail();
+              post("delete");
+            }));
+          }
+          card.append(actions);
+          return card;
+        }
+
+        function closeDetail() {
+          opened = "";
+          if (viewer) viewer.dispose();
+          viewer = null;
+          detail.replaceChildren();
+        }
+
+        async function show(id) {
+          closeDetail();
+          opened = id;
+          const { model } = await api("/admin/models/" + encodeURIComponent(id));
+          const module = await import("/resources-viewer.js");
+          if (opened !== id || !main.contains(detail)) return;
+          const canvas = document.createElement("canvas");
+          canvas.className = "resources-canvas";
+          canvas.setAttribute("aria-label", "Podgląd modelu " + model.name);
+          const status = el("p", "muted", "Wczytuję model…");
+          detail.append(el("h2", "", model.name), canvas, status, button("Zamknij podgląd", closeDetail));
+          detail.scrollIntoView({ block: "start" });
+          viewer = module.mountViewer(canvas, model.fileUrl);
+          try {
+            await viewer.ready;
+            status.textContent = "Przeciągnij, żeby obrócić. Kółko przybliża.";
+          } catch {
+            status.className = "error";
+            status.textContent = "Nie udało się wczytać modelu.";
+          }
+        }
+
+        paint(first);
       }
 
       function renderRooms(rooms) {

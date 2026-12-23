@@ -72,6 +72,8 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 | 17 | Próba Unreal idzie przed pojedynkami 3D. Po niej zapada wybór silnika dla gier 3D. Strategie zostają w Unity. |
 | 18 | Wyścigi są dodatkiem po pojedynkach, nie celem. Nie blokują RPG. |
 | 19 | Gracz podłącza agenta własnym kluczem API i sam płaci dostawcy. Klucz leży u nas zaszyfrowany, przypisany do konta, i nikt nie odczyta go przez stronę. Agent działa w naszej chmurze i robi mapę jako prywatny szkic z podglądem i dalszą rozmową. Autor testuje szkic w kliencie i publikuje, wtedy inni widzą mapę, pobierają paczkę i na niej grają. Zmiana z 23 grudnia 2026: zastępuje kilka darmowych generowań dziennie na nasz koszt. Projekt: `docs/mapy-graczy.md`. |
+| 20 | Fabryka zarabia na kredytach z przedpłatą: najpierw za modele 3D z opisu, potem za gry z opisu. Pierwszy krok to generator dla administratora na kluczu Tripo fabryki, z oficjalną półką. Zob. `docs/modele-3d.md`. |
+| 21 | Docelowo gotową mapę można wydzielić jako samodzielną grę: agent przygotowuje projekt z kodem do pobrania, Unity albo Unreal. To ostatni krok, po skryptach i grach z opisu. Zob. `docs/plan-dlugoterminowy.md`. |
 
 ## Funkcje
 

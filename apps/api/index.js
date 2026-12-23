@@ -14,6 +14,7 @@ const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
 const { handleMyMaps, markPlayed } = require("./my-maps");
+const { handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
@@ -59,6 +60,8 @@ exports.handler = async (event) => {
       const resourcesReply = await handleResources(event, ddb, TABLE, claims, body, reply);
       if (resourcesReply) return resourcesReply;
     }
+
+    if (path === "/api/models") return reply(200, await handleShelf(method, path, ddb, TABLE, claims));
 
     if (path.startsWith("/api/agent") || path.startsWith("/api/my-maps")) {
       const author = claims && claims.sub ? (await identity(claims)).name : "";
