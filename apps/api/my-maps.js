@@ -1,6 +1,6 @@
 // Player maps made by the agent on the player's own API key. Design: docs/mapy-graczy.md
 const crypto = require("crypto");
-const { S3Client, GetObjectCommand, ListObjectsV2Command, DeleteObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, GetObjectCommand, ListObjectsV2Command, DeleteObjectCommand, CopyObjectCommand } = require("@aws-sdk/client-s3");
 const { KMSClient, EncryptCommand } = require("@aws-sdk/client-kms");
 const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 const { GetCommand, PutCommand, DeleteCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
@@ -12,6 +12,8 @@ const MAX_ENTRIES = 300;
 const STEP_MS = 20 * 60 * 1000;
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"];
+const MAX_PUBLISHED_A_DAY = 3;
+const PACKS_URL = "https://dcebka9tigz8y.cloudfront.net";
 const KEY_FORMAT = /^sk-ant-[A-Za-z0-9_-]{20,200}$/;
 
 const defaultS3 = new S3Client({});
@@ -38,6 +40,9 @@ function fail(status, message) {
 
 const owner = (sub) => "USER#" + sub;
 const mapSk = (id) => "MYMAP#" + id;
+// Which version the author has played and which one is public. The worker rewrites the map record, so this stays apart.
+const pubSk = (id) => "MYPUB#" + id;
+const testId = (id) => id + "-test";
 const KEY_SK = "AGENTKEY";
 const LOCK_SK = "AGENTLOCK";
 const draftPrefix = (sub, id) => "drafts/" + sub + "/" + id + "/";
@@ -65,20 +70,30 @@ async function deletePrefix(s3, prefix) {
   }
 }
 
-async function ownMaps(ddb, table, sub) {
+async function ownItems(ddb, table, sub, prefix) {
   const items = [];
   let from;
   do {
     const page = await ddb.send(new QueryCommand({
       TableName: table,
       KeyConditionExpression: "pk = :pk AND begins_with(sk, :sk)",
-      ExpressionAttributeValues: { ":pk": owner(sub), ":sk": "MYMAP#" },
+      ExpressionAttributeValues: { ":pk": owner(sub), ":sk": prefix },
       ExclusiveStartKey: from,
     }));
     items.push(...(page.Items || []));
     from = page.LastEvaluatedKey;
   } while (from);
-  return items.sort((a, b) => b.createdAt - a.createdAt);
+  return items;
+}
+
+async function ownMaps(ddb, table, sub) {
+  return (await ownItems(ddb, table, sub, "MYMAP#")).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+async function listMaps(ddb, table, sub) {
+  const [maps, states] = await Promise.all([ownMaps(ddb, table, sub), ownItems(ddb, table, sub, "MYPUB#")]);
+  const byId = new Map(states.map((state) => [state.sk.slice("MYPUB#".length), state]));
+  return maps.map((item) => publicMap(item, byId.get(item.id)));
 }
 
 async function readOwned(ddb, table, sub, id) {
@@ -91,7 +106,7 @@ function interrupted(item) {
   return item.status === "working" && item.updatedAt + STEP_MS < Date.now();
 }
 
-function publicMap(item) {
+function publicMap(item, state) {
   const stopped = interrupted(item);
   return {
     id: item.id,
@@ -109,6 +124,9 @@ function publicMap(item) {
     seconds: item.seconds || 0,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
+    // Version numbers, 0 when there is none.
+    played: state && state.test && state.test.played ? state.test.version : 0,
+    published: state && state.live ? state.live.version : 0,
   };
 }
 
@@ -226,7 +244,7 @@ async function openMap(ddb, table, sub, id, deps) {
   // The rest of the saved talk (messages to the model) stays on the server.
   const log = talk.log.map((entry) => ({ who: entry.who, text: entry.text, version: entry.version, usd: entry.usd, seconds: entry.seconds }));
   if (item.pending) log.push({ who: "player", text: item.pending, version: item.version });
-  return { map: publicMap(item), log };
+  return { map: publicMap(item, await getItem(ddb, table, sub, pubSk(id))), log };
 }
 
 async function previewMap(ddb, table, sub, id, deps) {
@@ -258,10 +276,106 @@ async function previewMap(ddb, table, sub, id, deps) {
   };
 }
 
+// Clients download a pack by its hash. A tested draft lies there too, but nobody else gets the address.
+async function copyPack(s3, sub, item) {
+  const folder = draftPrefix(sub, item.id) + "versions/" + item.version + "/";
+  const manifest = await readJson(s3, folder + "manifest.json");
+  if (!/^[0-9a-f]{64}$/.test(manifest.hash || "")) fail(500, "Paczka tej wersji jest uszkodzona.");
+  const page = await s3.send(new ListObjectsV2Command({ Bucket: process.env.UPLOADS_BUCKET, Prefix: folder }));
+  await Promise.all((page.Contents || []).map(({ Key }) => s3.send(new CopyObjectCommand({
+    Bucket: process.env.PACKS_BUCKET,
+    Key: manifest.hash + "/" + Key.slice(folder.length),
+    CopySource: process.env.UPLOADS_BUCKET + "/" + Key.split("/").map(encodeURIComponent).join("/"),
+    MetadataDirective: "REPLACE",
+    TaggingDirective: "REPLACE",
+    ContentType: Key.endsWith(".png") ? "image/png" : Key.endsWith(".json") ? "application/json" : "application/octet-stream",
+    CacheControl: "public, max-age=31536000, immutable",
+  }))));
+  return manifest;
+}
+
+function mapRecord(item, manifest, sub, author, id) {
+  return {
+    pk: "MAP#" + id, sk: "META", id, ownerSub: sub, author, official: false, listed: false,
+    name: String(item.name || manifest.displayName).slice(0, 40),
+    view: manifest.view, kind: manifest.kind, players: manifest.players, hash: manifest.hash, bytes: manifest.bytes,
+    previewUrl: PACKS_URL + "/" + manifest.hash + "/preview.png", fileName: "manifest.json",
+    version: item.version, usd: item.usd || 0, seconds: item.seconds || 0, createdAt: Date.now(),
+  };
+}
+
+// The author gets a private map, on which only they can open a room.
+async function testMap(ddb, table, sub, id, author, deps) {
+  const item = await readOwned(ddb, table, sub, id);
+  if (!item.version) fail(400, "Ta mapa nie ma jeszcze wersji.");
+  const manifest = await copyPack(deps.s3, sub, item);
+  const record = mapRecord(item, manifest, sub, author, testId(id));
+  await ddb.send(new PutCommand({ TableName: table, Item: record }));
+  const state = (await getItem(ddb, table, sub, pubSk(id))) || { pk: owner(sub), sk: pubSk(id) };
+  const played = Boolean(state.test && state.test.hash === manifest.hash && state.test.played);
+  state.test = { version: item.version, hash: manifest.hash, played };
+  await ddb.send(new PutCommand({ TableName: table, Item: state }));
+  return { id: record.id, name: record.name, players: record.players, hash: record.hash };
+}
+
+// Called when the author starts a match on the private map.
+async function markPlayed(ddb, table, sub, mapId, hash) {
+  const state = await getItem(ddb, table, sub, pubSk(mapId.slice(0, -"-test".length)));
+  if (!state || !state.test || state.test.hash !== hash || state.test.played) return;
+  state.test.played = true;
+  await ddb.send(new PutCommand({ TableName: table, Item: state }));
+}
+
+// The pack was checked by the validator and the bot when the agent made it, and nobody can change a draft since then.
+async function publishMap(ddb, table, sub, id, author, deps) {
+  const item = await readOwned(ddb, table, sub, id);
+  const state = await getItem(ddb, table, sub, pubSk(id));
+  if (!item.version || !state || !state.test || !state.test.played || state.test.version !== item.version) {
+    fail(400, "Najpierw zagraj tę wersję w kliencie.");
+  }
+  if (state.live && state.live.hash === state.test.hash) fail(400, "Ta wersja jest już opublikowana.");
+  const day = new Date().toISOString().slice(0, 10);
+  const count = await getItem(ddb, table, sub, "PUBLISHED");
+  const today = count && count.day === day ? count.count : 0;
+  if (today >= MAX_PUBLISHED_A_DAY) fail(400, "Dziś opublikowałeś już " + MAX_PUBLISHED_A_DAY + " wersje. Spróbuj jutro.");
+  const manifest = await copyPack(deps.s3, sub, item);
+  const at = Date.now();
+  await ddb.send(new PutCommand({
+    TableName: table,
+    Item: { ...mapRecord(item, manifest, sub, author, id), listed: true, gsi1pk: "PLAYERMAPS", gsi1sk: String(at).padStart(16, "0") + "#" + id },
+  }));
+  state.live = { version: item.version, hash: manifest.hash, at };
+  await ddb.send(new PutCommand({ TableName: table, Item: state }));
+  await ddb.send(new PutCommand({ TableName: table, Item: { pk: owner(sub), sk: "PUBLISHED", day, count: today + 1 } }));
+  return publicMap(item, state);
+}
+
+async function removeRecord(ddb, table, id) {
+  await ddb.send(new DeleteCommand({ TableName: table, Key: { pk: "MAP#" + id, sk: "META" } }));
+}
+
+async function unpublishMap(ddb, table, sub, id) {
+  const item = await readOwned(ddb, table, sub, id);
+  const state = await getItem(ddb, table, sub, pubSk(id));
+  await removeRecord(ddb, table, id);
+  if (state) {
+    delete state.live;
+    await ddb.send(new PutCommand({ TableName: table, Item: state }));
+  }
+  return publicMap(item, state);
+}
+
+async function forgetMap(ddb, table, sub, id) {
+  await removeRecord(ddb, table, id);
+  await removeRecord(ddb, table, testId(id));
+  await deleteItem(ddb, table, sub, pubSk(id));
+  await deleteItem(ddb, table, sub, mapSk(id));
+}
+
 async function deleteMap(ddb, table, sub, id, deps) {
   const item = await readOwned(ddb, table, sub, id);
   if (publicMap(item).status === "working") fail(409, "Agent jeszcze pracuje. Poczekaj, aż skończy.");
-  await deleteItem(ddb, table, sub, item.sk);
+  await forgetMap(ddb, table, sub, id);
   await deletePrefix(deps.s3, draftPrefix(sub, id));
   return { deleted: true };
 }
@@ -270,14 +384,15 @@ async function deleteMap(ddb, table, sub, id, deps) {
 async function releaseMyMaps(ddb, table, sub, s3) {
   await deleteItem(ddb, table, sub, KEY_SK);
   await deleteItem(ddb, table, sub, LOCK_SK);
+  await deleteItem(ddb, table, sub, "PUBLISHED");
   const items = await ownMaps(ddb, table, sub);
   for (const item of items) {
-    await deleteItem(ddb, table, sub, item.sk);
+    await forgetMap(ddb, table, sub, item.id);
     await deletePrefix(s3 || defaultS3, draftPrefix(sub, item.id));
   }
 }
 
-async function handleMyMaps(event, ddb, table, claims, body, reply, injected) {
+async function handleMyMaps(event, ddb, table, claims, body, reply, author, injected) {
   const method = event.requestContext?.http?.method || "GET";
   const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
   if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
@@ -293,18 +408,21 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, injected) {
     await deleteItem(ddb, table, sub, KEY_SK);
     return reply(200, { key: publicKey(null) });
   }
-  if (method === "GET" && path === "/api/my-maps") return reply(200, { maps: (await ownMaps(ddb, table, sub)).map(publicMap) });
+  if (method === "GET" && path === "/api/my-maps") return reply(200, { maps: await listMaps(ddb, table, sub) });
   if (method === "POST" && path === "/api/my-maps") return reply(200, { map: await createMap(ddb, table, sub, body, deps) });
 
-  const match = path.match(/^\/api\/my-maps\/([^/]+)(?:\/(messages|preview|delete))?$/);
+  const match = path.match(/^\/api\/my-maps\/([^/]+)(?:\/(messages|preview|delete|test|publish|unpublish))?$/);
   if (match) {
     const id = decodeURIComponent(match[1]);
     if (method === "GET" && !match[2]) return reply(200, await openMap(ddb, table, sub, id, deps));
     if (method === "GET" && match[2] === "preview") return reply(200, await previewMap(ddb, table, sub, id, deps));
     if (method === "POST" && match[2] === "messages") return reply(200, { map: await sayMap(ddb, table, sub, id, body, deps) });
+    if (method === "POST" && match[2] === "test") return reply(200, { map: await testMap(ddb, table, sub, id, author, deps) });
+    if (method === "POST" && match[2] === "publish") return reply(200, { map: await publishMap(ddb, table, sub, id, author, deps) });
+    if (method === "POST" && match[2] === "unpublish") return reply(200, { map: await unpublishMap(ddb, table, sub, id) });
     if (method === "POST" && match[2] === "delete") return reply(200, await deleteMap(ddb, table, sub, id, deps));
   }
   return reply(400, { error: "Nieznana ścieżka." });
 }
 
-module.exports = { KEY_SK, LOCK_SK, MODELS, STEP_MS, deletePrefix, draftPrefix, handleMyMaps, mapSk, owner, releaseMyMaps };
+module.exports = { KEY_SK, LOCK_SK, MODELS, STEP_MS, deletePrefix, draftPrefix, handleMyMaps, mapSk, markPlayed, owner, releaseMyMaps };

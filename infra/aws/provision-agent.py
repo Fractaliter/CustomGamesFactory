@@ -25,6 +25,7 @@ ALIAS = "alias/" + NAME
 LOBBY = "customgamesfactory-lobby"
 LOBBY_ROLE = "customgamesfactory-lobby-lambda"
 UPLOADS = f"customgamesfactory-uploads-{ACCOUNT}"
+PACKS = f"customgamesfactory-packs-{ACCOUNT}"
 TABLE_ARN = f"arn:aws:dynamodb:{REGION}:{ACCOUNT}:table/{LOBBY}"
 QUEUE_ARN = f"arn:aws:sqs:{REGION}:{ACCOUNT}:{NAME}"
 QUEUE_URL = f"https://sqs.{REGION}.amazonaws.com/{ACCOUNT}/{NAME}"
@@ -34,6 +35,7 @@ ROUTES = [
     "GET /api/agent/key", "POST /api/agent/key", "POST /api/agent/key/delete",
     "GET /api/my-maps", "POST /api/my-maps", "GET /api/my-maps/{id}",
     "GET /api/my-maps/{id}/preview", "POST /api/my-maps/{id}/messages", "POST /api/my-maps/{id}/delete",
+    "POST /api/my-maps/{id}/test", "POST /api/my-maps/{id}/publish", "POST /api/my-maps/{id}/unpublish",
 ]
 
 
@@ -174,9 +176,10 @@ def connect(key_arn, groups):
         allow(["kms:Encrypt"], key_arn),
         allow(["sqs:SendMessage"], QUEUE_ARN),
         *drafts(["s3:GetObject", "s3:DeleteObject"]),
+        allow(["s3:PutObject"], f"arn:aws:s3:::{PACKS}/*"),
     ])
     current = aws("lambda", "get-function-configuration", "--function-name", LOBBY).get("Environment", {}).get("Variables", {})
-    variables = {**current, "AGENT_KMS_KEY": key_arn, "AGENT_QUEUE_URL": QUEUE_URL, "AGENT_GROUPS": groups}
+    variables = {**current, "AGENT_KMS_KEY": key_arn, "AGENT_QUEUE_URL": QUEUE_URL, "AGENT_GROUPS": groups, "PACKS_BUCKET": PACKS}
     aws("lambda", "update-function-configuration", "--function-name", LOBBY, "--environment", json.dumps({"Variables": variables}))
     aws("lambda", "wait", "function-updated", "--function-name", LOBBY)
     api = json.loads((Path(__file__).parent / "lobby-state.json").read_text(encoding="utf-8"))["apiId"]

@@ -161,7 +161,7 @@ async function main() {
         if (!/^\/api\/(agent|my-maps)/.test(url.pathname)) return json(response, 404, { error: "Lokalnie działają tylko mapy graczy." });
         const text = await readBody(request);
         const event = { requestContext: { http: { method: request.method } }, rawPath: url.pathname };
-        const answer = await handleMyMaps(event, deps.ddb, "local", claimsOf(request), text ? JSON.parse(text) : {}, (status, value) => ({ status, value }), deps);
+        const answer = await handleMyMaps(event, deps.ddb, "local", claimsOf(request), text ? JSON.parse(text) : {}, (status, value) => ({ status, value }), claimsOf(request)?.sub || "", deps);
         if (request.method === "POST") save(items, objects);
         return json(response, answer.status, answer.value);
       }

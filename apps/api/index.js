@@ -8,12 +8,13 @@ const {
 } = require("@aws-sdk/lib-dynamodb");
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
-const { isInactiveMapId, mapIsOffered, lobbyMapIsOffered } = require("./maps");
+const { isInactiveMapId, isPlayerMapId, isTestMapId, mapIsOffered, mapIsPlayable, lobbyMapIsOffered } = require("./maps");
 const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
-const { handleMyMaps } = require("./my-maps");
+const { handleMyMaps, markPlayed } = require("./my-maps");
+const { matchAccess } = require("./ticket");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
@@ -36,7 +37,7 @@ exports.handler = async (event) => {
     const claims = event.requestContext?.authorizer?.jwt?.claims || null;
     const body = parseBody(event);
 
-    if (method === "GET" && path === "/api/maps") return reply(200, { maps: await listMaps() });
+    if (method === "GET" && path === "/api/maps") return reply(200, { maps: event.queryStringParameters?.source === "players" ? await listPlayerMaps() : await listMaps() });
     const mapMatch = path.match(/^\/api\/maps\/([^/]+)$/);
     if (method === "GET" && mapMatch) return reply(200, { map: await readMap(decodeURIComponent(mapMatch[1])) });
     if (method === "GET" && path === "/api/lobbies") return reply(200, { lobbies: await listLobbies() });
@@ -57,7 +58,10 @@ exports.handler = async (event) => {
       if (resourcesReply) return resourcesReply;
     }
 
-    if (path.startsWith("/api/agent") || path.startsWith("/api/my-maps")) return await handleMyMaps(event, ddb, TABLE, claims, body, reply);
+    if (path.startsWith("/api/agent") || path.startsWith("/api/my-maps")) {
+      const author = claims && claims.sub ? (await identity(claims)).name : "";
+      return await handleMyMaps(event, ddb, TABLE, claims, body, reply, author);
+    }
 
     if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
     const user = await identity(claims);
@@ -221,16 +225,28 @@ async function listMaps() {
     .sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
+async function listPlayerMaps() {
+  const result = await ddb.send(new QueryCommand({
+    TableName: TABLE,
+    IndexName: "gsi1",
+    KeyConditionExpression: "gsi1pk = :pk",
+    ExpressionAttributeValues: { ":pk": "PLAYERMAPS" },
+    ScanIndexForward: false,
+    Limit: 100,
+  }));
+  return (result.Items || []).filter((item) => mapIsPlayable(item)).map(publicMap);
+}
+
 async function readMap(id) {
   const item = await getItem("MAP#" + id, "META");
-  if (!mapIsOffered(item)) fail(400, "Nie ma takiej mapy.");
+  if (isTestMapId(id) || !mapIsPlayable(item)) fail(400, "Nie ma takiej mapy.");
   return publicMap(item);
 }
 
-async function requireOfferedMap(mapId) {
-  if (isInactiveMapId(mapId)) fail(400, "Ta mapa jest teraz nieaktywna.");
+async function requireOfferedMap(mapId, user) {
+  if (isInactiveMapId(mapId) && !isPlayerMapId(mapId)) fail(400, "Ta mapa jest teraz nieaktywna.");
   const map = await getItem("MAP#" + mapId, "META");
-  if (!mapIsOffered(map)) fail(400, "Nie ma takiej oficjalnej mapy.");
+  if (!mapIsPlayable(map, user.sub)) fail(400, isTestMapId(mapId) ? "Tę wersję testuje tylko jej autor." : "Nie ma takiej mapy.");
   return map;
 }
 
@@ -269,7 +285,7 @@ async function createLobby(user, body) {
   const slots = Number(body.slots);
   if (!name) fail(400, "Podaj nazwę gry.");
   if (!allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
-  const map = await requireOfferedMap(mapId);
+  const map = await requireOfferedMap(mapId, user);
   if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
   const open = await listLobbies();
@@ -311,13 +327,13 @@ async function createLobby(user, body) {
     ConditionExpression: "attribute_not_exists(pk)",
   }));
   await sayChannel(user, { text: "otworzył grę " + name + "." }, true);
-  return { lobby: publicLobby(lobby) };
+  return { lobby: publicLobby(lobby, user) };
 }
 
 async function readLobby(id, user) {
   const lobby = await loadLobby(id);
   await touchIfSeated(lobby, user);
-  return publicLobby(await settleCountdown(lobby));
+  return publicLobby(await settleCountdown(lobby), user);
 }
 
 async function joinLobby(id, user) {
@@ -327,13 +343,13 @@ async function joinLobby(id, user) {
       seated(lobby, user);
       return lobby;
     }
-    await requireOfferedMap(lobby.mapId);
+    await requireOfferedMap(lobby.mapId, user);
     if (lobby.players.length >= lobby.slots) fail(400, "Brak wolnego miejsca.");
     lobby.players.push(seat(user, lobby.players.length));
     pushChat(lobby, "Gra", user.name + " dołączył.");
     lobby.expiresAt = freshExpiry();
     return lobby;
-  }));
+  }), user);
 }
 
 async function leaveLobby(id, user) {
@@ -360,7 +376,7 @@ async function setReady(id, user, body) {
     pushChat(lobby, "Gra", user.name + (player.ready ? " jest gotów." : " cofa gotowość."));
     lobby.expiresAt = freshExpiry();
     return lobby;
-  }));
+  }), user);
 }
 
 async function setRace(id, user, body) {
@@ -373,7 +389,7 @@ async function setRace(id, user, body) {
     pushChat(lobby, "Gra", user.name + " zmienia rasę na " + race + ".");
     lobby.expiresAt = freshExpiry();
     return lobby;
-  }));
+  }), user);
 }
 
 async function sayRoom(id, user, body) {
@@ -385,26 +401,27 @@ async function sayRoom(id, user, body) {
     pushChat(lobby, user.name, text);
     lobby.expiresAt = freshExpiry();
     return lobby;
-  }));
+  }), user);
 }
 
 async function startLobby(id, user) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.hostSub !== user.sub) fail(400, "Rozpocząć może tylko gospodarz.");
-    await requireOfferedMap(lobby.mapId);
+    await requireOfferedMap(lobby.mapId, user);
     if (lobby.status !== "open") return settleCountdown(lobby);
     if (!lobby.players.length || lobby.players.some((player) => !player.ready)) {
       pushChat(lobby, "Gra", "Nie wszyscy są gotowi.");
       lobby.expiresAt = freshExpiry();
       return lobby;
     }
+    if (isTestMapId(lobby.mapId)) await markPlayed(ddb, TABLE, user.sub, lobby.mapId, lobby.mapHash);
     lobby.status = "counting";
     lobby.countdownEndsAt = Date.now() + COUNTDOWN_MS;
     lobby.gsi1pk = "OPEN";
     applyCountdownTicks(lobby, Date.now());
     lobby.expiresAt = freshExpiry();
     return lobby;
-  }));
+  }), user);
 }
 
 async function heartbeat(id, user) {
@@ -412,7 +429,7 @@ async function heartbeat(id, user) {
     seated(lobby, user);
     lobby.expiresAt = freshExpiry();
     return settleCountdown(lobby);
-  }));
+  }), user);
 }
 
 async function touchIfSeated(lobby, user) {
@@ -429,7 +446,7 @@ async function settleCountdown(lobby) {
     if (ticksChanged) await saveLobby(lobby);
     return lobby;
   }
-  if (isInactiveMapId(lobby.mapId)) {
+  if (isInactiveMapId(lobby.mapId) && !isPlayerMapId(lobby.mapId)) {
     if (ticksChanged) await saveLobby(lobby);
     return lobby;
   }
@@ -513,6 +530,7 @@ function publicMap(item) {
     bytes: item.bytes || 0,
     previewUrl: item.previewUrl || "",
     fileName: item.fileName || "",
+    ...(isPlayerMapId(item.id) ? { author: item.author || "", version: item.version, usd: item.usd || 0, seconds: item.seconds || 0 } : {}),
   };
 }
 
@@ -531,7 +549,7 @@ function publicLobbySummary(item) {
   };
 }
 
-function publicLobby(item) {
+function publicLobby(item, user) {
   return {
     id: item.id,
     name: item.name,
@@ -550,6 +568,7 @@ function publicLobby(item) {
     status: item.status,
     countdownEndsAt: item.countdownEndsAt || 0,
     expiresAt: item.expiresAt,
+    match: user ? matchAccess(item, user.sub, process.env, nowSec()) : undefined,
   };
 }
 

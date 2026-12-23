@@ -14,13 +14,32 @@ function mapIsOffered(item) {
   );
 }
 
+// Maps made by players: "m-<time>-<random>", and "…-test" for the version that only the author can play.
+function isPlayerMapId(id) {
+  return /^m-[a-z0-9]+-[0-9a-f]{8}(-test)?$/.test(String(id || ""));
+}
+
+function isTestMapId(id) {
+  return isPlayerMapId(id) && String(id).endsWith("-test");
+}
+
+function mapIsPlayable(item, sub) {
+  if (!item) return false;
+  if (!isPlayerMapId(item.id)) return mapIsOffered(item);
+  return Boolean(item.hash && (isTestMapId(item.id) ? item.ownerSub === sub : item.listed));
+}
+
 function lobbyMapIsOffered(lobby) {
-  return Boolean(lobby && !isInactiveMapId(lobby.mapId));
+  if (!lobby || isTestMapId(lobby.mapId)) return false;
+  return isPlayerMapId(lobby.mapId) || !isInactiveMapId(lobby.mapId);
 }
 
 module.exports = {
   ACTIVE_MAP_IDS,
   isInactiveMapId,
+  isPlayerMapId,
+  isTestMapId,
   mapIsOffered,
+  mapIsPlayable,
   lobbyMapIsOffered,
 };

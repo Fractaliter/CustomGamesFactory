@@ -1,0 +1,21 @@
+const crypto = require("crypto");
+
+// The longest match on the match server is 3 hours, and a player who comes back shows the same ticket.
+const TICKET_SEC = 4 * 60 * 60;
+
+// The other side is apps/match/ticket.js.
+function issueTicket(claims, key) {
+  const body = Buffer.from(JSON.stringify({ v: 1, ...claims })).toString("base64url");
+  return body + "." + crypto.createHmac("sha256", key).update(body).digest("base64url");
+}
+
+// Only for a seated player of a started match with an opponent. Without the settings the match goes through lobby.wire.
+function matchAccess(lobby, sub, env, nowSec) {
+  const players = lobby.players || [];
+  const seat = players.findIndex((player) => player.sub === sub);
+  if (!env.MATCH_TICKET_KEY || !env.MATCH_URL || lobby.status !== "started" || players.length < 2 || seat < 0) return undefined;
+  const claims = { room: lobby.id, seat, seats: players.length, sub, name: players[seat].name, exp: nowSec + TICKET_SEC };
+  return { url: env.MATCH_URL, ticket: issueTicket(claims, env.MATCH_TICKET_KEY) };
+}
+
+module.exports = { issueTicket, matchAccess };
