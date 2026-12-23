@@ -8,6 +8,7 @@ const validator = require("./validate-pack");
 const twoCamps = path.join(__dirname, "..", "official-maps", "two-camps");
 const towerDefense = path.join(__dirname, "..", "official-maps", "tower-defense");
 const rts = path.join(__dirname, "..", "official-maps", "rts");
+const moba = path.join(__dirname, "..", "official-maps", "moba");
 const ashValley = path.join(__dirname, "..", "official-maps", "ash-valley");
 
 function copyPack(source) {
@@ -112,6 +113,26 @@ describe("schema 2 pack validator", () => {
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }
+  });
+
+  it("accepts the official moba pack and refuses a broken one", async () => {
+    const files = validator.readFolder(moba);
+    const result = await validator.validatePack(files);
+    assert.equal(result.ok, true, result.errors.join("; "));
+    assert.equal(result.mode, "moba");
+    const broken = async (name, change) => {
+      const data = JSON.parse(Buffer.from(files[name]).toString("utf8"));
+      change(data);
+      const copy = Object.assign({}, files, { [name]: Buffer.from(JSON.stringify(data)) });
+      const answer = await validator.validatePack(copy, { checkHash: false });
+      assert.equal(answer.ok, false, name);
+      return answer.errors.join("; ");
+    };
+    assert.match(await broken("catalog.json", (data) => data.units[0].skills.pop()), /czterech umiejętności/);
+    assert.match(await broken("catalog.json", (data) => data.decorations.pop()), /decorations/);
+    assert.match(await broken("map.json", (data) => data.structures.pop()), /nexusa/);
+    assert.match(await broken("logic.json", (data) => { data.waveMs = 0; }), /logic\.waveMs/);
+    assert.match(await broken("logic.json", (data) => { data.script = "x"; }), /nieznane pola/);
   });
 
   it("fails when catalog is missing", async () => {

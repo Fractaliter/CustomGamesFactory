@@ -2,14 +2,32 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://customgamesfactory.com/schemas/logic.schema.json",
   "title": "Custom Games Factory strategy logic",
-  "description": "Schema 1 to zamknięty zbiór czasowników melee. Schema 2 to zamknięte czasowniki trybu two-camps, tower-defense albo rts i liczby, których katalog nie trzyma. Bez Lua, C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
+  "description": "Schema 1 to zamknięty zbiór czasowników melee. Schema 2 to zamknięte czasowniki trybu two-camps, tower-defense, rts albo moba i liczby, których katalog nie trzyma. Bez Lua, C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
   "oneOf": [
     { "$ref": "#/$defs/schema1" },
     { "$ref": "#/$defs/schema2TwoCamps" },
     { "$ref": "#/$defs/schema2TowerDefense" },
-    { "$ref": "#/$defs/schema2Rts" }
+    { "$ref": "#/$defs/schema2Rts" },
+    { "$ref": "#/$defs/schema2Moba" }
   ],
   "$defs": {
+    "schema2Moba": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+      "required": ["schema", "mode", "verbs", "win", "items", "maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"],
+      "properties": {
+        "schema": { "const": 2 },
+        "mode": { "const": "moba" },
+        "verbs": { "const": ["select", "move", "attack"] },
+        "win": { "const": "destroy-nexus" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": { "type": "object", "required": ["id", "name", "text", "texture", "cost"] }
+        }
+      }
+    },
     "schema1": {
       "type": "object",
       "additionalProperties": false,

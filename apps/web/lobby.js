@@ -3,12 +3,14 @@
 
   const MODES = [
     { id: "rts", name: "RTS", text: "Anioły i Demony. Zbuduj bazę, wydobywaj złoto i drewno, zburz ratusz przeciwnika." },
+    { id: "moba", soon: true, name: "MOBA", text: "Anioły i Demony. Prowadź bohatera, rzucaj zaklęcia i zburz nexus przeciwnika." },
     { id: "tower-defense", name: "Tower Defense", text: "Stawiaj wieże i zatrzymaj 10 fal, zanim dojdą do portalu." },
     { id: "two-camps", name: "Dwa obozy", text: "Stawiaj budynki, a wojsko samo ruszy na ratusz przeciwnika." },
   ];
 
   window.CGFLobby = {
-    modes: MODES,
+    // A mode marked soon waits for its client release and stays off the home page.
+    modes: MODES.filter((mode) => !mode.soon),
     modeCard,
     render(root, user) {
       const state = { maps: [], games: [], chat: [], notice: "", loaded: false };

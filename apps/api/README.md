@@ -8,7 +8,7 @@ Wdrożenie zasobów: `python infra/aws/provision-lobby.py`. Push na `main` wgryw
 
 Ścieżki:
 
-- `GET /api/maps`, `GET /api/maps/{id}` — dostępne są oficjalne mapy `two-camps` (Dwa obozy), `tower-defense` i `rts`, gdy są na półce; `ash-valley` jest nieaktywna
+- `GET /api/maps`, `GET /api/maps/{id}` — dostępne są oficjalne mapy `two-camps` (Dwa obozy), `tower-defense`, `rts` i `moba`, gdy są na półce; `ash-valley` jest nieaktywna
 - `POST /api/maps` odrzuca upload gracza, dopóki półka ma tylko dwie oficjalne paczki
 - `GET /api/lobbies`, `POST /api/lobbies` — nowy pokój wymaga wolnej nazwy wśród otwartych pokoi
 - `GET /api/lobbies/{id}` oraz `POST` `join`, `leave`, `ready`, `race`, `chat`, `start`, `heartbeat`

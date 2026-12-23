@@ -54,8 +54,18 @@ CATALOG_SHEETS = (
 )
 ATTACK_TYPES = {"Normalny", "Przebijający", "Oblężniczy", "Magiczny", "Chaos", "Bohater"}
 ARMOR_TYPES = {"Lekki", "Średni", "Ciężki", "Umocniony", "Bohater", "Nieopancerzony"}
-KNOWN_MODES = {"two-camps", "tower-defense", "rts"}
-KNOWN_WINS = {"eliminate-starts", "destroy-life", "survive-waves"}
+KNOWN_MODES = {"two-camps", "tower-defense", "rts", "moba"}
+KNOWN_WINS = {"eliminate-starts", "destroy-life", "survive-waves", "destroy-nexus"}
+MOBA_VERBS = ["select", "move", "attack"]
+MOBA_ROLES = {"hero", "melee", "ranged", "summon", "tower", "nexus", "prop"}
+MOBA_SKILLS = {"line", "shield", "blink", "zone", "cone", "dash", "summon"}
+MOBA_PASSIVES = {"radiance", "lifesteal"}
+MOBA_NUMBERS = (
+    "startGold", "goldPerSecond", "heroKillGold", "towerGold", "maxLevel", "xpFirst", "xpStep", "xpRange",
+    "firstWaveMs", "waveMs", "waveGapMs", "meleePerWave", "rangedPerWave", "growEveryWaves", "growPercent",
+    "respawnMs", "respawnPerLevelMs", "recallMs", "fountainRange",
+)
+MOBA_POSITIVE = {"maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"}
 TILES = set("gfpwrm")
 WALK = set("gp")
 ID_RE = re.compile(r"^[a-z][a-z0-9-]{0,24}$")
@@ -235,6 +245,8 @@ def _check_manifest(manifest, errors):
             errors.append("mode tower-defense wymaga 2 graczy")
         if mode == "rts" and manifest.get("players") != 2:
             errors.append("mode rts wymaga 2 graczy")
+        if mode == "moba" and manifest.get("players") != 2:
+            errors.append("mode moba wymaga 2 graczy")
     models = manifest.get("models") or []
     if models and not isinstance(models, list):
         errors.append("manifest.models musi być listą")
@@ -435,6 +447,144 @@ def _catalog_entries(catalog, errors):
     return entries, ids
 
 
+def _moba_list(value):
+    """The objects of a list. A wrong shape gives an empty list, and the caller reports what is missing."""
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _check_moba(game_map, logic, catalog, paths, file_map, errors):
+    """A MOBA pack keeps heroes, skills, and items in its own fields, so it has its own checks."""
+    if game_map.get("schema") != 2 or logic.get("schema") != 2 or catalog.get("schema") != 2:
+        errors.append("mode moba wymaga schema 2 w map, logic i catalog")
+    if not isinstance(paths, dict) or not isinstance(paths.get("paths"), list):
+        errors.append("paths.json musi mieć listę paths")
+    for label, data, known in (
+        ("map", game_map, {"schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "lane", "props", "ground", "groundColumns", "groundParts"}),
+        ("catalog", catalog, {"schema", "id", "displayName", "units", "buildings", "decorations"}),
+        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *MOBA_NUMBERS}),
+    ):
+        extra = set(data) - known
+        if extra:
+            errors.append(f"{label} moba: nieznane pola {sorted(extra)}")
+
+    listed = {item.get("texture") for item in _moba_list(catalog.get("decorations"))}
+    for texture in sorted(str(item) for item in listed):
+        data = file_map.get(texture)
+        size = png_size(data) if data is not None else None
+        if not TEXTURE_RE.match(texture) or size is None:
+            errors.append(f"brak tekstury {texture} albo nie jest PNG")
+        elif max(size) > MAX_SPRITE_SIDE:
+            errors.append(f"{texture} przekracza {MAX_SPRITE_SIDE} px")
+
+    def picture(value, label, own=False):
+        # A client downloads only the textures that the catalog names, so a hidden one would be missing in a match.
+        if value not in listed and not (own and isinstance(value, str) and png_size(file_map.get(value, b""))):
+            errors.append(f"{label}: tekstury nie ma w catalog.decorations")
+
+    by_id = {}
+    for group in ("units", "buildings"):
+        items = _moba_list(catalog.get(group))
+        if not 1 <= len(items) <= 32:
+            errors.append(f"catalog.{group} musi mieć od 1 do 32 typów")
+        for item in items:
+            item_id = str(item.get("id"))
+            if not ID_RE.match(item_id) or item_id in by_id:
+                errors.append(f"catalog.{group}: złe albo powtórzone id {item_id}")
+            by_id[item_id] = item
+            if item.get("role") not in MOBA_ROLES:
+                errors.append(f"{item_id}: nieznana rola")
+            model = str(item.get("model"))
+            if not MODEL_RE.match(model) or file_map.get(model, b"")[:4] != b"glTF":
+                errors.append(f"{item_id}: brak modelu GLB")
+            for key, value in item.items():
+                if _is_number(value) and (not _is_int(value) or not 0 <= value <= 1000000):
+                    errors.append(f"{item_id}.{key} poza budżetem")
+            _check_number(item.get("height"), 1, 20000, f"{item_id}.height", errors, integer=True)
+            if group == "units":
+                _check_number(item.get("hp"), 1, 100000, f"{item_id}.hp", errors, integer=True)
+                _check_number(item.get("radius"), 1, 10000, f"{item_id}.radius", errors, integer=True)
+                _check_number(item.get("attackMs"), 100, 60000, f"{item_id}.attackMs", errors, integer=True)
+    heroes = [item for item in by_id.values() if item.get("role") == "hero"]
+    if len(heroes) < 2 or sum(item.get("role") in ("melee", "ranged") for item in by_id.values()) != 4:
+        errors.append("mode moba wymaga dwóch bohaterów i czterech rodzajów stworów")
+    for hero in heroes:
+        hero_id = hero.get("id")
+        picture(hero.get("texture"), str(hero_id), own=True)
+        passive = hero.get("passive") if isinstance(hero.get("passive"), dict) else {}
+        if passive.get("kind") not in MOBA_PASSIVES:
+            errors.append(f"{hero_id}: nieznana umiejętność stała")
+        picture(passive.get("texture"), f"{hero_id}.passive")
+        skills = _moba_list(hero.get("skills"))
+        if len(skills) != 4:
+            errors.append(f"{hero_id}: bohater wymaga czterech umiejętności")
+        for skill in skills:
+            label = f"{hero_id}: {skill.get('name')}"
+            if skill.get("kind") not in MOBA_SKILLS:
+                errors.append(f"{label}: nieznany rodzaj umiejętności")
+            if skill.get("kind") == "summon" and skill.get("summon") not in by_id:
+                errors.append(f"{label}: przyzwanie wskazuje nieznane id")
+            picture(skill.get("texture"), label)
+            for field in ("mana", "cooldownMs"):
+                values = skill.get(field)
+                if not isinstance(values, list) or not values or any(not _is_int(value) or not 0 <= value <= 600000 for value in values):
+                    errors.append(f"{label}: złe {field}")
+
+    limit_x, limit_y = (game_map.get("width") or 0) * 1000, (game_map.get("height") or 0) * 1000
+
+    def spot(point, label):
+        x, y = point.get("px"), point.get("py")
+        if not _is_int(x) or not _is_int(y) or not 0 <= x <= limit_x or not 0 <= y <= limit_y:
+            errors.append(f"{label}: punkt poza mapą")
+
+    if game_map.get("placements"):
+        errors.append("mode moba używa structures zamiast placements")
+    if {start.get("team") for start in _moba_list(game_map.get("starts"))} != {1, 2}:
+        errors.append("mode moba wymaga po jednym starcie dla drużyny 1 i 2")
+    structures = _moba_list(game_map.get("structures"))
+    for place in structures:
+        spot(place, str(place.get("id")))
+        if by_id.get(place.get("id"), {}).get("role") not in ("tower", "nexus") or place.get("team") not in (1, 2):
+            errors.append(f"map.structures: zły budynek {place.get('id')}")
+    for team in (1, 2):
+        roles = [by_id.get(place.get("id"), {}).get("role") for place in structures if place.get("team") == team]
+        if roles.count("nexus") != 1 or roles[-1] != "nexus" or "tower" not in roles:
+            errors.append(f"drużyna {team} wymaga wież i jednego nexusa na końcu listy")
+    lane = _moba_list(game_map.get("lane"))
+    if len(lane) < 2:
+        errors.append("map.lane wymaga co najmniej dwóch punktów")
+    for point in lane:
+        spot(point, "map.lane")
+    props = _moba_list(game_map.get("props"))
+    if len(props) > 400:
+        errors.append("map.props przekracza 400 ozdób")
+    for place in props:
+        spot(place, str(place.get("id")))
+        if by_id.get(place.get("id"), {}).get("role") != "prop":
+            errors.append(f"map.props wskazuje nieznane id {place.get('id')}")
+    parts = game_map.get("groundParts") if isinstance(game_map.get("groundParts"), list) else []
+    columns = game_map.get("groundColumns")
+    if not parts or not _is_int(columns) or columns < 1 or len(parts) % columns:
+        errors.append("map.groundParts musi wypełniać całe rzędy")
+    for texture in [game_map.get("ground"), *parts]:
+        picture(texture, "map.ground")
+
+    if logic.get("mode") != "moba" or logic.get("win") != "destroy-nexus" or logic.get("verbs") != MOBA_VERBS:
+        errors.append("logic moba musi mieć znany tryb, warunek wygranej i czasowniki")
+    for field in MOBA_NUMBERS:
+        _check_number(logic.get(field), 1 if field in MOBA_POSITIVE else 0, 1000000, f"logic.{field}", errors, integer=True)
+    items = _moba_list(logic.get("items"))
+    if not 1 <= len(items) <= 24:
+        errors.append("logic.items musi mieć od 1 do 24 przedmiotów")
+    for item in items:
+        if not ID_RE.match(str(item.get("id"))):
+            errors.append("logic.items: złe id")
+        _check_number(item.get("cost"), 1, 100000, f"{item.get('id')}.cost", errors, integer=True)
+        picture(item.get("texture"), str(item.get("id")))
+    preview = file_map.get("preview.png")
+    if preview is None or png_size(preview) is None:
+        errors.append("preview.png musi być PNG")
+
+
 def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, errors):
     file_map = {rel: data for rel, data in files}
     if "catalog.json" not in file_map:
@@ -442,6 +592,9 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
     if "paths.json" not in file_map:
         errors.append("paczka schema 2 wymaga paths.json")
     if catalog is None:
+        return
+    if manifest.get("mode") == "moba":
+        _check_moba(game_map, logic, catalog, paths, file_map, errors)
         return
     if game_map.get("schema") != 2:
         errors.append("map.schema musi być 2 dla paczki schema 2")

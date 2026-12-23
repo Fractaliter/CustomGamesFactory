@@ -22,6 +22,7 @@ SPEC.loader.exec_module(publish)
 TWO_CAMPS = ROOT / "packages" / "official-maps" / "two-camps"
 TOWER_DEFENSE = ROOT / "packages" / "official-maps" / "tower-defense"
 RTS = ROOT / "packages" / "official-maps" / "rts"
+MOBA = ROOT / "packages" / "official-maps" / "moba"
 ASH_VALLEY = ROOT / "packages" / "official-maps" / "ash-valley"
 
 
@@ -135,6 +136,38 @@ class PackContractTests(unittest.TestCase):
             self.assertEqual([race["name"] for race in logic["races"]], ["Anioły", "Demony"])
         finally:
             shutil.rmtree(folder)
+
+    def test_moba_pack_validates(self):
+        folder = copy_pack(MOBA)
+        try:
+            reseal(folder)
+            result = validate_folder(folder)
+            self.assertEqual(result["mode"], "moba")
+            catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
+            heroes = [unit for unit in catalog["units"] if unit["role"] == "hero"]
+            self.assertEqual([hero["id"] for hero in heroes], ["aurelion", "noctis"])
+            self.assertTrue(all(len(hero["skills"]) == 4 for hero in heroes))
+        finally:
+            shutil.rmtree(folder)
+
+    def test_broken_moba_pack_fails(self):
+        def edit(name, change):
+            folder = copy_pack(MOBA)
+            try:
+                data = json.loads((folder / name).read_text(encoding="utf-8"))
+                change(data)
+                (folder / name).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                with self.assertRaises(PackError, msg=name) as caught:
+                    validate_folder(folder, check_hash=False)
+                return "; ".join(caught.exception.errors)
+            finally:
+                shutil.rmtree(folder)
+
+        self.assertIn("czterech umiejętności", edit("catalog.json", lambda data: data["units"][0]["skills"].pop()))
+        self.assertIn("decorations", edit("catalog.json", lambda data: data["decorations"].pop()))
+        self.assertIn("nexusa", edit("map.json", lambda data: data["structures"].pop()))
+        self.assertIn("logic.waveMs", edit("logic.json", lambda data: data.update(waveMs=0)))
+        self.assertIn("nieznane pola", edit("logic.json", lambda data: data.update(script="x")))
 
     def test_missing_catalog_fails(self):
         folder = copy_pack(TWO_CAMPS)
