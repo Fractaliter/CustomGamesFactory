@@ -9,7 +9,7 @@ const {
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, isPlayerMapId, isTestMapId, mapIsOffered, mapIsPlayable, lobbyMapIsOffered } = require("./maps");
-const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken } = require("./lobby-rules");
+const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
@@ -92,6 +92,10 @@ exports.handler = async (event) => {
       if (method === "POST" && action === "race") {
         await requireCurrentGameClient(event, claims);
         return reply(200, { lobby: await setRace(id, user, body) });
+      }
+      if (method === "POST" && action === "team") {
+        await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await setTeam(id, user, body) });
       }
       if (method === "POST" && action === "chat") return reply(200, { lobby: await sayRoom(id, user, body) });
       if (method === "POST" && action === "start") {
@@ -313,7 +317,7 @@ async function createLobby(user, body) {
     hostSub: user.sub,
     hostName: user.name,
     slots,
-    players: [seat(user, 0)],
+    players: [seat(user, [])],
     chat: [chatLine("Gra", user.name + " utworzył grę. Ustaw gotowość.")],
     wire: [],
     wireAcks: {},
@@ -347,7 +351,7 @@ async function joinLobby(id, user) {
     }
     await requireOfferedMap(lobby.mapId, user);
     if (lobby.players.length >= lobby.slots) fail(400, "Brak wolnego miejsca.");
-    lobby.players.push(seat(user, lobby.players.length));
+    lobby.players.push(seat(user, lobby.players));
     pushChat(lobby, "Gra", user.name + " dołączył.");
     lobby.expiresAt = freshExpiry();
     return lobby;
@@ -390,6 +394,20 @@ async function setRace(id, user, body) {
     const player = seated(lobby, user);
     player.race = race;
     pushChat(lobby, "Gra", user.name + " zmienia rasę na " + race + ".");
+    lobby.expiresAt = freshExpiry();
+    return lobby;
+  }), user);
+}
+
+async function setTeam(id, user, body) {
+  return publicLobby(await mutate(id, async (lobby) => {
+    if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
+    const team = Number(body.team);
+    const player = seated(lobby, user);
+    if (player.team === team) return lobby;
+    if (!teamHasRoom(lobby, team)) fail(400, "W tej drużynie nie ma wolnego miejsca.");
+    player.team = team;
+    pushChat(lobby, "Gra", user.name + " przechodzi do drużyny " + team + ".");
     lobby.expiresAt = freshExpiry();
     return lobby;
   }), user);
@@ -498,14 +516,14 @@ async function getItem(pk, sk) {
   return result.Item || null;
 }
 
-function seat(user, index) {
+function seat(user, players) {
   return {
     sub: user.sub,
     name: user.name,
     ready: false,
     race: "Losowa",
-    color: COLORS[index % COLORS.length],
-    team: (index % 2) + 1,
+    color: COLORS.find((color) => !players.some((player) => player.color === color)),
+    team: nextTeam(players),
   };
 }
 

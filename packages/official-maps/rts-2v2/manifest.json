@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "id": "rts-2v2",
+  "displayName": "RTS 2v2",
+  "author": "Custom Games Factory",
+  "view": "isometric",
+  "license": "official",
+  "kind": "strategy",
+  "mode": "rts",
+  "players": 4,
+  "preview": "preview.png",
+  "hash": "3ba7ff87b52068196dfc7756bfadfb0bac8e81be2eb0060df4dff545e787637e",
+  "bytes": 7698352
+}

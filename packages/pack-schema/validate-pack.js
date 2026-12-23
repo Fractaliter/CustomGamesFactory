@@ -202,8 +202,8 @@
       else if (!KNOWN_MODES.has(manifest.mode)) errors.push("nieznany mode " + manifest.mode);
       if (manifest.mode === "two-camps" && manifest.players !== 2) errors.push("mode two-camps wymaga 2 graczy");
       if (manifest.mode === "tower-defense" && manifest.players !== 2) errors.push("mode tower-defense wymaga 2 graczy");
-      if (manifest.mode === "moba" && manifest.players !== 2) errors.push("mode moba wymaga 2 graczy");
-      if (manifest.mode === "rts" && manifest.players !== 2) errors.push("mode rts wymaga 2 graczy");
+      if (manifest.mode === "moba" && manifest.players !== 2 && manifest.players !== 4) errors.push("mode moba wymaga 2 albo 4 graczy");
+      if (manifest.mode === "rts" && manifest.players !== 2 && manifest.players !== 4) errors.push("mode rts wymaga 2 albo 4 graczy");
     }
     (manifest.models || []).forEach((model) => {
       if (!model || !MODEL_RE.test(String(model.path || ""))) errors.push("manifest.models ma złą ścieżkę");
@@ -472,8 +472,7 @@
       }
     };
     if ((gameMap.placements || []).length) errors.push("mode moba używa structures zamiast placements");
-    const teams = objects(gameMap.starts).map((start) => start.team);
-    if (teams.length !== 2 || !teams.includes(1) || !teams.includes(2)) errors.push("mode moba wymaga po jednym starcie dla drużyny 1 i 2");
+    if (!evenTeams(gameMap)) errors.push("mode moba wymaga tylu samo startów dla drużyny 1 i 2");
     const structures = objects(gameMap.structures);
     structures.forEach((place) => {
       spot(place, place.id);
@@ -649,6 +648,13 @@
     });
   }
 
+  // One start for each team, or two in a 2v2 map.
+  function evenTeams(gameMap) {
+    const teams = (Array.isArray(gameMap.starts) ? gameMap.starts : []).map((start) => start && start.team);
+    const first = teams.filter((team) => team === 1).length;
+    return first > 0 && teams.filter((team) => team === 2).length === first && teams.length === first * 2;
+  }
+
   function checkStartLifeAndBuilders(logic, gameMap, errors) {
     const starts = gameMap.starts || [];
     const placements = gameMap.placements || [];
@@ -727,7 +733,7 @@
     if (logic.win !== "eliminate-starts") errors.push("nieznana reguła wygranej");
     checkModeLists(logic, ids, errors);
     if (!logic.producers || !logic.producers.length) errors.push("mode rts wymaga co najmniej jednego producenta");
-    if ((gameMap.starts || []).length !== 2) errors.push("mode rts wymaga dwóch startów");
+    if (!evenTeams(gameMap)) errors.push("mode rts wymaga tylu samo startów dla drużyny 1 i 2");
     checkStartLifeAndBuilders(logic, gameMap, errors);
     const races = Array.isArray(logic.races) ? logic.races : [];
     const names = new Set(races.map((race) => race && race.name));

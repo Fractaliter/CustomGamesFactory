@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "mode": "rts",
+  "verbs": [
+    "select",
+    "move",
+    "attack",
+    "gather",
+    "train",
+    "build"
+  ],
+  "win": "eliminate-starts",
+  "life": [
+    "aniol-ratusz",
+    "demon-ratusz"
+  ],
+  "builders": [
+    "aniol-budowniczy",
+    "demon-budowniczy"
+  ],
+  "producers": [
+    "aniol-ratusz",
+    "demon-ratusz",
+    "barracks",
+    "archery-range",
+    "demon-strzelnica",
+    "aniol-strzelnica",
+    "demon-koszary",
+    "aniol-koszary",
+    "krag-magow",
+    "sanktuarium",
+    "gniazdo",
+    "warsztat"
+  ],
+  "races": [
+    {
+      "id": "anioly",
+      "name": "Anioły",
+      "hall": "aniol-ratusz",
+      "worker": "aniol-budowniczy",
+      "melee": "aniol-straznik",
+      "ranged": "aniol-lucznik",
+      "barracks": "aniol-koszary",
+      "range": "aniol-strzelnica"
+    },
+    {
+      "id": "demony",
+      "name": "Demony",
+      "hall": "demon-ratusz",
+      "worker": "demon-budowniczy",
+      "melee": "demon-wojownik",
+      "ranged": "demon-lucznik",
+      "barracks": "demon-koszary",
+      "range": "demon-strzelnica"
+    }
+  ],
+  "economy": {
+    "startingGold": 500,
+    "startingLumber": 150,
+    "baseIncome": 0,
+    "baseLumber": 0,
+    "incomeInterval": 10,
+    "incomeModel": "gather"
+  },
+  "gather": {
+    "goldAmount": 10,
+    "lumberAmount": 10,
+    "period": 1.2
+  },
+  "supply": {
+    "hall": 12,
+    "house": 8,
+    "farm": 4
+  },
+  "sell": {
+    "goldRefund": 0.5,
+    "lumberRefund": 0,
+    "towerLumberRefund": 0,
+    "lockSeconds": 5
+  },
+  "bounty": {
+    "enabled": false,
+    "buildings": false
+  },
+  "build": {
+    "rule": "own-zone"
+  },
+  "builder": {
+    "move": "free"
+  },
+  "march": {
+    "rule": "tiles",
+    "tile": "p",
+    "leaveRadius": 0
+  },
+  "shop": []
+}

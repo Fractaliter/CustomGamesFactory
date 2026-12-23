@@ -115,6 +115,18 @@ describe("schema 2 pack validator", () => {
     }
   });
 
+  it("accepts the 2v2 packs and refuses uneven teams", async () => {
+    for (const id of ["rts-2v2", "moba-2v2"]) {
+      const files = validator.readFolder(path.join(__dirname, "..", "official-maps", id));
+      const result = await validator.validatePack(files);
+      assert.equal(result.ok, true, id + ": " + result.errors.join("; "));
+      const map = JSON.parse(Buffer.from(files["map.json"]).toString("utf8"));
+      map.starts[3].team = 1;
+      const answer = await validator.validatePack(Object.assign({}, files, { "map.json": Buffer.from(JSON.stringify(map)) }), { checkHash: false });
+      assert.match(answer.errors.join("; "), /tylu samo startów/);
+    }
+  });
+
   it("accepts the official moba pack and refuses a broken one", async () => {
     const files = validator.readFolder(moba);
     const result = await validator.validatePack(files);

@@ -2,7 +2,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { allowedSlots, raceAllowed, racesForMap, normalizeLobbyName, openLobbyNameTaken } = require("./lobby-rules");
+const { allowedSlots, raceAllowed, racesForMap, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom } = require("./lobby-rules");
 
 describe("lobby create and race rules", () => {
   it("allows a 6-slot room for the RTS map", () => {
@@ -12,6 +12,28 @@ describe("lobby create and race rules", () => {
     assert.equal(allowedSlots(8), true);
     assert.equal(allowedSlots(3), false);
     assert.equal(allowedSlots(5), false);
+  });
+
+  it("uses the races and heroes of the mode on its 2v2 map", () => {
+    assert.equal(raceAllowed("rts-2v2", "Demony"), true);
+    assert.equal(raceAllowed("moba-2v2", "Noctis"), true);
+    assert.equal(raceAllowed("moba-2v2", "Demony"), false);
+  });
+
+  it("sends a new player to the smaller team", () => {
+    const teams = [];
+    for (let i = 0; i < 4; i += 1) teams.push({ team: nextTeam(teams) });
+    assert.deepEqual(teams.map((player) => player.team), [1, 2, 1, 2]);
+    assert.equal(nextTeam([{ team: 1 }, { team: 2 }, { team: 2 }]), 1);
+    assert.equal(nextTeam([{ team: 2 }]), 1);
+  });
+
+  it("lets a player change to a team with a free place only", () => {
+    const lobby = { slots: 4, players: [{ team: 1 }, { team: 2 }, { team: 2 }] };
+    assert.equal(teamHasRoom(lobby, 1), true);
+    assert.equal(teamHasRoom(lobby, 2), false);
+    assert.equal(teamHasRoom(lobby, 3), false);
+    assert.equal(teamHasRoom({ slots: 2, players: [{ team: 1 }] }, 2), true);
   });
 
   it("keeps Dwa obozy races unchanged", () => {

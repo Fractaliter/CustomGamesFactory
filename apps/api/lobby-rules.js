@@ -23,9 +23,28 @@ function openLobbyNameTaken(name, lobbies) {
   return (lobbies || []).some((lobby) => lobby && lobbyNameKey(lobby.name) === key);
 }
 
+// The 2v2 map of a mode has the id of the mode with this ending.
+function modeOfMap(mapId) {
+  return String(mapId || "").replace(/-2v2$/, "");
+}
+
 function racesForMap(mapId) {
-  if (String(mapId || "") === "moba") return MOBA_HEROES;
-  return String(mapId || "") === "rts" ? RTS_RACES : TWO_CAMPS_RACES;
+  const mode = modeOfMap(mapId);
+  if (mode === "moba") return MOBA_HEROES;
+  return mode === "rts" ? RTS_RACES : TWO_CAMPS_RACES;
+}
+
+function teamSize(players, team) {
+  return players.filter((player) => player.team === team).length;
+}
+
+// A new player goes to the smaller team.
+function nextTeam(players) {
+  return teamSize(players, 2) < teamSize(players, 1) ? 2 : 1;
+}
+
+function teamHasRoom(lobby, team) {
+  return (team === 1 || team === 2) && teamSize(lobby.players, team) < lobby.slots / 2;
 }
 
 function raceAllowed(mapId, race) {
@@ -42,6 +61,9 @@ module.exports = {
   normalizeLobbyName,
   lobbyNameKey,
   openLobbyNameTaken,
+  modeOfMap,
   racesForMap,
+  nextTeam,
+  teamHasRoom,
   raceAllowed,
 };
