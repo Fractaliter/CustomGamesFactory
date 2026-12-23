@@ -33,6 +33,8 @@ ROUTES = [
     "GET /api/models", "GET /api/admin/models", "POST /api/admin/models", "POST /api/admin/models/check",
     "GET /api/admin/models/{id}", "POST /api/admin/models/{id}/retry", "POST /api/admin/models/{id}/delete",
     "POST /api/admin/models/{id}/publish", "POST /api/admin/models/{id}/unpublish",
+    "GET /api/admin/credits", "POST /api/admin/credits", "GET /api/admin/credits/{username}", "POST /api/admin/credits/{username}",
+    "GET /api/my-models", "POST /api/my-models", "GET /api/my-models/{id}", "POST /api/my-models/{id}/retry", "POST /api/my-models/{id}/delete",
 ]
 
 
@@ -56,7 +58,7 @@ def ensure_role():
         time.sleep(10)
     put_policy(NAME, "models", [
         allow(["logs:CreateLogStream", "logs:PutLogEvents"], f"arn:aws:logs:{REGION}:{ACCOUNT}:log-group:/aws/lambda/{NAME}:*"),
-        allow(["dynamodb:GetItem", "dynamodb:PutItem"], TABLE_ARN, {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["USER#*"]}}),
+        allow(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], TABLE_ARN, {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["USER#*"]}}),
         allow(["secretsmanager:GetSecretValue"], f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:customgamesfactory/tripo*"),
         allow(["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:SendMessage"], QUEUE_ARN),
         allow(["s3:PutObject"], FILES),
@@ -68,7 +70,7 @@ def build(work):
     for name in ("package.json", "package-lock.json"):
         shutil.copy(ROOT / "apps/api" / name, work)
     subprocess.run(["npm.cmd" if os.name == "nt" else "npm", "ci", "--omit=dev", "--silent"], cwd=work, check=True)
-    files = {"index.js": ROOT / "apps/models/index.js", "worker.js": ROOT / "apps/models/worker.js", "api/models.js": ROOT / "apps/api/models.js"}
+    files = {"index.js": ROOT / "apps/models/index.js", "worker.js": ROOT / "apps/models/worker.js", "api/models.js": ROOT / "apps/api/models.js", "api/credits.js": ROOT / "apps/api/credits.js"}
     for path in (work / "node_modules").rglob("*"):
         if path.is_file():
             files["node_modules/" + path.relative_to(work / "node_modules").as_posix()] = path

@@ -68,6 +68,9 @@ describe("3D models", () => {
     const { model } = await admin("GET", "/" + id);
     assert.equal(model.status, "ready");
     assert.equal(model.credits, 40);
+    assert.equal(model.seconds, 0);
+    world.ddb.items.get("USER#ala\tMODEL#" + id).startedAt -= 90000;
+    assert.equal((await admin("GET", "/" + id)).model.seconds, 90);
     assert.equal(model.fileUrl, "signed:models/ala/" + id + "/model.glb");
     assert.deepEqual(world.s3.objects.get("models/ala/" + id + "/model.glb"), GLB);
     assert.deepEqual(world.orders.map((order) => [order.prompt, order.face_limit]), [["Kamienny golem", 20000]]);

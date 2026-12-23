@@ -124,7 +124,11 @@
     return node;
   }
 
+  let making = null;
+
   function stopViewer() {
+    if (making) making.stop();
+    making = null;
     if (viewer) {
       viewer.dispose();
       viewer = null;
@@ -562,6 +566,10 @@
     pager.setAttribute("aria-label", "Strony zasobów");
     wrap.append(pager);
 
+    // Stays empty until the admin turns it on.
+    const maker = el("div", "resources-maker");
+    wrap.append(maker);
+
     wrap.append(el("h2", "", "Moje zasoby"));
     wrap.append(el("p", "muted", "Wgraj własny obraz 2D albo model 3D. Widzisz je tylko Ty."));
     const uploadForm = el("form", "resources-upload");
@@ -638,6 +646,13 @@
     searchInput.addEventListener("input", () => {
       paintCatalog({ type: typeSelect.value, q: String(searchInput.value || "").trim(), page: 1 });
     });
+
+    apiJson(user, "/my-models").then((first) => {
+      if (!first.enabled || !maker.isConnected) return;
+      maker.append(el("h2", "", "Zrób model 3D"));
+      maker.append(el("p", "muted", "Opisz postać, budowlę albo przedmiot. Model widzisz tylko Ty."));
+      making = window.CGFModels.mount(maker, { api: (path, options) => apiJson(user, path, options), path: "/my-models", first });
+    }).catch(() => {});
 
     // Without these models the rest of the shelf still works.
     const madeModels = loadMade(user).catch(() => []);

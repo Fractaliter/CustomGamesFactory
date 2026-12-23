@@ -1,0 +1,119 @@
+// Prepaid credits: a balance and a history that is only ever added to. Design: docs/modele-3d.md
+const crypto = require("crypto");
+const { GetCommand, PutCommand, DeleteCommand, QueryCommand, TransactWriteCommand } = require("@aws-sdk/lib-dynamodb");
+
+const MAX_CHANGE = 100000;
+const HISTORY = 50;
+const ACCESS = ["off", "admin", "all"];
+const DEFAULTS = { access: "off", price: 50 };
+const SETTINGS = { pk: "SETTINGS", sk: "MODELS" };
+const owner = (sub) => "USER#" + sub;
+const BALANCE_SK = "CREDITS";
+
+function fail(status, message) {
+  const error = new Error(message);
+  error.status = status;
+  throw error;
+}
+
+// One transaction: the balance, the entry in the history, and whatever the credits are for (`also`).
+// `ref` names the reason, for example one order of one model, and can be used only once.
+// Returns "" or what stopped it: "used", "poor", "also".
+async function move(ddb, table, sub, change, also, tries = 4) {
+  const { amount, ref, kind, note, actor } = change;
+  const at = Date.now();
+  const id = String(at).padStart(16, "0") + "#" + crypto.randomBytes(4).toString("hex");
+  const pk = owner(sub);
+  const spend = amount < 0;
+  try {
+    await ddb.send(new TransactWriteCommand({
+      TransactItems: [
+        { Put: { TableName: table, Item: { pk, sk: "CREDITREF#" + ref, at }, ConditionExpression: "attribute_not_exists(pk)" } },
+        {
+          Update: {
+            TableName: table, Key: { pk, sk: BALANCE_SK }, UpdateExpression: "ADD balance :amount",
+            ...(spend ? { ConditionExpression: "balance >= :least" } : {}),
+            ExpressionAttributeValues: { ":amount": amount, ...(spend ? { ":least": -amount } : {}) },
+          },
+        },
+        { Put: { TableName: table, Item: { pk, sk: "CREDIT#" + id, at, amount, kind, ref, note: note || "", actor: actor || "" } } },
+        ...(also ? [{ Put: { TableName: table, ...also } }] : []),
+      ],
+    }));
+    return "";
+  } catch (error) {
+    if (error.name !== "TransactionCanceledException") throw error;
+    const codes = (error.CancellationReasons || []).map((reason) => reason.Code);
+    if (codes[0] === "ConditionalCheckFailed") return "used";
+    if (codes[1] === "ConditionalCheckFailed") return "poor";
+    if (codes[3] === "ConditionalCheckFailed") return "also";
+    // Another change of the same balance at the same moment.
+    if (codes.includes("TransactionConflict") && tries > 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50 + Math.random() * 150));
+      return move(ddb, table, sub, change, also, tries - 1);
+    }
+    throw error;
+  }
+}
+
+async function readBalance(ddb, table, sub) {
+  const item = (await ddb.send(new GetCommand({ TableName: table, Key: { pk: owner(sub), sk: BALANCE_SK }, ConsistentRead: true }))).Item;
+  return item ? item.balance : 0;
+}
+
+async function readCredits(ddb, table, sub) {
+  const [balance, page] = await Promise.all([
+    readBalance(ddb, table, sub),
+    ddb.send(new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: "pk = :pk AND begins_with(sk, :sk)",
+      ExpressionAttributeValues: { ":pk": owner(sub), ":sk": "CREDIT#" },
+      ScanIndexForward: false,
+      Limit: HISTORY,
+      ConsistentRead: true,
+    })),
+  ]);
+  return { balance, entries: (page.Items || []).map((item) => ({ at: item.at, amount: item.amount, kind: item.kind, note: item.note })) };
+}
+
+async function readSettings(ddb, table) {
+  const item = (await ddb.send(new GetCommand({ TableName: table, Key: SETTINGS, ConsistentRead: true }))).Item || {};
+  return { access: ACCESS.includes(item.access) ? item.access : DEFAULTS.access, price: item.price || DEFAULTS.price };
+}
+
+async function saveSettings(ddb, table, body) {
+  const access = String(body.access || "");
+  const price = Number(body.price);
+  if (!ACCESS.includes(access)) fail(400, "Nieznany dostęp.");
+  if (!Number.isInteger(price) || price < 1 || price > MAX_CHANGE) fail(400, "Cena to liczba całkowita od 1 do " + MAX_CHANGE + ".");
+  await ddb.send(new PutCommand({ TableName: table, Item: { ...SETTINGS, access, price } }));
+  return { access, price };
+}
+
+// `key` comes with the form, so a click sent twice adds once.
+async function grant(ddb, table, sub, body, actor) {
+  const amount = Number(body.amount);
+  const key = String(body.key || "");
+  if (!Number.isInteger(amount) || !amount || Math.abs(amount) > MAX_CHANGE) fail(400, "Podaj liczbę całkowitą od 1 do " + MAX_CHANGE + ", z minusem, żeby odjąć.");
+  if (!/^[\w-]{8,64}$/.test(key)) fail(400, "Odśwież stronę i spróbuj ponownie.");
+  const stopped = await move(ddb, table, sub, { amount, ref: "admin#" + key, kind: "admin", note: String(body.note || "").trim().slice(0, 100), actor });
+  if (stopped === "poor") fail(400, "Saldo nie może spaść poniżej zera.");
+  return readCredits(ddb, table, sub);
+}
+
+// The end of an account. With real payments their records will have to stay for the books.
+async function releaseCredits(ddb, table, sub) {
+  let from;
+  do {
+    const page = await ddb.send(new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: "pk = :pk AND begins_with(sk, :sk)",
+      ExpressionAttributeValues: { ":pk": owner(sub), ":sk": "CREDIT" },
+      ExclusiveStartKey: from,
+    }));
+    for (const item of page.Items || []) await ddb.send(new DeleteCommand({ TableName: table, Key: { pk: item.pk, sk: item.sk } }));
+    from = page.LastEvaluatedKey;
+  } while (from);
+}
+
+module.exports = { grant, move, readBalance, readCredits, readSettings, releaseCredits, saveSettings };

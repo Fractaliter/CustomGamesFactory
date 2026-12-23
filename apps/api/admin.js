@@ -25,6 +25,7 @@ const {
 } = require("@aws-sdk/lib-dynamodb");
 const { isInactiveMapId } = require("./maps");
 const { handleAdminModels } = require("./models");
+const { grant, readCredits, readSettings, saveSettings } = require("./credits");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
 const TABLE = process.env.TABLE_NAME;
@@ -335,6 +336,32 @@ async function overview(ddb) {
   };
 }
 
+async function subOf(username) {
+  try {
+    return attr(await cognito.send(new AdminGetUserCommand({ UserPoolId: USER_POOL, Username: username })), "sub");
+  } catch {
+    fail(404, "Nie ma takiego konta.");
+  }
+}
+
+// Behind requireAdmin. sub(username) and audit(action, target) come from outside, so the local site can use its own.
+async function handleAdminCredits(method, path, ddb, table, body, actorSub, sub, audit) {
+  if (path === "/api/admin/credits") {
+    if (method === "GET") return { settings: await readSettings(ddb, table) };
+    if (method !== "POST") fail(400, "Nieznana ścieżka.");
+    const settings = await saveSettings(ddb, table, body);
+    await audit("credits.settings", settings.access + " " + settings.price);
+    return { settings };
+  }
+  const username = decodeURIComponent(path.slice("/api/admin/credits/".length));
+  const target = await sub(username);
+  if (method === "GET") return { credits: await readCredits(ddb, table, target) };
+  if (method !== "POST") fail(400, "Nieznana ścieżka.");
+  const credits = await grant(ddb, table, target, body, actorSub);
+  await audit("credits.grant", username + ":" + Number(body.amount));
+  return { credits };
+}
+
 async function handleAdmin(event, ddb, claims, body, reply) {
   const method = event.requestContext?.http?.method || "GET";
   const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
@@ -344,6 +371,9 @@ async function handleAdmin(event, ddb, claims, body, reply) {
 
   if (path === "/api/admin/models" || path.startsWith("/api/admin/models/")) {
     return reply(200, await handleAdminModels(method, path, ddb, TABLE, actor.sub, body, (action, target) => writeAudit(ddb, actor, action, target)));
+  }
+  if (path === "/api/admin/credits" || path.startsWith("/api/admin/credits/")) {
+    return reply(200, await handleAdminCredits(method, path, ddb, TABLE, body, actor.sub, subOf, (action, target) => writeAudit(ddb, actor, action, target)));
   }
   if (method === "GET" && path === "/api/admin/overview") {
     return reply(200, { overview: await overview(ddb) });
@@ -417,4 +447,4 @@ async function handleAdmin(event, ddb, claims, body, reply) {
   fail(400, "Nieznana ścieżka.");
 }
 
-module.exports = { handleAdmin };
+module.exports = { handleAdmin, handleAdminCredits };

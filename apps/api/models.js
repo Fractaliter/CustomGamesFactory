@@ -5,10 +5,12 @@ const { S3Client, GetObjectCommand, DeleteObjectCommand } = require("@aws-sdk/cl
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 const { GetCommand, PutCommand, DeleteCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
+const { move, readBalance, readCredits, readSettings } = require("./credits");
 
 const MAX_PROMPT = 1024;
 const MAX_NAME = 48;
 const MAX_WORKING = 3;
+const MAX_MODELS = 100;
 const FACES = [5000, 10000, 20000];
 // A job looks at the task every few seconds, so a record silent for this long has lost its worker.
 const SILENT_MS = 5 * 60 * 1000;
@@ -86,6 +88,11 @@ function publicModel(item) {
     listed: Boolean(item.listed),
     // With a task at Tripo a retry only asks for its result and costs nothing.
     paidRetry: !item.taskId,
+    // In our credits. Models of the factory have none.
+    price: item.price || 0,
+    refunded: Boolean(item.price) && !item.paid,
+    // From the order to the end of the last try. While it works, until now.
+    seconds: Math.max(0, Math.round(((item.status === "working" && !stopped ? Date.now() : item.updatedAt) - item.startedAt) / 1000)),
     createdAt: item.createdAt,
   };
 }
@@ -102,30 +109,51 @@ async function readOwned(ddb, table, sub, id) {
   return item;
 }
 
+// Credits go back together with the record that says so. One order can be paid back once.
+function refund(ddb, table, item, condition, values) {
+  item.paid = false;
+  return move(ddb, table, item.ownerSub, { amount: item.price, ref: "refund#" + item.id + "#" + item.order, kind: "refund", note: item.name },
+    { Item: item, ConditionExpression: condition, ExpressionAttributeValues: values });
+}
+
 async function start(ddb, table, item, deps) {
   if (!deps.queue) fail(503, "Generator modeli nie jest jeszcze uruchomiony.");
+  const before = item.step || 0;
   item.status = "working";
   item.error = "";
   item.step = (item.step || 0) + 1;
   item.startedAt = Date.now();
   item.updatedAt = Date.now();
-  await ddb.send(new PutCommand({ TableName: table, Item: item }));
+  if (item.price && !item.paid) {
+    item.paid = true;
+    item.order = (item.order || 0) + 1;
+    const stopped = await move(ddb, table, item.ownerSub, { amount: -item.price, ref: "model#" + item.id + "#" + item.order, kind: "model", note: item.name },
+      before ? { Item: item, ConditionExpression: "step = :before", ExpressionAttributeValues: { ":before": before } } : { Item: item, ConditionExpression: "attribute_not_exists(pk)" });
+    if (stopped === "poor") fail(402, "Masz za mało kredytów. Model kosztuje " + item.price + ".");
+    if (stopped) fail(409, "Ten model już powstaje.");
+  } else {
+    await ddb.send(new PutCommand({ TableName: table, Item: item }));
+  }
   try {
     await deps.queue({ sub: item.ownerSub, id: item.id, step: item.step });
   } catch {
     item.status = "error";
     item.error = "Nie udało się zlecić modelu. Ponów próbę.";
-    await ddb.send(new PutCommand({ TableName: table, Item: item }));
+    if (item.paid && !item.taskId) await refund(ddb, table, item, "step = :step", { ":step": item.step });
+    else await ddb.send(new PutCommand({ TableName: table, Item: item }));
   }
   return publicModel(item);
 }
 
 async function checkRoom(ddb, table, sub) {
-  const working = (await listItems(ddb, table, owner(sub))).filter((item) => publicModel(item).status === "working");
+  const items = await listItems(ddb, table, owner(sub));
+  if (items.length > MAX_MODELS) fail(400, "Możesz mieć najwyżej " + MAX_MODELS + " modeli. Usuń któryś.");
+  const working = items.filter((item) => publicModel(item).status === "working");
   if (working.length >= MAX_WORKING) fail(409, "Naraz mogą powstawać najwyżej " + MAX_WORKING + " modele. Poczekaj na poprzednie.");
 }
 
-async function createModel(ddb, table, sub, body, deps) {
+// Without a price the factory pays.
+async function createModel(ddb, table, sub, body, deps, price) {
   const prompt = String(body.prompt || "").trim();
   if (!prompt) fail(400, "Opisz model.");
   if (prompt.length > MAX_PROMPT) fail(400, "Opis może mieć najwyżej " + MAX_PROMPT + " znaków.");
@@ -137,6 +165,7 @@ async function createModel(ddb, table, sub, body, deps) {
     pk: owner(sub), sk: modelSk(id), id, ownerSub: sub, prompt, faces,
     name: String(body.name || "").trim().slice(0, MAX_NAME) || prompt.slice(0, MAX_NAME),
     createdAt: Date.now(),
+    ...(price ? { price } : {}),
   }, deps);
 }
 
@@ -182,6 +211,11 @@ async function deleteModel(ddb, table, sub, id, deps) {
   const item = await readOwned(ddb, table, sub, id);
   if (publicModel(item).status === "working") fail(409, "Model jeszcze powstaje. Poczekaj, aż skończy.");
   if (item.listed) fail(400, "Najpierw zdejmij model z półki.");
+  // A paid order that never reached Tripo: its worker disappeared.
+  if (item.paid && !item.taskId && item.status === "working") {
+    const stopped = await refund(ddb, table, { ...item, status: "error" }, "step = :step", { ":step": item.step });
+    if (stopped === "also") fail(409, "Model jeszcze powstaje. Poczekaj, aż skończy.");
+  }
   await forget(ddb, table, item, deps.s3);
 }
 
@@ -236,6 +270,44 @@ async function handleAdminModels(method, path, ddb, table, sub, body, audit, inj
   return result;
 }
 
+// Groups in the token look like "[admin players]".
+function mayMake(access, claims) {
+  if (access === "all") return true;
+  return access === "admin" && String(claims["cognito:groups"] || "").replace(/[[\]"]/g, "").split(/[\s,]+/).includes("admin");
+}
+
+// Models of a player, for credits. Until the admin turns it on, the answer says only that it is off.
+async function handleMyModels(method, path, ddb, table, claims, body, injected) {
+  if (!claims || !claims.sub) fail(401, "Wymagane logowanie.");
+  const sub = claims.sub;
+  const settings = await readSettings(ddb, table);
+  if (!mayMake(settings.access, claims)) {
+    if (method === "GET" && path === "/api/my-models") return { enabled: false };
+    fail(404, "Nieznana ścieżka.");
+  }
+  const deps = depsOf(injected);
+  if (path === "/api/my-models" && method === "GET") {
+    const [items, credits] = await Promise.all([listItems(ddb, table, owner(sub)), readCredits(ddb, table, sub)]);
+    return { enabled: true, price: settings.price, ...credits, models: await Promise.all(items.map((item) => withPreview(item, deps))) };
+  }
+  if (path === "/api/my-models" && method === "POST") {
+    // The price seen on the screen. A change made in the meantime must not surprise anyone.
+    if (Number(body.price) !== settings.price) fail(409, "Cena się zmieniła. Odśwież stronę.");
+    if (await readBalance(ddb, table, sub) < settings.price) fail(402, "Masz za mało kredytów. Model kosztuje " + settings.price + ".");
+    return { model: await createModel(ddb, table, sub, body, deps, settings.price) };
+  }
+  const match = path.match(/^\/api\/my-models\/([^/]+)(?:\/(retry|delete))?$/);
+  if (!match) fail(400, "Nieznana ścieżka.");
+  const id = decodeURIComponent(match[1]);
+  if (method === "GET" && !match[2]) return { model: await openModel(ddb, table, sub, id, deps) };
+  if (method === "POST" && match[2] === "retry") return { model: await retryModel(ddb, table, sub, id, deps) };
+  if (method === "POST" && match[2] === "delete") {
+    await deleteModel(ddb, table, sub, id, deps);
+    return { deleted: true };
+  }
+  fail(400, "Nieznana ścieżka.");
+}
+
 // The official shelf, for everyone who is logged in.
 async function handleShelf(method, path, ddb, table, claims, injected) {
   if (!claims || !claims.sub) fail(401, "Wymagane logowanie.");
@@ -251,4 +323,4 @@ async function handleShelf(method, path, ddb, table, claims, injected) {
   };
 }
 
-module.exports = { CHECK_SK, fileKey, handleAdminModels, handleShelf, modelSk, owner, releaseModels };
+module.exports = { CHECK_SK, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, owner, refund, releaseModels };

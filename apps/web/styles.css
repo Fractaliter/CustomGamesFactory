@@ -555,6 +555,12 @@ body.my-maps-mode main { justify-content: flex-start; }
 .admin-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .admin-model { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); background: #12100e; }
 .admin-model img { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.admin-model p { margin: 0; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.admin-model p:not(.admin-model-facts) { margin: 0; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.admin-model .admin-model-facts { margin: 0; font-size: 14px; }
 .admin-model progress { width: 100%; }
 .admin-model-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.admin-field { display: grid; gap: 4px; }
+.admin-field select { background: var(--field); color: var(--cream); border: 2px solid var(--steel); padding: 6px 14px; font: inherit; }
+.resources-maker:empty { display: none; }
+.resources-maker { display: grid; gap: 12px; }
+.resources-maker input { background: var(--field); color: var(--cream); border: 2px solid var(--steel); padding: 8px 14px; font: inherit; }

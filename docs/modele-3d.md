@@ -25,6 +25,7 @@ nasz prywatny bucket models/{sub}/{id}/model.glb i podgląd
 | Rozmiar | Do 20 000 trójkątów (decyzja 7). Wybór: 5, 10 albo 20 tysięcy |
 | Pobieranie | Podpisany link do bucketa, ważny 15 minut. Bucket nie jest publiczny |
 | Limit | Najwyżej 3 modele naraz |
+| Praca w tle | Model powstaje na serwerze, także po zamknięciu strony. Karta pokazuje postęp, czas i koszt, w trakcie i po zakończeniu |
 
 API: `GET`, `POST /api/admin/models`, `POST /api/admin/models/check`, `GET /api/admin/models/{id}`, `POST /api/admin/models/{id}/retry|delete|publish|unpublish`, oraz `GET /api/models` z półką dla zalogowanych.
 
@@ -56,13 +57,17 @@ Model jest nieruchomą figurą. Szkielet, animacje i użycie modelu w mapie to o
 Portfel przedpłacony, tak jak w Tripo: gracz doładowuje, generowanie zdejmuje kredyty.
 
 - **Księga, nie samo saldo.** Każdy ruch to osobny, niezmienny wpis: doładowanie, rezerwacja, pobranie, zwrot, korekta administratora. Saldo zmienia się w tej samej transakcji co wpis.
-- **Rezerwacja przed zleceniem.** Udany model pobiera kredyty, nieudany je oddaje. Dwa kliknięcia naraz nie zejdą poniżej zera.
+- **Opłata przy zleceniu.** Nieudany model oddaje kredyty. Gdy Tripo model zrobiło, a zawiodło pobranie pliku, ponowienie jest bezpłatne. Dwa kliknięcia naraz nie zejdą poniżej zera.
 - **Doładowanie zapisuje tylko webhook operatora**, z podpisem i jednym wpisem na płatność. Powrót gracza na stronę niczego nie dolicza.
 - **Operator:** propozycja to Stripe Checkout, płatność jednorazowa w PLN, z BLIK i kartą. Danych karty nie widzimy.
 - **Cena:** z cennika Tripo model H3.5 ze zwykłą teksturą to 40 kredytów Tripo. Blog Tripo podaje 1 USD za 100 kredytów API, czyli około 0,40 USD za model, przed marżą, podatkiem i prowizją operatora. Panel zapisuje prawdziwy koszt każdego modelu, więc cenę ustalamy na liczbach.
 - **Administrator** dodaje kredyty testowe i widzi księgę.
 
-Kolejność: księga i kredyty od administratora → generowanie dla graczy → płatności w trybie testowym → płatności na żywo.
+Gotowe w kodzie: historia, saldo, kredyty dodawane przez administratora (`/admin` → Kredyty), cena modelu i generowanie dla graczy w `/resources` za wyłącznikiem. Wyłącznik ma trzy położenia: wyłączone (domyślnie), tylko admin, wszyscy.
+
+API: `GET`, `POST /api/admin/credits` (ustawienia), `GET`, `POST /api/admin/credits/{username}`, `GET`, `POST /api/my-models`, `GET /api/my-models/{id}`, `POST /api/my-models/{id}/retry|delete`.
+
+Następne: płatności w trybie testowym → płatności na żywo. Właściciel ma już Stripe dla zrobpostep.pl. CGF dostaje osobne konto Stripe pod tym samym loginem: osobna nazwa na wyciągu, osobne klucze i webhooki, więc zdarzenia jednego projektu nie trafiają do drugiego. Przy prawdziwych płatnościach usunięcie konta gracza musi zostawiać dane potrzebne do księgowości.
 
 ### Do rozstrzygnięcia przed sprzedażą
 
