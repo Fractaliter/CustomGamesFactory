@@ -40,6 +40,8 @@ powershell -ExecutionPolicy Bypass -File C:\Projects\CGFClient\headless-sim\tool
 
 Wynik: `C:\Projects\CGFClient\headless-sim\Builds\CGF-Android.apk`
 
+Skrypt dla Windows sam uruchamia grę na 20 sekund i przerywa, gdy gra zgłasza błąd albo brakuje ustawień grafiki PC. Nie zamykaj wtedy okna gry.
+
 Buduj jedno po drugim, nie naraz. Zainstaluj plik u siebie i sprawdź, czy gra się uruchamia, zanim pójdziesz dalej.
 
 ## Krok 3. Przygotuj stronę
