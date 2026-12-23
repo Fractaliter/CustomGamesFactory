@@ -63,6 +63,8 @@ for pack, shown in SHOWN.items():
         put(SITE / "sprites" / pack / path.name, first_row(path) if clip else path.read_bytes())
 for target, name in MODELS.items():
     put(SITE / "models" / target, (PACKS / "moba" / "models" / name).read_bytes())
+for name in ("seraphine", "ignar", "pelzacz", "biegacz", "pancerny", "herszt"):
+    put(SITE / "models" / "siege" / (name + ".glb"), (PACKS / "siege" / "models" / (name + ".glb")).read_bytes())
 
 print(json.dumps({"changed": len(stale), "files": stale[:8]}))
 if CHECK and stale:

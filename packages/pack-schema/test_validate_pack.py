@@ -169,6 +169,28 @@ class PackContractTests(unittest.TestCase):
         self.assertIn("logic.waveMs", edit("logic.json", lambda data: data.update(waveMs=0)))
         self.assertIn("nieznane pola", edit("logic.json", lambda data: data.update(script="x")))
 
+    def test_siege_pack(self):
+        folder = copy_pack(ROOT / "packages" / "official-maps" / "siege")
+        try:
+            reseal(folder)
+            self.assertEqual(validate_folder(folder)["mode"], "siege")
+            for name, change, text in (
+                ("map.json", lambda data: data["starts"][0].update(team=2), "jednej drużyny"),
+                ("map.json", lambda data: data.update(roads=[]), "map.roads"),
+                ("logic.json", lambda data: data["waves"][0]["groups"][0].update(id="aurelion"), "nieznany atakujący"),
+                ("logic.json", lambda data: data["waves"][0]["groups"][0].update(road="zachod"), "nieznana droga"),
+            ):
+                before = (folder / name).read_text(encoding="utf-8")
+                data = json.loads(before)
+                change(data)
+                (folder / name).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                with self.assertRaises(PackError, msg=text) as caught:
+                    validate_folder(folder, check_hash=False)
+                self.assertIn(text, "; ".join(caught.exception.errors))
+                (folder / name).write_text(before, encoding="utf-8")
+        finally:
+            shutil.rmtree(folder)
+
     def test_missing_catalog_fails(self):
         folder = copy_pack(TWO_CAMPS)
         try:

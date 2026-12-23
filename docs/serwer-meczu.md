@@ -9,7 +9,7 @@ Decyzja właściciela z 22 grudnia 2026: mecze przechodzą z odpytywania API (`l
 | 1 | Serwer i test obciążenia z botami | zrobione, tylko lokalnie |
 | 2 | Bilet z API pokoju, klient na WebSocketach, powrót do meczu, sumy kontrolne | API zrobione, klient w wersji 0.9.0 |
 | 3 | Uruchomienie na EC2 | działa od 23 grudnia 2026 |
-| 4 | Mecze powyżej 2 graczy | do zrobienia. Mapy mają dziś po dwa miejsca startowe, a zasady wygranej znają dwie strony |
+| 4 | Mecze powyżej 2 graczy | 2 na 2 w RTS i MOBA działa od wersji 0.9.3. 2 na 2 w Tower Defense i Dwóch obozach oraz Oblężenie dla 1–4 graczy są gotowe i czekają na wydanie |
 
 ## Podział pracy
 

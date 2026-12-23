@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "id": "siege",
+  "displayName": "Oblężenie",
+  "author": "Custom Games Factory",
+  "view": "action3d",
+  "license": "official",
+  "kind": "strategy",
+  "mode": "siege",
+  "players": 4,
+  "preview": "preview.png",
+  "hash": "7ab583d001bbd994e5775f6c765b0239eeed4442a5689944560f3808f46bb2cc",
+  "bytes": 19459537
+}

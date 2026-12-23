@@ -147,6 +147,24 @@ describe("schema 2 pack validator", () => {
     assert.match(await broken("logic.json", (data) => { data.script = "x"; }), /nieznane pola/);
   });
 
+  it("accepts the official siege pack and refuses a broken one", async () => {
+    const files = validator.readFolder(path.join(__dirname, "..", "official-maps", "siege"));
+    const result = await validator.validatePack(files);
+    assert.equal(result.ok, true, result.errors.join("; "));
+    assert.equal(result.mode, "siege");
+    const broken = async (name, change) => {
+      const data = JSON.parse(Buffer.from(files[name]).toString("utf8"));
+      change(data);
+      const answer = await validator.validatePack(Object.assign({}, files, { [name]: Buffer.from(JSON.stringify(data)) }), { checkHash: false });
+      return answer.errors.join("; ");
+    };
+    assert.match(await broken("map.json", (data) => { data.starts[0].team = 2; }), /jednej drużyny/);
+    assert.match(await broken("map.json", (data) => { data.roads = []; }), /map\.roads/);
+    assert.match(await broken("logic.json", (data) => { data.waves[0].groups[0].id = "aurelion"; }), /nieznany atakujący/);
+    assert.match(await broken("logic.json", (data) => { data.waves[0].groups[0].road = "zachod"; }), /nieznana droga/);
+    assert.match(await broken("logic.json", (data) => { data.win = "destroy-nexus"; }), /logic siege/);
+  });
+
   it("fails when catalog is missing", async () => {
     const folder = copyPack(twoCamps);
     try {

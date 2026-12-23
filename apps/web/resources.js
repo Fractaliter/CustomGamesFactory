@@ -13,6 +13,12 @@
     { id: "moba-demon-wieza", name: "Wieża Demonów MOBA", note: "Budowla MOBA", file: "moba/demon-wieza.glb" },
     { id: "moba-aniol-nexus", name: "Nexus Aniołów", note: "Budowla MOBA", file: "moba/aniol-nexus.glb" },
     { id: "moba-demon-nexus", name: "Nexus Demonów", note: "Budowla MOBA", file: "moba/demon-nexus.glb" },
+    { id: "siege-seraphine", name: "Seraphine z Oblężenia", note: "Bohaterka Oblężenia", file: "siege/seraphine.glb" },
+    { id: "siege-ignar", name: "Ignar", note: "Bohater Oblężenia", file: "siege/ignar.glb" },
+    { id: "siege-herszt", name: "Herszt", note: "Boss Oblężenia", file: "siege/herszt.glb" },
+    { id: "siege-pancerny", name: "Pancerny", note: "Atakujący w Oblężeniu", file: "siege/pancerny.glb" },
+    { id: "siege-biegacz", name: "Biegacz", note: "Atakujący w Oblężeniu", file: "siege/biegacz.glb" },
+    { id: "siege-pelzacz", name: "Pełzacz", note: "Atakujący w Oblężeniu", file: "siege/pelzacz.glb" },
   ];
   const UNIT_CLIPS = {
     walk: { frames: 8, fps: 12, label: "Chód" },

@@ -39,6 +39,7 @@ describe("official map offering", () => {
     assert.equal(lobbyMapIsOffered({ mapId: "tower-defense" }), true);
     assert.equal(isInactiveMapId("rts"), false);
     assert.equal(isInactiveMapId("moba"), false);
+    assert.equal(isInactiveMapId("siege"), false);
     assert.equal(mapIsOffered(rts), true);
     assert.equal(lobbyMapIsOffered({ mapId: "rts" }), true);
   });

@@ -1,0 +1,373 @@
+{
+  "schema": 2,
+  "mode": "siege",
+  "verbs": [
+    "select",
+    "move",
+    "attack"
+  ],
+  "win": "survive-siege",
+  "startGold": 600,
+  "goldPerSecond": 2,
+  "heroKillGold": 0,
+  "towerGold": 0,
+  "maxLevel": 14,
+  "xpFirst": 130,
+  "xpStep": 60,
+  "xpRange": 12000,
+  "firstWaveMs": 15000,
+  "waveMs": 50000,
+  "waveGapMs": 600,
+  "breakMs": 8000,
+  "growPercent": 4,
+  "shareGoldPercent": 45,
+  "respawnMs": 6000,
+  "respawnPerLevelMs": 1500,
+  "recallMs": 5000,
+  "fountainRange": 3600,
+  "waves": [
+    {
+      "name": "Pełzacze",
+      "groups": [
+        {
+          "id": "pelzacz",
+          "count": 5,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Zwiad",
+      "groups": [
+        {
+          "id": "pelzacz",
+          "count": 4,
+          "road": ""
+        },
+        {
+          "id": "biegacz",
+          "count": 3,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Słudzy",
+      "groups": [
+        {
+          "id": "sluga",
+          "count": 5,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Zaklinacze",
+      "groups": [
+        {
+          "id": "sluga",
+          "count": 4,
+          "road": ""
+        },
+        {
+          "id": "zaklinacz",
+          "count": 3,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Szturm północy",
+      "groups": [
+        {
+          "id": "biegacz",
+          "count": 3,
+          "road": ""
+        },
+        {
+          "id": "pancerny",
+          "count": 3,
+          "road": "polnoc"
+        },
+        {
+          "id": "zaklinacz",
+          "count": 3,
+          "road": "polnoc"
+        }
+      ]
+    },
+    {
+      "name": "Rój",
+      "groups": [
+        {
+          "id": "pelzacz",
+          "count": 9,
+          "road": ""
+        },
+        {
+          "id": "biegacz",
+          "count": 4,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Pancerni",
+      "groups": [
+        {
+          "id": "pancerny",
+          "count": 2,
+          "road": ""
+        },
+        {
+          "id": "sluga",
+          "count": 3,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Herszt",
+      "groups": [
+        {
+          "id": "herszt",
+          "count": 1,
+          "road": "srodek"
+        },
+        {
+          "id": "sluga",
+          "count": 4,
+          "road": ""
+        },
+        {
+          "id": "zaklinacz",
+          "count": 2,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Szturm południa",
+      "groups": [
+        {
+          "id": "pelzacz",
+          "count": 4,
+          "road": ""
+        },
+        {
+          "id": "pancerny",
+          "count": 4,
+          "road": "poludnie"
+        },
+        {
+          "id": "zaklinacz",
+          "count": 4,
+          "road": "poludnie"
+        }
+      ]
+    },
+    {
+      "name": "Gończy",
+      "groups": [
+        {
+          "id": "biegacz",
+          "count": 9,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Ciężka piechota",
+      "groups": [
+        {
+          "id": "pancerny",
+          "count": 3,
+          "road": ""
+        },
+        {
+          "id": "zaklinacz",
+          "count": 3,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Wielki rój",
+      "groups": [
+        {
+          "id": "pelzacz",
+          "count": 10,
+          "road": ""
+        },
+        {
+          "id": "sluga",
+          "count": 5,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Trzy kolumny",
+      "groups": [
+        {
+          "id": "pancerny",
+          "count": 3,
+          "road": ""
+        },
+        {
+          "id": "sluga",
+          "count": 4,
+          "road": ""
+        },
+        {
+          "id": "zaklinacz",
+          "count": 4,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Ostatni szturm",
+      "groups": [
+        {
+          "id": "biegacz",
+          "count": 6,
+          "road": ""
+        },
+        {
+          "id": "pancerny",
+          "count": 4,
+          "road": ""
+        },
+        {
+          "id": "zaklinacz",
+          "count": 4,
+          "road": ""
+        }
+      ]
+    },
+    {
+      "name": "Kościany Kolos",
+      "groups": [
+        {
+          "id": "kolos",
+          "count": 1,
+          "road": "srodek"
+        },
+        {
+          "id": "sluga",
+          "count": 5,
+          "road": ""
+        },
+        {
+          "id": "zaklinacz",
+          "count": 3,
+          "road": ""
+        },
+        {
+          "id": "herszt",
+          "count": 1,
+          "road": "polnoc"
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "ostrze",
+      "name": "Ostrze Świtu",
+      "text": "+20 obrażeń ataku",
+      "icon": "ostrze",
+      "texture": "textures/item-ostrze.png",
+      "cost": 600,
+      "hp": 0,
+      "mana": 0,
+      "damage": 20,
+      "power": 0,
+      "armor": 0,
+      "speed": 0,
+      "lifesteal": 0,
+      "hpRegen": 0
+    },
+    {
+      "id": "klinga",
+      "name": "Krwawa Klinga",
+      "text": "+25 obrażeń ataku, leczenie 10% z ataków",
+      "icon": "klinga",
+      "texture": "textures/item-klinga.png",
+      "cost": 1100,
+      "hp": 0,
+      "mana": 0,
+      "damage": 25,
+      "power": 0,
+      "armor": 0,
+      "speed": 0,
+      "lifesteal": 10,
+      "hpRegen": 0
+    },
+    {
+      "id": "rozdzka",
+      "name": "Różdżka Gwiazd",
+      "text": "+45 mocy zaklęć, +150 many",
+      "icon": "rozdzka",
+      "texture": "textures/item-rozdzka.png",
+      "cost": 850,
+      "hp": 0,
+      "mana": 150,
+      "damage": 0,
+      "power": 45,
+      "armor": 0,
+      "speed": 0,
+      "lifesteal": 0,
+      "hpRegen": 0
+    },
+    {
+      "id": "pancerz",
+      "name": "Płyta Strażnika",
+      "text": "+30 pancerza, +120 życia",
+      "icon": "pancerz",
+      "texture": "textures/item-pancerz.png",
+      "cost": 750,
+      "hp": 120,
+      "mana": 0,
+      "damage": 0,
+      "power": 0,
+      "armor": 30,
+      "speed": 0,
+      "lifesteal": 0,
+      "hpRegen": 0
+    },
+    {
+      "id": "serce",
+      "name": "Serce Olbrzyma",
+      "text": "+320 życia, szybsze leczenie",
+      "icon": "serce",
+      "texture": "textures/item-serce.png",
+      "cost": 900,
+      "hp": 320,
+      "mana": 0,
+      "damage": 0,
+      "power": 0,
+      "armor": 0,
+      "speed": 0,
+      "lifesteal": 0,
+      "hpRegen": 30
+    },
+    {
+      "id": "buty",
+      "name": "Buty Wiatru",
+      "text": "+0,6 szybkości ruchu",
+      "icon": "buty",
+      "texture": "textures/item-buty.png",
+      "cost": 500,
+      "hp": 0,
+      "mana": 0,
+      "damage": 0,
+      "power": 0,
+      "armor": 0,
+      "speed": 600,
+      "lifesteal": 0,
+      "hpRegen": 0
+    }
+  ]
+}
