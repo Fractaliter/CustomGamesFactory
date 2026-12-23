@@ -18,6 +18,8 @@ const { matchAccess } = require("./ticket");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
+// The first client that can play on the match server.
+const MATCH_CLIENT = "0.9.0";
 const COUNTDOWN_MS = 5000;
 const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
 const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/download/client.json";
@@ -85,7 +87,7 @@ exports.handler = async (event) => {
       if (method === "POST" && action === "leave") return reply(200, await leaveLobby(id, user));
       if (method === "POST" && action === "ready") {
         await requireCurrentGameClient(event, claims);
-        return reply(200, { lobby: await setReady(id, user, body) });
+        return reply(200, { lobby: await setReady(id, user, body, isAtLeast(header(event, "x-cgf-client-version"), MATCH_CLIENT)) });
       }
       if (method === "POST" && action === "race") {
         await requireCurrentGameClient(event, claims);
@@ -368,11 +370,12 @@ async function leaveLobby(id, user) {
   return { left: true, closed: false, lobby: publicLobby(next) };
 }
 
-async function setReady(id, user, body) {
+async function setReady(id, user, body, net) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
     const player = seated(lobby, user);
     player.ready = Boolean(body.ready);
+    player.net = net;
     pushChat(lobby, "Gra", user.name + (player.ready ? " jest gotów." : " cofa gotowość."));
     lobby.expiresAt = freshExpiry();
     return lobby;

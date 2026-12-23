@@ -91,4 +91,4 @@ python infra/aws/provision-match.py --off      API przestaje, mecze wracają na 
 
 Push na `main` nie wgrywa kodu serwera. Wgranie nowego kodu kończy trwające mecze. Klucz biletów leży w Parameter Store (`/customgamesfactory/match-ticket-key`).
 
-Bilet jest w odpowiedzi pokoju jako `match: {url, ticket}`, tylko dla gracza, który siedzi w wystartowanym pokoju z przeciwnikiem.
+Bilet jest w odpowiedzi pokoju jako `match: {url, ticket}`, tylko dla gracza, który siedzi w wystartowanym pokoju z przeciwnikiem. Obaj muszą mieć klienta 0.9.0 albo nowszego. Pokój ze starszym klientem gra przez `lobby.wire`.
