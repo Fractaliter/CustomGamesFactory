@@ -4,7 +4,7 @@
   const PHONE_MESSAGE = "Na tym telefonie nie ma jeszcze gry. Działa na komputerze z Windows i na Androidzie.";
   const ANDROID_PACKAGE = "com.customgamesfactory.trial";
   const ANDROID_LINES = [
-    "To samo konto i te same pokoje co na komputerze. Grasz solo albo 1v1 w RTS, Tower Defense, Dwa obozy i MOBA, także przeciw graczowi na komputerze.",
+    "To samo konto i te same pokoje co na komputerze. Grasz solo, 1v1 albo 2v2 w RTS, Tower Defense, Dwa obozy i MOBA oraz w Oblężenie do 4 osób razem, także przeciw graczowi na komputerze.",
     "Po pobraniu otwórz plik. Android zapyta o zgodę na instalowanie aplikacji z przeglądarki, bo gra nie jest jeszcze w Google Play.",
   ];
 
