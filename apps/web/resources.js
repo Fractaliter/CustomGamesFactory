@@ -1,19 +1,27 @@
 (function () {
   const MODELS = [
-    { id: "bonebeast", name: "Bonebeast", note: "Przyzwanie Noctisa", file: "bonebeast.glb" },
+    { id: "bonebeast", name: "Kościana Bestia", note: "Przyzwanie Noctisa", file: "bonebeast.glb" },
     { id: "noctis", name: "Noctis", note: "Grywalna postać", file: "noctis.glb" },
     { id: "aurelion", name: "Aurelion", note: "Grywalna postać", file: "aurelion.glb" },
     { id: "cyclops", name: "Cyklop", note: "Boss HeavenFall", file: "cyclops.glb" },
     { id: "seraphine", name: "Seraphine", note: "Grywalna postać", file: "seraphine.glb" },
+    { id: "moba-aniol-straznik", name: "Strażnik MOBA", note: "Jednostka MOBA", file: "moba/aniol-straznik.glb" },
+    { id: "moba-aniol-lucznik", name: "Łucznik MOBA", note: "Jednostka MOBA", file: "moba/aniol-lucznik.glb" },
+    { id: "moba-demon-sluga", name: "Sługa MOBA", note: "Jednostka MOBA", file: "moba/demon-sluga.glb" },
+    { id: "moba-demon-zaklinacz", name: "Zaklinacz MOBA", note: "Jednostka MOBA", file: "moba/demon-zaklinacz.glb" },
+    { id: "moba-aniol-wieza", name: "Wieża Aniołów MOBA", note: "Budowla MOBA", file: "moba/aniol-wieza.glb" },
+    { id: "moba-demon-wieza", name: "Wieża Demonów MOBA", note: "Budowla MOBA", file: "moba/demon-wieza.glb" },
+    { id: "moba-aniol-nexus", name: "Nexus Aniołów", note: "Budowla MOBA", file: "moba/aniol-nexus.glb" },
+    { id: "moba-demon-nexus", name: "Nexus Demonów", note: "Budowla MOBA", file: "moba/demon-nexus.glb" },
   ];
   const UNIT_CLIPS = {
-    walk: { frames: 4, fps: 8, label: "Chód" },
-    attack: { frames: 3, fps: 12, label: "Atak" },
+    walk: { frames: 8, fps: 12, label: "Chód" },
+    attack: { frames: 6, fps: 12, label: "Atak" },
   };
   const BUILDER_CLIPS = {
-    walk: { frames: 4, fps: 8, label: "Chód" },
-    attack: { frames: 3, fps: 12, label: "Atak" },
-    mine: { frames: 4, fps: 6, label: "Kopanie" },
+    walk: { frames: 8, fps: 12, label: "Chód" },
+    attack: { frames: 6, fps: 12, label: "Atak" },
+    mine: { frames: 6, fps: 8, label: "Kopanie" },
   };
   const BUILDING_CLIPS = {
     idle: { frames: 4, fps: 4, label: "Bezczynność" },
@@ -29,7 +37,7 @@
     { id: "sanktuarium", name: "Sanktuarium", note: "Budynek", file: "sanktuarium.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "gniazdo", name: "Gniazdo", note: "Budynek", file: "gniazdo.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "warsztat", name: "Warsztat", note: "Budynek", file: "warsztat.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "baszta", name: "Baszta", note: "Budynek", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "baszta", name: "Wieża", note: "Budynek", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "builder", name: "Chłop", note: "Budowniczy", file: "builder.png", previewClip: "walk", clips: BUILDER_CLIPS },
     { id: "budowniczy", name: "Budowniczy", note: "Budowniczy", file: "budowniczy.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "warrior", name: "Piechur", note: "Wojownik", file: "warrior.png", previewClip: "walk", clips: UNIT_CLIPS },
@@ -50,10 +58,15 @@
     { id: "jadowa", name: "Jadowa", note: "Wieża", file: "jadowa.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "obleznicza", name: "Oblężnicza", note: "Wieża", file: "obleznicza.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "swieta", name: "Święta", note: "Wieża", file: "swieta.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "pelzacz", name: "Pełzacz", note: "Potwór fali", file: "pelzacz.png", folder: "tower-defense", map: "Tower Defense", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "biegacz", name: "Biegacz", note: "Potwór fali", file: "biegacz.png", folder: "tower-defense", map: "Tower Defense", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "pancerny", name: "Pancerny", note: "Potwór fali", file: "pancerny.png", folder: "tower-defense", map: "Tower Defense", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "herszt", name: "Herszt", note: "Potwór fali", file: "herszt.png", folder: "tower-defense", map: "Tower Defense", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "portal", name: "Portal", note: "Wejście potworów", file: "portal.png", folder: "tower-defense", map: "Tower Defense", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-budowniczy", name: "Budowniczy Aniołów", note: "Budowniczy", file: "aniol-budowniczy.png", folder: "rts", map: "RTS", previewClip: "walk", clips: BUILDER_CLIPS },
     { id: "demon-budowniczy", name: "Budowniczy Demonów", note: "Budowniczy", file: "demon-budowniczy.png", folder: "rts", map: "RTS", previewClip: "walk", clips: BUILDER_CLIPS },
     { id: "aniol-straznik", name: "Strażnik Aniołów", note: "Wojownik", file: "aniol-straznik.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
-    { id: "demon-wojownik", name: "Wojownik Demonów", note: "Wojownik", file: "demon-wojownik.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "demon-wojownik", name: "Wojownik Demonów", note: "Wojownik", file: "demon-wojownik.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
     { id: "aniol-lucznik", name: "Łucznik Aniołów", note: "Strzelec", file: "aniol-lucznik.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "demon-lucznik", name: "Łucznik Demonów", note: "Strzelec", file: "demon-lucznik.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "aniol-ratusz", name: "Ratusz Aniołów", note: "Zamek startu", file: "aniol-ratusz.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
@@ -62,8 +75,29 @@
     { id: "demon-koszary", name: "Koszary Demonów", note: "Budynek", file: "demon-koszary.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-strzelnica", name: "Strzelnica Aniołów", note: "Budynek", file: "aniol-strzelnica.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-strzelnica", name: "Strzelnica Demonów", note: "Budynek", file: "demon-strzelnica.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-miotacz", name: "Miotacz Aniołów", note: "Jednostka", file: "aniol-miotacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "aniol-swietlisty", name: "Świetlisty Aniołów", note: "Jednostka", file: "aniol-swietlisty.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "aniol-skrzydlak", name: "Skrzydlak Aniołów", note: "Jednostka", file: "aniol-skrzydlak.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "aniol-zaklinacz", name: "Zaklinacz Aniołów", note: "Jednostka", file: "aniol-zaklinacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "aniol-farm", name: "Farma Aniołów", note: "Budynek", file: "aniol-farm.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-krag-magow", name: "Krąg Magów Aniołów", note: "Budynek", file: "aniol-krag-magow.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-sanktuarium", name: "Sanktuarium Aniołów", note: "Budynek", file: "aniol-sanktuarium.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-gniazdo", name: "Gniazdo Aniołów", note: "Budynek", file: "aniol-gniazdo.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-warsztat", name: "Warsztat Aniołów", note: "Budynek", file: "aniol-warsztat.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-baszta", name: "Wieża Aniołów", note: "Budynek", file: "aniol-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-miotacz", name: "Miotacz Demonów", note: "Jednostka", file: "demon-miotacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "demon-swietlisty", name: "Świetlisty Demonów", note: "Jednostka", file: "demon-swietlisty.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "demon-skrzydlak", name: "Skrzydlak Demonów", note: "Jednostka", file: "demon-skrzydlak.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "demon-zaklinacz", name: "Zaklinacz Demonów", note: "Jednostka", file: "demon-zaklinacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "demon-farm", name: "Farma Demonów", note: "Budynek", file: "demon-farm.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-krag-magow", name: "Krąg Magów Demonów", note: "Budynek", file: "demon-krag-magow.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-sanktuarium", name: "Sanktuarium Demonów", note: "Budynek", file: "demon-sanktuarium.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-gniazdo", name: "Gniazdo Demonów", note: "Budynek", file: "demon-gniazdo.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-warsztat", name: "Warsztat Demonów", note: "Budynek", file: "demon-warsztat.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-baszta", name: "Wieża Demonów", note: "Budynek", file: "demon-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "dom", name: "Dom", note: "Budynek", file: "dom.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "rts-gold-mine", name: "Kopalnia RTS", note: "Budynek", file: "gold-mine.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "rts-gold-mine", name: "Kopalnia RTS", note: "Budynek", file: "gold-mine.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, wide: true },
+    { id: "rts-tree", name: "Drzewo RTS", note: "Dekoracja mapy", file: "tree.png", folder: "rts", map: "RTS" },
   ];
   const PAGE_SIZE = 8;
   const TYPE_LABELS = {
@@ -114,12 +148,14 @@
   }
 
   function frameSize(sprite) {
-    if (sprite.square) return { w: 64, h: 64 };
-    return { w: 48, h: 64 };
+    if (sprite.wide) return { w: 144, h: 96 };
+    if (sprite.square) return { w: 96, h: 96 };
+    return { w: 72, h: 96 };
   }
 
-  function animScale(className) {
-    return String(className || "").includes("resources-sprite-hero") ? 4 : 2;
+  function animScale(sprite, className) {
+    if (String(className || "").includes("resources-sprite-hero")) return 3;
+    return sprite.wide ? 1 : 1.5;
   }
 
   function stillSprite(sprite, className) {
@@ -142,7 +178,7 @@
     if (sprite.square) view.dataset.square = "1";
     const frames = spec.frames;
     const size = frameSize(sprite);
-    const scale = animScale(className);
+    const scale = animScale(sprite, className);
     const frameW = size.w * scale;
     const frameH = size.h * scale;
     view.style.boxSizing = "content-box";

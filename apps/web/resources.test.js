@@ -272,7 +272,7 @@ describe("factory resources page", () => {
     const env = createDom();
     await renderSignedIn(env);
     const api = env.windowObj.CGFResources;
-    assert.equal(api.SPRITES.length, 44);
+    assert.equal(api.SPRITES.length, 70);
     assert.equal(api.SPRITES.some((item) => item.id === "farm"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "gold-mine"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "tree"), true);
@@ -315,7 +315,7 @@ describe("factory resources page", () => {
     const tree = api.SPRITES.find((item) => item.id === "tree");
     const wand = api.SPRITES.find((item) => item.id === "wand");
     assert.deepEqual(Object.keys(builder.clips), ["walk", "attack", "mine"]);
-    assert.equal(builder.clips.mine.frames, 4);
+    assert.equal(builder.clips.mine.frames, 6);
     assert.equal(builder.previewClip, "walk");
     assert.equal(carpenter.name, "Budowniczy");
     assert.deepEqual(Object.keys(carpenter.clips), ["walk", "attack"]);
@@ -348,10 +348,10 @@ describe("factory resources page", () => {
     const polishTower = api.filterItems(items, { type: "sprite", q: "lucznicza", page: 1 });
     assert.equal(polishTower[0].id, "lucznicza");
     const towerKind = api.filterItems(items, { type: "sprite", q: "wieza", page: 1 });
-    assert.equal(towerKind.length, 10);
-    assert.equal(towerKind.every((item) => item.note === "Wieża"), true);
+    assert.equal(towerKind.filter((item) => item.note === "Wieża").length, 10);
+    assert.equal(towerKind.length, 13);
     const tdMap = api.filterItems(items, { type: "sprite", q: "tower defense", page: 1 });
-    assert.equal(tdMap.length, 10);
+    assert.equal(tdMap.length, 15);
     const page = api.pageSlice(items, 2);
     assert.equal(page.page, 2);
     assert.equal(page.items.length, api.PAGE_SIZE);
@@ -364,7 +364,7 @@ describe("factory resources page", () => {
     assert.equal(mineClip.some((item) => item.id === "aniol-budowniczy"), true);
     assert.equal(mineClip.some((item) => item.id === "warrior"), false);
     const rts = api.filterItems(items, { type: "sprite", q: "rts", page: 1 });
-    assert.equal(rts.length, 14);
+    assert.equal(rts.length, 35);
     assert.equal(rts.some((item) => item.id === "aniol-straznik"), true);
     assert.equal(rts.some((item) => item.id === "demon-koszary"), true);
   });
@@ -402,15 +402,15 @@ describe("factory resources page", () => {
     assert.equal(builderAnims.length, 3);
     assert.equal(builderAnims[0].dataset.clip, "walk");
     assert.equal(builderAnims[1].dataset.clip, "attack");
-    assert.equal(builderAnims[1].dataset.frames, "3");
+    assert.equal(builderAnims[1].dataset.frames, "6");
     assert.equal(builderAnims[2].dataset.clip, "mine");
     assert.equal(builderAnims[2].dataset.sheet, "builder-mine.png");
-    assert.equal(builderAnims[2].dataset.frames, "4");
+    assert.equal(builderAnims[2].dataset.frames, "6");
     assert.match(String(builderAnims[2].style.backgroundImage), /builder-mine\.png/);
     assert.equal(builderAnims[0].style.backgroundPosition, "0px 0px");
-    assert.equal(builderAnims[0].style.backgroundSize, "768px 256px");
-    assert.equal(builderAnims[0].style.width, "192px");
-    assert.equal(builderAnims[0].style.height, "256px");
+    assert.equal(builderAnims[0].style.backgroundSize, "1728px 288px");
+    assert.equal(builderAnims[0].style.width, "216px");
+    assert.equal(builderAnims[0].style.height, "288px");
     assert.equal(builderAnims[0].style.boxSizing, "content-box");
     const animCss = fs.readFileSync(path.join(rootDir, "styles.css"), "utf8");
     assert.match(animCss, /\.resources-sprite-anim \{[^}]*box-sizing:\s*content-box/);
@@ -455,7 +455,7 @@ describe("factory resources page", () => {
     assert.equal(towerAnim.dataset.sheet, "straznica-idle.png");
     assert.equal(towerAnim.dataset.square, "1");
     assert.match(String(towerAnim.style.backgroundImage), /\/sprites\/tower-defense\/straznica-idle\.png/);
-    assert.equal(towerAnim.style.backgroundSize, "512px 128px");
+    assert.equal(towerAnim.style.backgroundSize, "576px 144px");
     assert.match(towerCard.textContent, /Strażnica/);
     assert.match(towerCard.textContent, /Wieża/);
     assert.equal(towerCard.textContent.includes("Castle Fight"), false);
@@ -471,7 +471,7 @@ describe("factory resources page", () => {
     assert.equal(towerAnims.length, 2);
     assert.equal(towerAnims[0].dataset.clip, "idle");
     assert.equal(towerAnims[1].dataset.clip, "work");
-    assert.equal(towerAnims[0].style.backgroundSize, "1024px 256px");
+    assert.equal(towerAnims[0].style.backgroundSize, "1152px 288px");
     assert.match(String(towerAnims[1].style.backgroundImage), /\/sprites\/tower-defense\/swieta-work\.png/);
 
     const rtsDetail = createDom();
@@ -492,12 +492,32 @@ describe("factory resources page", () => {
     assert.match(String(rtsMineAnims[1].style.backgroundImage), /\/sprites\/rts\/gold-mine-work\.png/);
   });
 
+  it("has a file with whole frames for every sprite, clip and model", () => {
+    const env = createDom();
+    loadResources(env);
+    const api = env.windowObj.CGFResources;
+    const size = (file) => {
+      const bytes = fs.readFileSync(path.join(rootDir, file));
+      return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+    };
+    api.SPRITES.forEach((sprite) => {
+      const stem = "sprites/" + (sprite.folder || "two-camps") + "/" + sprite.file.replace(".png", "");
+      const still = size(stem + ".png");
+      Object.entries(sprite.clips || {}).forEach(([clip, spec]) => {
+        const width = sprite.wide ? 144 : sprite.square ? 96 : 72;
+        assert.deepEqual(still, [width, 96], sprite.id);
+        assert.deepEqual(size(stem + "-" + clip + ".png"), [width * spec.frames, 96], sprite.id + " " + clip);
+      });
+    });
+    api.MODELS.forEach((model) => assert.equal(fs.existsSync(path.join(rootDir, "models", model.file)), true, model.id));
+  });
+
   it("filters the signed-in shelf by type and search", async () => {
     const env = createDom({ search: "?type=model" });
     await renderSignedIn(env);
     const cards = env.app.querySelectorAll(".resources-catalog-card");
-    assert.equal(cards.length, 5);
-    assert.match(env.app.textContent, /Bonebeast/);
+    assert.equal(cards.length, 8);
+    assert.match(env.app.textContent, /Kościana Bestia/);
     assert.equal(env.app.textContent.includes("Kopalnia"), false);
 
     const searchEnv = createDom();
@@ -506,7 +526,7 @@ describe("factory resources page", () => {
     input.value = "drzewo";
     input.dispatch("input");
     const found = searchEnv.app.querySelectorAll(".resources-catalog-card");
-    assert.equal(found.length, 1);
+    assert.equal(found.length, 2);
     assert.match(searchEnv.app.textContent, /Drzewo/);
     assert.equal(searchEnv.location.search.includes("q=drzewo"), true);
   });

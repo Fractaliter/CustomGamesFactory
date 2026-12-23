@@ -49,13 +49,13 @@ Oficjalne sprite'y fabryki leżą w `apps/web/sprites/two-camps/`, pod adresami 
 
 Ratusz, Chłop, Piechur, Łucznik, Kopalnia i Drzewo są w tym samym izometrycznym stylu co wcześniejsze budynki. To oryginalna grafika fabryki. Oficjalna paczka `two-camps` na dystrybucji paczek i manifest klienta w `/download/client.json` zostają bez zmian.
 
-Arkusze animacji leżą obok klatek: `/sprites/two-camps/builder-walk.png` i dalej. Jednostki mają chód (4 klatki) i atak (3 klatki): Chłop, Budowniczy, Piechur, Łucznik, Zaklinacz, Świetlisty, Skrzydlak, Miotacz. Chłop ma też kopanie (4 klatki, `/sprites/two-camps/builder-mine.png`). Budynki mają bezczynność i pracę (po 4 klatki): Ratusz, Farma, Koszary, Strzelnica, Krąg Magów, Sanktuarium, Gniazdo, Warsztat, Baszta, Kopalnia. Drzewo i Różdżka zostają klatką. Na karcie półki jednostka idzie, budynek stoi w bezczynności. Strona `/resources/sprites/{id}` pokazuje wszystkie klipy tej postaci. Źródło arkuszy: CGFClient `main` `1801bb8183d701b8b6c53246b0f3ec682541ecd3`. Klatki chodu trzymają nogi przy tułowiu. Klatki budynków trzymają podstawę w tym samym rzędzie. Odtwarzacz ustawia arkusz w pełnych pikselach klatki, bez przesuwania kadru o ułamek piksela. Ramka 1 px zostaje na zewnątrz, więc widać całą klatkę, łącznie ze stopami, kilofem i podstawą budynku. Etykiety typów zostają zwykłe, na przykład Budynek i Budowniczy.
+Arkusze animacji leżą obok klatek: `/sprites/two-camps/builder-walk.png` i dalej. Jednostki mają chód (8 klatek) i atak (6 klatek): Chłop, Budowniczy, Piechur, Łucznik, Zaklinacz, Świetlisty, Skrzydlak, Miotacz. Chłop ma też kopanie (6 klatek, `/sprites/two-camps/builder-mine.png`). Budynki mają bezczynność i pracę (po 4 klatki): Ratusz, Farma, Koszary, Strzelnica, Krąg Magów, Sanktuarium, Gniazdo, Warsztat, Baszta, Kopalnia. Drzewo i Różdżka zostają klatką. Na karcie półki jednostka idzie, budynek stoi w bezczynności. Strona `/resources/sprites/{id}` pokazuje wszystkie klipy tej postaci. Obrazki, arkusze i modele MOBA kopiuje z paczek gry `python tools/sync-web-sprites.py`, więc półka pokazuje to samo co gra. Obrazy na kartach trybów i tło składa z tych samych obrazków `python tools/make-web-art.py`. Uruchom oba po każdej zmianie grafiki w `packages/official-maps/`. Klatki chodu trzymają nogi przy tułowiu. Klatki budynków trzymają podstawę w tym samym rzędzie. Odtwarzacz ustawia arkusz w pełnych pikselach klatki, bez przesuwania kadru o ułamek piksela. Ramka 1 px zostaje na zewnątrz, więc widać całą klatkę, łącznie ze stopami, kilofem i podstawą budynku. Etykiety typów zostają zwykłe, na przykład Budynek i Budowniczy.
 
 ## Sprite'y 2D wież Tower Defense
 
 Półka oficjalna fabryki `packages/official-maps/tower-defense/` niesie paczkę labiryntu 42×34 z CGFClient `main` `843df5218f542d0c2437a1316d00e82a7ef0fb51`. Lista wież na `/resources` pochodzi z katalogu tej paczki. Klatki wież są te same. Arkusze bezczynności i pracy pochodzą z klienta.
 
-Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresami `/sprites/tower-defense/straznica.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Etykieta typu to **Wieża**. Wieże mają bezczynność i pracę (po 4 klatki, 64×64).
+Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresami `/sprites/tower-defense/straznica.png` i dalej. Karta otwiera `/resources/sprites/{id}`. Etykieta typu to **Wieża**. Wieże mają bezczynność i pracę (po 4 klatki, 96×96).
 
 | Plik | Nazwa | Rola |
 |------|--------|------|
@@ -72,7 +72,7 @@ Oficjalne sprite'y wież leżą w `apps/web/sprites/tower-defense/`, pod adresam
 
 ## Sprite'y 2D mapy RTS
 
-Półka pokazuje sprite'y RTS, które nie są kopią kart Dwa obozy. Anioły i Demony mają własne jednostki i budynki startu, koszar oraz strzelnicy. Wspólne jednostki i budynki RTS, takie jak Zaklinacz i Krąg Magów, korzystają z tych samych arkuszy co Dwa obozy. Osobne karty RTS leżą w `apps/web/sprites/rts/`.
+Półka pokazuje sprite'y RTS, które nie są kopią kart Dwa obozy. Anioły i Demony mają własne jednostki i budynki startu, koszar oraz strzelnicy. Ludzie wyglądają w RTS tak samo jak w Dwóch obozach, więc mają karty tylko tam. Osobne karty RTS leżą w `apps/web/sprites/rts/`.
 
 | Plik | Nazwa | Klipy |
 |------|--------|------|
