@@ -1,0 +1,211 @@
+const { describe, it, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const path = require("path");
+const { fakeDdb, fakeKms, fakeS3 } = require("../../tools/local-agent/fakes");
+const { handleMyMaps, releaseMyMaps, STEP_MS } = require("./my-maps");
+const { handleJob } = require("../agent/worker");
+
+const KEY = "sk-ant-api03-ThisIsOnlyATestKey-0123456789wxyz";
+const PACK = {
+  "map.json": {
+    tiles: ["wwwwwwwwww", "wabcffabcw", "wdefffdefw", "wwwwwwwwww"], buildZones: [{ x: 1, y: 1, width: 3, height: 2 }],
+    starts: [{ x: 1, y: 1 }], waveSpawns: [{ x: 3, y: 2 }], paths: [{ tiles: [{ x: 3, y: 2 }, { x: 1, y: 1 }] }],
+  },
+  "catalog.json": {
+    displayName: "Bagno", buildings: [{ id: "portal", role: "portal" }, { id: "jadowa", role: "tower", label: "Jad", cost: 5 }],
+    units: [{ id: "peasant", role: "worker" }, { id: "biegacz", role: "wave", label: "Pająk", hp: 9 }],
+  },
+  "logic.json": { lives: { start: 20 }, economy: { startingGold: 100 }, waves: { list: [{ hpScale: 1, units: [] }] } },
+};
+
+describe("player maps", () => {
+  let world;
+
+  // The work of cgf-sim: one entry of the plan is one step.
+  function plan(...steps) {
+    world.run = async (folder, item, key) => {
+      world.runs.push({ pending: item.pending, key });
+      const next = steps.shift();
+      if (next.crash) return { code: 2, problem: "zły zapis" };
+      const file = path.join(folder, "talk.json");
+      const talk = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { version: 0, name: "", log: [], messages: ["secret prompt"], attempts: 5, usage: { usd: 0, seconds: 0 } };
+      if (item.pending) talk.log.push({ who: "player", text: item.pending, version: talk.version });
+      if (next.version) {
+        const pack = path.join(folder, "versions", String(next.version));
+        fs.mkdirSync(pack, { recursive: true });
+        for (const [name, value] of Object.entries(PACK)) fs.writeFileSync(path.join(pack, name), JSON.stringify(value));
+        talk.name = "Bagno";
+        talk.version = next.version;
+        talk.log.push({ who: "map", text: "Wersja", version: next.version, usd: 0.1, seconds: 42 });
+      }
+      Object.assign(talk, { status: next.status, error: next.error || "", attempt: 1 });
+      talk.usage.usd += 0.05;
+      talk.usage.seconds += 21;
+      fs.writeFileSync(file, JSON.stringify(talk));
+      return { code: next.status === "error" ? 1 : 0, problem: "" };
+    };
+  }
+
+  async function call(sub, method, route, body) {
+    const reply = (status, payload) => ({ status, ...payload, raw: JSON.stringify(payload) });
+    const event = { requestContext: { http: { method } }, rawPath: "/api" + route };
+    const queue = async (job) => { world.jobs.push(job); };
+    try {
+      const answer = await handleMyMaps(event, world.ddb, "test", sub ? { sub } : null, body || {}, reply, { ...world, queue, kmsKey: "k" });
+      world.answers.push(answer.raw);
+      return answer;
+    } catch (error) {
+      if (!error.status) throw error;
+      world.answers.push(error.message);
+      return { status: error.status, error: error.message };
+    }
+  }
+
+  const deps = () => ({
+    ...world, table: "test", bucket: "drafts", queue: async (job) => { world.jobs.push(job); }, log: (text) => world.logs.push(text),
+    run: (...args) => world.run(...args),
+  });
+
+  async function work() {
+    while (world.jobs.length) {
+      const job = world.jobs.shift();
+      world.done.push(job);
+      await handleJob(job, deps());
+    }
+  }
+
+  const item = (sub, sk) => world.ddb.items.get("USER#" + sub + "\t" + sk);
+
+  beforeEach(() => {
+    process.env.UPLOADS_BUCKET = "drafts";
+    world = { ddb: fakeDdb(), s3: fakeS3(), kms: fakeKms(), jobs: [], done: [], runs: [], logs: [], answers: [] };
+  });
+
+  async function firstMap() {
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    plan({ status: "working" }, { status: "ready", version: 1 });
+    const made = await call("alice", "POST", "/my-maps", { text: "Bagno pełne pająków", difficulty: "easy" });
+    return made.map;
+  }
+
+  it("asks for a login and stays off without a key service", async () => {
+    assert.equal((await call(null, "GET", "/my-maps")).status, 401);
+    const off = await handleMyMaps({ rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice" }, {}, (status) => status);
+    assert.equal(off, 503);
+  });
+
+  it("makes a map in steps and answers a remark", async () => {
+    const map = await firstMap();
+    assert.equal(map.status, "working");
+    const waiting = await call("alice", "GET", "/my-maps/" + map.id);
+    assert.deepEqual(waiting.log.map((entry) => entry.text), ["Bagno pełne pająków"]);
+    assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Trudniej" })).status, 409);
+    assert.equal((await call("alice", "POST", "/my-maps", { text: "Druga" })).status, 409, "one map at a time");
+    await work();
+    assert.deepEqual(world.runs.map((run) => run.pending), ["Bagno pełne pająków", undefined], "the text goes to the model once");
+    assert.equal(world.runs[0].key, KEY);
+
+    const ready = await call("alice", "GET", "/my-maps/" + map.id);
+    assert.deepEqual([ready.map.status, ready.map.version, ready.map.name, ready.map.usd], ["ready", 1, "Bagno", 0.1]);
+    assert.equal(ready.map.seconds, 42);
+    assert.deepEqual([ready.log.at(-1).usd, ready.log.at(-1).seconds], [0.1, 42]);
+    assert.equal(ready.raw.includes("secret prompt"), false);
+    const preview = await call("alice", "GET", "/my-maps/" + map.id + "/preview");
+    assert.deepEqual(preview.field, { rows: ["abc", "def"], portal: { x: 0, y: 0 }, spawn: { x: 2, y: 1 }, path: [{ x: 2, y: 1 }, { x: 0, y: 0 }] });
+    assert.deepEqual([preview.towers.length, preview.monsters.length], [1, 1]);
+
+    plan({ status: "ready", version: 2 });
+    assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Trudniej" })).status, 200);
+    await work();
+    assert.equal((await call("alice", "GET", "/my-maps")).maps[0].version, 2);
+    assert.equal(item("alice", "AGENTLOCK"), undefined);
+  });
+
+  it("hides the key, the draft and the talk from another account", async () => {
+    const map = await firstMap();
+    await work();
+    assert.equal((await call("bob", "GET", "/agent/key")).key.set, false);
+    assert.deepEqual((await call("bob", "GET", "/my-maps")).maps, []);
+    for (const [method, route] of [["GET", ""], ["GET", "/preview"], ["POST", "/messages"], ["POST", "/delete"]]) {
+      assert.equal((await call("bob", method, "/my-maps/" + map.id + route, { text: "Oddaj" })).status, 404, route);
+    }
+    // A cipher moved to another account does not open.
+    world.ddb.items.set("USER#bob\tAGENTKEY", { ...item("alice", "AGENTKEY"), pk: "USER#bob" });
+    const own = await call("bob", "POST", "/my-maps", { text: "Moja" });
+    const runs = world.runs.length;
+    await work();
+    assert.equal(world.runs.length, runs);
+    assert.equal((await call("bob", "GET", "/my-maps/" + own.map.id)).map.status, "error");
+  });
+
+  it("leaves the key in no answer, queue, log, record or file", async () => {
+    const map = await firstMap();
+    await work();
+    assert.deepEqual((await call("alice", "GET", "/agent/key")).key.last4, "wxyz");
+    assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "mój klucz to " + KEY })).status, 400);
+    await call("alice", "POST", "/agent/key", { key: KEY + " " + KEY });
+    world.kms = { send: async (command) => { throw new Error(String(command.input.Plaintext)); } };
+    assert.equal((await call("alice", "POST", "/agent/key", { key: KEY })).status, 503);
+    const everything = JSON.stringify([world.answers, world.done, world.logs, [...world.ddb.items.values()], [...world.s3.objects].map(([name, bytes]) => name + bytes)]);
+    assert.equal(everything.includes(KEY), false);
+    assert.equal(everything.includes(Buffer.from(KEY).toString("base64")), false);
+  });
+
+  it("does not run the same job twice", async () => {
+    await firstMap();
+    const job = world.jobs[0];
+    await Promise.all([handleJob(job, deps()), handleJob(job, deps())]);
+    await handleJob(job, deps());
+    assert.equal(world.runs.length, 1);
+  });
+
+  it("keeps the message after a crash and tries again", async () => {
+    const map = await firstMap();
+    plan({ crash: true });
+    await work();
+    let now = await call("alice", "GET", "/my-maps/" + map.id);
+    assert.deepEqual([now.map.status, now.log.length], ["error", 1]);
+    plan({ status: "error", error: "Limit konta API jest wyczerpany." }, { status: "ready", version: 1 });
+    await call("alice", "POST", "/my-maps/" + map.id + "/messages", { retry: true });
+    await work();
+    now = await call("alice", "GET", "/my-maps/" + map.id);
+    assert.deepEqual([now.map.status, now.map.error, world.runs[1].pending], ["error", "Limit konta API jest wyczerpany.", "Bagno pełne pająków"]);
+    await call("alice", "POST", "/my-maps/" + map.id + "/messages", { retry: true });
+    await work();
+    now = await call("alice", "GET", "/my-maps/" + map.id);
+    assert.deepEqual([now.map.status, now.map.version, world.runs[2].pending], ["ready", 1, undefined]);
+    assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/messages", { retry: true })).status, 400);
+  });
+
+  it("frees a map when the worker disappears", async () => {
+    const map = await firstMap();
+    world.jobs = [];
+    item("alice", "MYMAP#" + map.id).updatedAt -= STEP_MS + 1;
+    item("alice", "AGENTLOCK").until -= STEP_MS + 1;
+    assert.equal((await call("alice", "GET", "/my-maps/" + map.id)).map.status, "error");
+    assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/messages", { retry: true })).map.status, "working");
+  });
+
+  it("removes the key, maps and talks with the account, also during the work", async () => {
+    await firstMap();
+    const run = world.run;
+    world.run = async (...args) => {
+      const done = await run(...args);
+      await releaseMyMaps(world.ddb, "test", "alice", world.s3);
+      return done;
+    };
+    await work();
+    assert.equal(world.ddb.items.size, 0);
+    assert.equal(world.s3.objects.size, 0);
+  });
+
+  it("deletes a map with its files", async () => {
+    const map = await firstMap();
+    await work();
+    assert.ok(world.s3.objects.size > 0);
+    assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/delete")).status, 200);
+    assert.equal(world.s3.objects.size, 0);
+    assert.equal((await call("alice", "GET", "/my-maps/" + map.id)).status, 404);
+  });
+});

@@ -136,7 +136,7 @@
     sessionStorage.removeItem(STORE.state);
     const next = sessionStorage.getItem(STORE.afterAuth);
     sessionStorage.removeItem(STORE.afterAuth);
-    const allowed = next === "/admin" || next === "/editor" || (next && next.startsWith("/editor/")) || next === "/resources" || (next && next.startsWith("/resources/"));
+    const allowed = next === "/admin" || next === "/editor" || (next && next.startsWith("/editor/")) || next === "/resources" || (next && next.startsWith("/resources/")) || next === "/my-maps" || (next && next.startsWith("/my-maps/"));
     window.location.replace(allowed ? next : "/lobby");
   }
 
@@ -240,7 +240,15 @@
       out.type = "button";
       out.textContent = "Wyloguj";
       out.addEventListener("click", signOut);
-      nav.append(email, channel, resources, editor, client, download, account, out);
+      nav.append(email, channel, resources, editor);
+      if (AUTH.mapAgent) {
+        const mine = document.createElement("a");
+        mine.href = "/my-maps";
+        mine.className = path === "/my-maps" || path.startsWith("/my-maps/") ? "button primary" : "button";
+        mine.textContent = "Moje mapy";
+        nav.append(mine);
+      }
+      nav.append(client, download, account, out);
       return;
     }
     nav.innerHTML = "";
@@ -644,6 +652,12 @@
     if (!(path === "/editor" || path.startsWith("/editor/"))) {
       document.body.classList.remove("editor-mode");
     }
+    const myMaps = AUTH.mapAgent && (path === "/my-maps" || path.startsWith("/my-maps/"));
+    document.body.classList.toggle("my-maps-mode", Boolean(myMaps));
+    if (myMaps && window.CGFMyMaps) {
+      window.CGFMyMaps.render(app, currentUser(), path.slice("/my-maps/".length));
+      return;
+    }
     if (path === "/callback") {
       app.innerHTML = "<p class='muted'>Kończę logowanie…</p>";
       finishCallback().catch(() => renderError("Logowanie nie powiodło się."));
@@ -713,7 +727,7 @@
     window.CGFAdmin.render(app);
   }
 
-  window.CGFApp = { currentUser, startAuth };
+  window.CGFApp = { api, currentUser, startAuth };
 
   route();
 })();

@@ -9,4 +9,4 @@ apps/api/node_modules/
 apps/api/function.zip
 infra/aws/.tmp-*
 downloads/*.exe
-
+tools/local-agent/data*/
