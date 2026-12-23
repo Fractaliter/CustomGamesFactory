@@ -40,8 +40,8 @@ Próba Unreal jest przed pojedynkami, żeby nie pisać walki dwa razy. Skrypty s
 ## Etap 1. MVP: battle.net i agent
 
 1. **Symulacja bez Unity.** Oddana: `tools/sim` w repo CGFClient liczy mecz z paczki tym samym kodem co gra.
-2. **Agent w kliencie, na kluczu API gracza.** Opis gracza → teren, katalog i logika → sprawdzenie → mecz bota → poprawki → podgląd. Klucz nie opuszcza komputera gracza poza zapytaniem do dostawcy (decyzja 19). Worker sprawdza paczkę od nowa dopiero przy publikacji.
-3. **Publikacja.** Najpierw szkic prywatny, potem katalog. Zgłaszanie map, moderacja, dzienny limit publikacji.
+2. **Agent w chmurze, na kluczu API gracza.** Opis → paczka → walidator → mecz bota → poprawki → podgląd i dalsza rozmowa. Projekt: `docs/mapy-graczy.md`.
+3. **Publikacja.** Prywatny szkic, test autora w kliencie, potem półka „Mapy graczy”. Zgłaszanie map, moderacja, dzienny limit publikacji.
 4. **Powrót graczy.** Wynik meczu w API, znajomi, historia, ranking.
 5. **Transport meczu.** `lobby.wire` wystarcza na 1v1. Przed trzecim graczem potrzebny jest WebSocket albo relay (decyzja 15).
 
@@ -128,7 +128,7 @@ paczka .gpack
 | Treści naruszające prawa albo obraźliwe | Zgłoszenia, moderacja, zdejmowanie mapy z katalogu |
 | Sklepy z aplikacjami ograniczają pobierany kod | Sprawdzić zasady przed wejściem do sklepu |
 | Koszt agenta | Płaci gracz swoim kluczem. Limit prób na mapę i podany koszt |
-| Wyciek klucza gracza | Klucz tylko na jego komputerze, w magazynie systemu. Nigdy na naszym serwerze |
+| Wyciek klucza gracza | Szyfrowanie KMS przypisane do konta, odczyt tylko przez funkcję agenta, brak klucza w logach i odpowiedziach |
 | Mało graczy | Bramy mówią o ludziach, nie o liczbie funkcji |
 | MMORPG to serwery całą dobę, ekonomia i oszuści | Traktujemy je jako rozrost udanego RPG |
 
