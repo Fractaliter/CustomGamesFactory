@@ -7,8 +7,8 @@ Decyzja właściciela z 22 grudnia 2026: mecze przechodzą z odpytywania API (`l
 | Krok | Co | Stan |
 |---|---|---|
 | 1 | Serwer i test obciążenia z botami | zrobione, tylko lokalnie |
-| 2 | Bilet z API pokoju, klient na WebSocketach, powrót do meczu, sumy kontrolne | do zrobienia |
-| 3 | Uruchomienie na EC2 | do zrobienia, wymaga zgody właściciela na koszt |
+| 2 | Bilet z API pokoju, klient na WebSocketach, powrót do meczu, sumy kontrolne | API zrobione, klient w wersji 0.9.0 |
+| 3 | Uruchomienie na EC2 | działa od 23 grudnia 2026 |
 | 4 | Mecze powyżej 2 graczy | do zrobienia. Mapy mają dziś po dwa miejsca startowe, a zasady wygranej znają dwie strony |
 
 ## Podział pracy
@@ -77,4 +77,18 @@ npm test
 node load.js 50 8 25   # pokoje, gracze w pokoju, sekundy
 ```
 
-Test obciążenia sprawdza, że wszystkie boty w pokoju mają tę samą historię, także po zerwaniu i powrocie. Wyniki z komputera dewelopera nie mówią, ile udźwignie mały serwer EC2. Test trzeba powtórzyć na nim przed otwarciem dla graczy.
+Test obciążenia sprawdza, że wszystkie boty w pokoju mają tę samą historię, także po zerwaniu i powrocie. Wynik na serwerze t4g.micro (23 grudnia 2026, boty na tej samej maszynie): 50 pokoi, 400 graczy, 20,5% procesora, 91 MB pamięci, bez różnic w historii.
+
+## Serwer w AWS
+
+`match.customgamesfactory.com`, osobna maszyna t4g.micro, około 11,42 USD miesięcznie przed podatkiem. Certyfikat robi i odnawia Caddy. Nie ma SSH, dostęp jest przez AWS Systems Manager.
+
+```text
+python infra/aws/provision-match.py            maszyna, adres i najnowszy kod
+python infra/aws/provision-match.py --connect  API zaczyna dawać graczom bilety
+python infra/aws/provision-match.py --off      API przestaje, mecze wracają na lobby.wire
+```
+
+Push na `main` nie wgrywa kodu serwera. Wgranie nowego kodu kończy trwające mecze. Klucz biletów leży w Parameter Store (`/customgamesfactory/match-ticket-key`).
+
+Bilet jest w odpowiedzi pokoju jako `match: {url, ticket}`, tylko dla gracza, który siedzi w wystartowanym pokoju z przeciwnikiem.

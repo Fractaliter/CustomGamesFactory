@@ -28,7 +28,7 @@ Potem `http://localhost:8090/my-maps`. Pierwsza wersja ma udawany model i nic ni
 
 Każda mapa pokazuje koszt i czas generacji: osobno dla każdej wersji i łącznie dla całej rozmowy. Liczą się też nieudane próby, bo gracz za nie płaci. Suma obejmuje również odpowiedzi samym tekstem. Czas to praca agenta (model, składanie paczki, mecze bota), bez czekania na gracza i bez czekania w kolejce. Koszt pochodzi z cennika dostawcy i liczby tokenów, więc rachunek dostawcy może się trochę różnić.
 
-Te dane są w rekordzie mapy, nie w paczce. Publikacja (krok 5) ma je przenieść na kartę mapy.
+Te dane są w rekordzie mapy, nie w paczce. Publikacja przenosi je na kartę mapy.
 
 ## Droga mapy
 
@@ -88,21 +88,20 @@ Granica tej ochrony: agent w chmurze musi na chwilę odszyfrować klucz, żeby g
 | `GET /api/my-maps/{id}/preview` | Pole gracza, wieże, potwory i fale obecnej wersji, do podglądu na stronie |
 | `POST /api/my-maps/{id}/delete` | Usunięcie mapy z rozmową |
 | `POST /api/my-maps/{id}/messages` | Uwaga do agenta, na przykład „daj trudniejsze fale”, albo ponowienie po błędzie |
-| `GET /api/my-maps/{id}/files` | Krótkotrwałe adresy plików szkicu, tylko dla autora |
-| `POST /api/my-maps/{id}/tested` | Autor zagrał wersję o tym hashu |
+| `POST /api/my-maps/{id}/test` | Prywatna mapa `{id}-test` z obecnej wersji. Pokój zakłada na niej tylko autor |
 | `POST /api/my-maps/{id}/publish`, `/unpublish` | Publikacja i zdjęcie |
 | `GET /api/maps?source=players` | Publiczna półka map graczy |
 | `POST /api/maps/{id}/report` | Zgłoszenie mapy |
 
-Z tej listy nie ma jeszcze `files`, `tested`, `publish`, `unpublish`, `report` i półki `source=players`. Wejdą w krokach 5 i 6.
+Z tej listy nie ma jeszcze `report`. Wejdzie w kroku 6.
 
 Cudza mapa odpowiada 404, tak jak dziś `/api/resources`. Stare wersje klienta dalej widzą w `GET /api/maps` tylko mapy oficjalne.
 
-`tested` wysyła klient autora, więc nie jest to zabezpieczenie, tylko przypomnienie dla autora. O dopuszczeniu decyduje sprawdzenie na serwerze.
+Serwer zapisuje test sam, gdy autor zacznie mecz w pokoju na mapie `{id}-test`. Paczka testu leży w buckecie `packs` pod hashem, bo stamtąd pobiera ją klient. Adresu nie dostaje nikt poza autorem.
 
 ## Publikacja
 
-Serwer bierze szkic, liczy hash od nowa, uruchamia walidator i mecz bota, dopiero potem kopiuje paczkę do `packs` i dodaje rekord mapy. Nazwa ma do 40 znaków i jest podpisana nickiem autora. Najwyżej 3 publikacje dziennie na konto. Admin może zdjąć mapę w `/admin`.
+Serwer sprawdza, czy autor zagrał obecną wersję, kopiuje paczkę do `packs` i dodaje rekord mapy z kosztem i czasem generacji. Walidator i mecz bota przeszły przy tworzeniu wersji, a szkicu w prywatnym buckecie nikt poza agentem nie zmienia. Hash liczy każdy klient po pobraniu. Nazwa ma do 40 znaków i jest podpisana nickiem autora. Najwyżej 3 publikacje dziennie na konto. Admin może zdjąć mapę w `/admin`.
 
 ## Kolejność prac
 
