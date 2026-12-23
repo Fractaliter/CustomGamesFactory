@@ -5,7 +5,7 @@ const { readTicket } = require("../match/ticket");
 const { lobbyMapIsOffered } = require("./maps");
 
 const env = { MATCH_TICKET_KEY: "k".repeat(32), MATCH_URL: "wss://example/match" };
-const lobby = { id: "g-1", status: "started", players: [{ sub: "a", name: "Ala" }, { sub: "b", name: "Bartek" }] };
+const lobby = { id: "g-1", status: "started", players: [{ sub: "a", name: "Ala", net: true }, { sub: "b", name: "Bartek", net: true }] };
 
 describe("match ticket", () => {
   it("opens the own seat on the match server", () => {
@@ -21,6 +21,7 @@ describe("match ticket", () => {
     assert.equal(matchAccess({ ...lobby, status: "counting" }, "a", env, 0), undefined);
     assert.equal(matchAccess({ ...lobby, players: lobby.players.slice(0, 1) }, "a", env, 0), undefined);
     assert.equal(matchAccess(lobby, "a", {}, 0), undefined);
+    assert.equal(matchAccess({ ...lobby, players: [lobby.players[0], { sub: "b", name: "Bartek" }] }, "a", env, 0), undefined);
   });
 
   it("a room on a tested draft is not on the list", () => {

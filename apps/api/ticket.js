@@ -14,6 +14,8 @@ function matchAccess(lobby, sub, env, nowSec) {
   const players = lobby.players || [];
   const seat = players.findIndex((player) => player.sub === sub);
   if (!env.MATCH_TICKET_KEY || !env.MATCH_URL || lobby.status !== "started" || players.length < 2 || seat < 0) return undefined;
+  // An older client knows only lobby.wire, and both players must use the same way.
+  if (!players.every((player) => player.net)) return undefined;
   const claims = { room: lobby.id, seat, seats: players.length, sub, name: players[seat].name, exp: nowSec + TICKET_SEC };
   return { url: env.MATCH_URL, ticket: issueTicket(claims, env.MATCH_TICKET_KEY) };
 }
