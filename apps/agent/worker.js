@@ -1,5 +1,5 @@
 // One job is one question to the model for one map. The map itself is made and judged by cgf-sim from the CGFClient repo.
-// Runs locally from tools/local-agent. In AWS the same file will take jobs from the queue.
+// Runs locally from tools/local-agent and in AWS from index.js.
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -16,9 +16,12 @@ const RUN_MS = 14 * 60 * 1000;
 function runSim(command, template, folder, item, key, extraEnv) {
   const args = [...command.slice(1), "talk", folder, "--step", "--template", template, "--difficulty", item.difficulty, "--model", item.model];
   if (item.pending) args.push("--say", item.pending);
+  // The simulation has no business with AWS, so it does not get the access of this function.
+  // LD_LIBRARY_PATH of the Node runtime leads to a trimmed libssl, with which .NET does not start.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("AWS_") && name !== "LD_LIBRARY_PATH"));
   return new Promise((resolve) => {
     const child = spawn(command[0], args, {
-      env: { ...process.env, ...extraEnv, ANTHROPIC_API_KEY: key },
+      env: { ...env, ...extraEnv, ANTHROPIC_API_KEY: key },
       stdio: ["ignore", "ignore", "pipe"],
       timeout: RUN_MS,
       windowsHide: true,
@@ -66,7 +69,7 @@ async function handleJob(job, deps) {
     try {
       await step();
     } catch (error) {
-      deps.log("agent " + job.id + ": " + error.name);
+      deps.log("agent " + job.id + ": " + error.name + (error.$metadata ? " from AWS" : ""));
       item.status = "error";
       item.error = "Agent się zatrzymał. Ponów próbę.";
     }

@@ -5,6 +5,6 @@ window.CGF_AUTH = {
   domain: "https://customgamesfactory.auth.eu-central-1.amazoncognito.com",
   scopes: "openid email profile",
   apiBase: "/api",
-  // Player maps stay hidden until the agent runs in AWS. Locally: node tools/local-agent/server.js
-  mapAgent: false
+  // Player maps: true for everyone, a Cognito group for tests, false for nobody. The API checks AGENT_GROUPS by itself.
+  mapAgent: "admin"
 };

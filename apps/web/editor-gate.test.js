@@ -333,17 +333,17 @@ describe("map editor login gate", () => {
   });
 
   it("shows Moje mapy only where the map agent runs", () => {
-    for (const mapAgent of [false, true]) {
+    for (const [mapAgent, groups, visible] of [[false, ["admin"], false], [true, undefined, true], ["admin", undefined, false], ["admin", ["admin"], true]]) {
       const env = createDom({
         pathname: "/my-maps",
-        tokens: { id_token: fakeJwt({ email: "a@example.com", sub: "a", exp: Math.floor(Date.now() / 1000) + 3600 }), access_token: "access" },
+        tokens: { id_token: fakeJwt({ email: "a@example.com", sub: "a", "cognito:groups": groups, exp: Math.floor(Date.now() / 1000) + 3600 }), access_token: "access" },
       });
       env.windowObj.CGF_AUTH.mapAgent = mapAgent;
       let shown = 0;
       env.windowObj.CGFMyMaps = { render() { shown += 1; } };
       loadScript(env, "app.js");
-      assert.equal(env.nav.textContent.includes("Moje mapy"), mapAgent);
-      assert.equal(shown, mapAgent ? 1 : 0);
+      assert.equal(env.nav.textContent.includes("Moje mapy"), visible);
+      assert.equal(shown, visible ? 1 : 0);
     }
   });
 

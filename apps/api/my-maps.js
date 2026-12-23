@@ -112,6 +112,13 @@ function publicMap(item) {
   };
 }
 
+// Until the tests end only the groups from AGENT_GROUPS get in. The gateway writes groups as "[admin players]".
+function allowed(claims) {
+  const wanted = (process.env.AGENT_GROUPS || "").split(",").filter(Boolean);
+  const own = String(claims["cognito:groups"] || "").replace(/[[\]"]/g, "").split(/[\s,]+/);
+  return !wanted.length || wanted.some((group) => own.includes(group));
+}
+
 function publicKey(item) {
   return item ? { set: true, last4: item.last4, createdAt: item.createdAt } : { set: false };
 }
@@ -277,6 +284,7 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, injected) {
   if (!injected && sharedDeps === undefined) sharedDeps = defaultDeps();
   const deps = injected || sharedDeps;
   if (!deps) return reply(503, { error: "Mapy graczy są jeszcze wyłączone." });
+  if (!allowed(claims)) return reply(403, { error: "Mapy graczy są na razie w testach." });
   const sub = claims.sub;
 
   if (method === "GET" && path === "/api/agent/key") return reply(200, { key: publicKey(await getItem(ddb, table, sub, KEY_SK)) });
