@@ -452,6 +452,7 @@ body.admin-mode main {
 .admin-main {
   padding: 20px 24px 40px;
 }
+.admin-main:only-child { grid-column: 1 / -1; }
 .admin-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

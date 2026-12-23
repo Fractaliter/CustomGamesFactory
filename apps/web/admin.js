@@ -91,7 +91,8 @@
       const shell = el("div", "admin-shell");
       const nav = el("nav", "admin-nav");
       const main = el("section", "admin-main");
-      shell.append(nav, main);
+      // The menu comes with the first answer of the server, so other players do not see what the panel has.
+      shell.append(main);
       root.append(shell);
 
       let view = MENU.some(([id]) => "#" + id === window.location.hash) ? window.location.hash.slice(1) : "overview";
@@ -152,6 +153,10 @@
         }
       }
 
+      function showNav() {
+        if (!nav.isConnected) shell.prepend(nav);
+      }
+
       function leave() {
         clearTimeout(timer);
         if (viewer) viewer.dispose();
@@ -185,11 +190,13 @@
             const data = await api("/admin/audit");
             renderAudit(data.audit || []);
           }
+          showNav();
         } catch (error) {
           if (error.mfaRequired || /MFA/i.test(error.message)) {
             setupMfa();
             return;
           }
+          if (error.status !== 401 && error.status !== 403) showNav();
           notice(error.message, true);
         }
       }

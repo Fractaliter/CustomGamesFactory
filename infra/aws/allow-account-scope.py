@@ -29,5 +29,6 @@ else:
     before = dict(client)
     client["AllowedOAuthScopes"] = [*client["AllowedOAuthScopes"], SCOPE]
     after = aws("update-user-pool-client", "--cli-input-json", json.dumps(client))
-    lost = [name for name in before if name != "AllowedOAuthScopes" and after.get(name) != before[name]]
+    plain = lambda value: sorted(value) if isinstance(value, list) else value
+    lost = [name for name in before if name != "AllowedOAuthScopes" and plain(after.get(name)) != plain(before[name])]
     print("scope allowed" if not lost else "scope allowed, check these settings: " + ", ".join(lost))

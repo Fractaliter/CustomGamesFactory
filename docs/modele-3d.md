@@ -75,4 +75,6 @@ Kolejność: księga i kredyty od administratora → generowanie dla graczy → 
 
 ## Krok 3. Gracze
 
+Generowanie dla graczy ma wyłącznik w `/admin`, domyślnie wyłączony. Dopóki administrator go nie włączy, na stronie nie ma po nim śladu, a API odmawia także przy wywołaniu z pominięciem strony. Do tego czasu generować może tylko administrator.
+
 Ten sam ekran w `/resources`: opis, cena w kredytach, model w „Moje zasoby”, publikacja dla innych. Półka oficjalna i półka graczy są osobne. Publikujący zgadza się, że inni użyją modelu w swoich mapach.
