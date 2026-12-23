@@ -71,7 +71,7 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 | 16 | Gracze mogą oskryptować mapę i tworzyć własne tryby, które odpala klient Unity, a później Unreal. Skrypt działa w piaskownicy i zna tylko API CGF, nie silnik. Językiem jest Luau, jeśli przejdzie próbę techniczną. Do tego czasu paczka nadal nie wnosi skryptu. Zob. `docs/plan-dlugoterminowy.md`. |
 | 17 | Próba Unreal idzie przed pojedynkami 3D. Po niej zapada wybór silnika dla gier 3D. Strategie zostają w Unity. |
 | 18 | Wyścigi są dodatkiem po pojedynkach, nie celem. Nie blokują RPG. |
-| 19 | Generowanie map: kilka darmowych dziennie na konto, reszta później płatna. Liczba i cena nie są jeszcze ustalone. |
+| 19 | Gracz podłącza agenta własnym kluczem API i sam płaci dostawcy. Agent działa w kliencie na komputerze gracza. Klucz zostaje na tym komputerze: nie trafia na nasz serwer, do logów ani do paczki. Serwer sprawdza gotową paczkę od nowa przy publikacji. Pierwszy dostawca to Claude, następni przez ten sam interfejs. Zmiana z 23 grudnia 2026: zastępuje kilka darmowych generowań dziennie na nasz koszt. |
 
 ## Funkcje
 
