@@ -352,6 +352,7 @@ def ensure_api(function_arn):
         "POST /api/lobbies/{id}/leave": True,
         "POST /api/lobbies/{id}/ready": True,
         "POST /api/lobbies/{id}/race": True,
+        "POST /api/lobbies/{id}/team": True,
         "POST /api/lobbies/{id}/chat": True,
         "POST /api/lobbies/{id}/start": True,
         "POST /api/lobbies/{id}/heartbeat": True,
