@@ -1,6 +1,6 @@
 """Validate, hash, and publish official strategy maps. Safe to re-run.
 
-Schema 2 two-camps, tower-defense, rts, and moba are sealed in the source tree and
+Schema 2 two-camps, tower-defense, rts, moba, and siege are sealed in the source tree and
 stay unpublished until a later stage. Schema 1 packs remain readable and keep
 the old hash file set.
 """
@@ -11,6 +11,7 @@ import sys
 import time
 import urllib.request
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,9 +34,9 @@ COLORS = {
     "r": (96, 92, 84),
     "m": (196, 164, 48),
 }
-OFFICIAL = ("ash-valley", "two-camps", "tower-defense", "rts", "moba", "rts-2v2", "moba-2v2")
+OFFICIAL = ("ash-valley", "two-camps", "tower-defense", "rts", "moba", "rts-2v2", "moba-2v2", "tower-defense-2v2", "two-camps-2v2", "siege")
 INACTIVE = {"ash-valley"}
-UNPUBLISHED = {"two-camps", "tower-defense", "rts", "moba", "rts-2v2", "moba-2v2"}
+UNPUBLISHED = {"two-camps", "tower-defense", "rts", "moba", "rts-2v2", "moba-2v2", "tower-defense-2v2", "two-camps-2v2", "siege"}
 
 
 def aws(*args, check=True):
@@ -141,9 +142,7 @@ def seal(map_id):
 
 
 def upload(pack):
-    for path in sorted(pack["folder"].rglob("*")):
-        if not path.is_file():
-            continue
+    def send(path):
         key = pack["hash"] + "/" + path.relative_to(pack["folder"]).as_posix()
         content_type = "image/png" if path.suffix == ".png" else "application/json"
         aws(
@@ -151,7 +150,12 @@ def upload(pack):
             "--content-type", content_type,
             "--cache-control", "public, max-age=31536000, immutable",
         )
-        print("uploaded", key)
+        return key
+
+    # One file at a time took minutes. An error in any of them still stops the script.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for key in pool.map(send, [path for path in sorted(pack["folder"].rglob("*")) if path.is_file()]):
+            print("uploaded", key)
 
 
 def wait_public(pack):

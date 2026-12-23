@@ -54,17 +54,19 @@ CATALOG_SHEETS = (
 )
 ATTACK_TYPES = {"Normalny", "Przebijający", "Oblężniczy", "Magiczny", "Chaos", "Bohater"}
 ARMOR_TYPES = {"Lekki", "Średni", "Ciężki", "Umocniony", "Bohater", "Nieopancerzony"}
-KNOWN_MODES = {"two-camps", "tower-defense", "rts", "moba"}
-KNOWN_WINS = {"eliminate-starts", "destroy-life", "survive-waves", "destroy-nexus"}
+KNOWN_MODES = {"two-camps", "tower-defense", "rts", "moba", "siege"}
+KNOWN_WINS = {"eliminate-starts", "destroy-life", "survive-waves", "destroy-nexus", "survive-siege"}
 MOBA_VERBS = ["select", "move", "attack"]
-MOBA_ROLES = {"hero", "melee", "ranged", "summon", "tower", "nexus", "prop"}
-MOBA_SKILLS = {"line", "shield", "blink", "zone", "cone", "dash", "summon"}
+MOBA_ROLES = {"hero", "melee", "ranged", "summon", "tower", "nexus", "prop", "boss"}
+MOBA_SKILLS = {"line", "shield", "blink", "zone", "cone", "dash", "summon", "heal"}
 MOBA_PASSIVES = {"radiance", "lifesteal"}
 MOBA_NUMBERS = (
     "startGold", "goldPerSecond", "heroKillGold", "towerGold", "maxLevel", "xpFirst", "xpStep", "xpRange",
     "firstWaveMs", "waveMs", "waveGapMs", "meleePerWave", "rangedPerWave", "growEveryWaves", "growPercent",
     "respawnMs", "respawnPerLevelMs", "recallMs", "fountainRange",
 )
+# A siege has a list of waves in place of the waves of a lane.
+SIEGE_NUMBERS = tuple(field for field in MOBA_NUMBERS if field not in ("meleePerWave", "rangedPerWave", "growEveryWaves")) + ("breakMs", "shareGoldPercent")
 MOBA_POSITIVE = {"maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"}
 TILES = set("gfpwrm")
 WALK = set("gp")
@@ -239,14 +241,8 @@ def _check_manifest(manifest, errors):
             errors.append("schema 2 wymaga pola mode")
         elif mode not in KNOWN_MODES:
             errors.append(f"nieznany mode {mode}")
-        if mode == "two-camps" and manifest.get("players") != 2:
-            errors.append("mode two-camps wymaga 2 graczy")
-        if mode == "tower-defense" and manifest.get("players") != 2:
-            errors.append("mode tower-defense wymaga 2 graczy")
-        if mode == "rts" and manifest.get("players") not in (2, 4):
-            errors.append("mode rts wymaga 2 albo 4 graczy")
-        if mode == "moba" and manifest.get("players") not in (2, 4):
-            errors.append("mode moba wymaga 2 albo 4 graczy")
+        elif manifest.get("players") not in (2, 4):
+            errors.append(f"mode {mode} wymaga 2 albo 4 graczy")
     models = manifest.get("models") or []
     if models and not isinstance(models, list):
         errors.append("manifest.models musi być listą")
@@ -458,20 +454,48 @@ def _moba_list(value):
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
-def _check_moba(game_map, logic, catalog, paths, file_map, errors):
-    """A MOBA pack keeps heroes, skills, and items in its own fields, so it has its own checks."""
+def _check_siege(game_map, logic, by_id, spot, errors):
+    roads = _moba_list(game_map.get("roads"))
+    if not 1 <= len(roads) <= 8:
+        errors.append("map.roads musi mieć od 1 do 8 dróg")
+    for road in roads:
+        points = _moba_list(road.get("points"))
+        if not ID_RE.match(str(road.get("id"))) or len(points) < 2:
+            errors.append("map.roads: droga wymaga id i co najmniej dwóch punktów")
+        for point in points:
+            spot(point, "map.roads")
+    waves = _moba_list(logic.get("waves"))
+    if not 1 <= len(waves) <= 60:
+        errors.append("logic.waves musi mieć od 1 do 60 fal")
+    for number, wave in enumerate(waves, 1):
+        groups = _moba_list(wave.get("groups"))
+        if not groups:
+            errors.append(f"fala {number} jest pusta")
+        for group in groups:
+            if by_id.get(group.get("id"), {}).get("role") not in ("melee", "ranged", "boss"):
+                errors.append(f"fala {number}: nieznany atakujący {group.get('id')}")
+            if group.get("road") and all(road.get("id") != group.get("road") for road in roads):
+                errors.append(f"fala {number}: nieznana droga {group.get('road')}")
+            _check_number(group.get("count"), 1, 60, f"fala {number}.count", errors, integer=True)
+
+
+def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
+    """A MOBA pack keeps heroes, skills, and items in its own fields, so it has its own checks.
+    A siege is the same with one team, one nexus, and roads and waves in place of the lane."""
+    siege = mode == "siege"
+    numbers = SIEGE_NUMBERS if siege else MOBA_NUMBERS
     if game_map.get("schema") != 2 or logic.get("schema") != 2 or catalog.get("schema") != 2:
-        errors.append("mode moba wymaga schema 2 w map, logic i catalog")
+        errors.append(f"mode {mode} wymaga schema 2 w map, logic i catalog")
     if not isinstance(paths, dict) or not isinstance(paths.get("paths"), list):
         errors.append("paths.json musi mieć listę paths")
     for label, data, known in (
-        ("map", game_map, {"schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "lane", "props", "ground", "groundColumns", "groundParts"}),
+        ("map", game_map, {"schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "roads" if siege else "lane", "props", "ground", "groundColumns", "groundParts"}),
         ("catalog", catalog, {"schema", "id", "displayName", "units", "buildings", "decorations"}),
-        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *MOBA_NUMBERS}),
+        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *(("waves",) if siege else ()), *numbers}),
     ):
         extra = set(data) - known
         if extra:
-            errors.append(f"{label} moba: nieznane pola {sorted(extra)}")
+            errors.append(f"{label} {mode}: nieznane pola {sorted(extra)}")
 
     listed = {item.get("texture") for item in _moba_list(catalog.get("decorations"))}
     for texture in sorted(str(item) for item in listed):
@@ -511,8 +535,15 @@ def _check_moba(game_map, logic, catalog, paths, file_map, errors):
                 _check_number(item.get("radius"), 1, 10000, f"{item_id}.radius", errors, integer=True)
                 _check_number(item.get("attackMs"), 100, 60000, f"{item_id}.attackMs", errors, integer=True)
     heroes = [item for item in by_id.values() if item.get("role") == "hero"]
-    if len(heroes) < 2 or sum(item.get("role") in ("melee", "ranged") for item in by_id.values()) != 4:
-        errors.append("mode moba wymaga dwóch bohaterów i czterech rodzajów stworów")
+    minions = sum(item.get("role") in ("melee", "ranged") for item in by_id.values())
+    if len(heroes) < 2 or (minions == 0 if siege else minions != 4):
+        errors.append("mode siege wymaga dwóch bohaterów i atakujących" if siege else "mode moba wymaga dwóch bohaterów i czterech rodzajów stworów")
+    for boss in (item for item in by_id.values() if item.get("role") == "boss"):
+        for skill in _moba_list(boss.get("skills")):
+            if skill.get("kind") not in MOBA_SKILLS:
+                errors.append(f"{boss.get('id')}: {skill.get('name')}: nieznany rodzaj umiejętności")
+            if skill.get("kind") == "summon" and skill.get("summon") not in by_id:
+                errors.append(f"{boss.get('id')}: {skill.get('name')}: przyzwanie wskazuje nieznane id")
     for hero in heroes:
         hero_id = hero.get("id")
         picture(hero.get("texture"), str(hero_id), own=True)
@@ -543,23 +574,31 @@ def _check_moba(game_map, logic, catalog, paths, file_map, errors):
             errors.append(f"{label}: punkt poza mapą")
 
     if game_map.get("placements"):
-        errors.append("mode moba używa structures zamiast placements")
-    if not _even_teams(_moba_list(game_map.get("starts"))):
+        errors.append(f"mode {mode} używa structures zamiast placements")
+    starts = _moba_list(game_map.get("starts"))
+    if siege:
+        if not 1 <= len(starts) <= 8 or any(start.get("team") != 1 for start in starts):
+            errors.append("mode siege wymaga od 1 do 8 startów jednej drużyny")
+    elif not _even_teams(starts):
         errors.append("mode moba wymaga tylu samo startów dla drużyny 1 i 2")
     structures = _moba_list(game_map.get("structures"))
     for place in structures:
         spot(place, str(place.get("id")))
         if by_id.get(place.get("id"), {}).get("role") not in ("tower", "nexus") or place.get("team") not in (1, 2):
             errors.append(f"map.structures: zły budynek {place.get('id')}")
-    for team in (1, 2):
+    if siege and any(place.get("team") != 1 for place in structures):
+        errors.append("map.structures: w siege wszystkie budynki są drużyny 1")
+    for team in (1,) if siege else (1, 2):
         roles = [by_id.get(place.get("id"), {}).get("role") for place in structures if place.get("team") == team]
         if roles.count("nexus") != 1 or roles[-1] != "nexus" or "tower" not in roles:
             errors.append(f"drużyna {team} wymaga wież i jednego nexusa na końcu listy")
     lane = _moba_list(game_map.get("lane"))
-    if len(lane) < 2:
+    if not siege and len(lane) < 2:
         errors.append("map.lane wymaga co najmniej dwóch punktów")
     for point in lane:
         spot(point, "map.lane")
+    if siege:
+        _check_siege(game_map, logic, by_id, spot, errors)
     props = _moba_list(game_map.get("props"))
     if len(props) > 400:
         errors.append("map.props przekracza 400 ozdób")
@@ -574,9 +613,9 @@ def _check_moba(game_map, logic, catalog, paths, file_map, errors):
     for texture in [game_map.get("ground"), *parts]:
         picture(texture, "map.ground")
 
-    if logic.get("mode") != "moba" or logic.get("win") != "destroy-nexus" or logic.get("verbs") != MOBA_VERBS:
-        errors.append("logic moba musi mieć znany tryb, warunek wygranej i czasowniki")
-    for field in MOBA_NUMBERS:
+    if logic.get("mode") != mode or logic.get("win") != ("survive-siege" if siege else "destroy-nexus") or logic.get("verbs") != MOBA_VERBS:
+        errors.append(f"logic {mode} musi mieć znany tryb, warunek wygranej i czasowniki")
+    for field in numbers:
         _check_number(logic.get(field), 1 if field in MOBA_POSITIVE else 0, 1000000, f"logic.{field}", errors, integer=True)
     items = _moba_list(logic.get("items"))
     if not 1 <= len(items) <= 24:
@@ -599,8 +638,8 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
         errors.append("paczka schema 2 wymaga paths.json")
     if catalog is None:
         return
-    if manifest.get("mode") == "moba":
-        _check_moba(game_map, logic, catalog, paths, file_map, errors)
+    if manifest.get("mode") in ("moba", "siege"):
+        _check_moba(manifest["mode"], game_map, logic, catalog, paths, file_map, errors)
         return
     if game_map.get("schema") != 2:
         errors.append("map.schema musi być 2 dla paczki schema 2")
@@ -807,8 +846,8 @@ def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
             if item_id not in ids:
                 errors.append(f"logic.{field} wskazuje nieznane id {item_id}")
     starts = game_map.get("starts") or []
-    if len(starts) != 2:
-        errors.append("mode two-camps wymaga dwóch startów")
+    if not _even_teams(starts):
+        errors.append("mode two-camps wymaga tylu samo startów dla drużyny 1 i 2")
     placements = [item for item in game_map.get("placements", []) if isinstance(item, dict)]
     life_ids = set(logic.get("life") or [])
     builder_ids = set(logic.get("builders") or [])
@@ -882,7 +921,8 @@ def _check_mode_lists(logic, ids, errors):
             errors.append(f"logic.producers wskazuje nieznane id {item_id}")
 
 
-def _check_start_life_and_builders(logic, game_map, errors, require_builders=True):
+def _check_start_life_and_builders(logic, game_map, errors, require_builders=True, shared_life=False):
+    # With shared_life one building for the whole team is enough: in Tower Defense two players guard one portal.
     starts = game_map.get("starts") or []
     placements = [item for item in game_map.get("placements", []) if isinstance(item, dict)]
     life_ids = set(logic.get("life") or [])
@@ -890,7 +930,8 @@ def _check_start_life_and_builders(logic, game_map, errors, require_builders=Tru
     for start in starts:
         start_id = start.get("id")
         units_here = {item.get("unit") for item in placements if item.get("start") == start_id}
-        if not (units_here & life_ids):
+        team = {other.get("id") for other in starts if other.get("team") == start.get("team")} if shared_life else {start_id}
+        if not any(item.get("start") in team and item.get("unit") in life_ids for item in placements):
             errors.append(f"{start_id}: brak budynku życia")
         if require_builders and not (units_here & builder_ids):
             errors.append(f"{start_id}: brak budowniczego")
@@ -916,9 +957,9 @@ def _check_tower_defense_logic(logic, game_map, ids, by_id, errors):
         errors.append("nieznana reguła wygranej")
     _check_mode_lists(logic, ids, errors)
     starts = game_map.get("starts") or []
-    if len(starts) != 2:
-        errors.append("mode tower-defense wymaga dwóch startów")
-    _check_start_life_and_builders(logic, game_map, errors)
+    if not _even_teams(starts):
+        errors.append("mode tower-defense wymaga tylu samo startów dla drużyny 1 i 2")
+    _check_start_life_and_builders(logic, game_map, errors, shared_life=True)
     if not any(item.get("role") == "tower" for item in by_id.values()):
         errors.append("mode tower-defense wymaga wieży")
     economy = logic.get("economy") or {}

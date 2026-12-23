@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "mode": "two-camps",
+  "verbs": [
+    "select-builder",
+    "move-builder",
+    "build",
+    "stop-production",
+    "sell",
+    "income",
+    "spawn",
+    "march",
+    "auto-fight",
+    "bounty",
+    "recruit",
+    "mine"
+  ],
+  "win": "eliminate-starts",
+  "life": ["town-hall"],
+  "builders": ["peasant"],
+  "producers": ["barracks", "archery-range", "krag-magow", "sanktuarium", "gniazdo", "warsztat"],
+  "economy": {
+    "startingGold": 160,
+    "startingLumber": 0,
+    "baseIncome": 7.5,
+    "baseLumber": 0,
+    "incomeInterval": 10,
+    "incomeModel": "base-and-buildings",
+    "mineIncome": 3.75,
+    "recruitCost": 50,
+    "mineCapacity": 1
+  },
+  "sell": {
+    "goldRefund": 0.5,
+    "lumberRefund": 0,
+    "towerLumberRefund": 0,
+    "lockSeconds": 5
+  },
+  "bounty": {
+    "enabled": true,
+    "buildings": true
+  },
+  "build": {
+    "rule": "own-zone"
+  },
+  "builder": {
+    "move": "own-half"
+  },
+  "march": {
+    "rule": "lanes",
+    "tile": "p",
+    "leaveRadius": 2
+  },
+  "mines": {
+    "ownHalf": true
+  },
+  "shop": [
+    {
+      "id": "wand",
+      "label": "Różdżka",
+      "cost": 40,
+      "lumber": 0,
+      "damage": 7,
+      "range": 4,
+      "period": 1.1,
+      "projectileSpeed": 9,
+      "maxWeapons": 3,
+      "inventorySlots": 3,
+      "texture": "textures/wand.png"
+    }
+  ]
+}

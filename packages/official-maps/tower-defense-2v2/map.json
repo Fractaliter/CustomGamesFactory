@@ -1,0 +1,412 @@
+{
+  "schema": 2,
+  "width": 42,
+  "height": 34,
+  "tiles": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wgppppppppppppppppgffffgppppppppppppppppgw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wgppppppppppppppppgffffgppppppppppppppppgw",
+    "wggggggggggggggggggffffggggggggggggggggggw",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+  ],
+  "starts": [
+    {
+      "id": "start-1",
+      "x": 9,
+      "y": 2,
+      "team": 1
+    },
+    {
+      "id": "start-2",
+      "x": 32,
+      "y": 2,
+      "team": 2
+    },
+    {
+      "id": "start-3",
+      "x": 11,
+      "y": 2,
+      "team": 1
+    },
+    {
+      "id": "start-4",
+      "x": 34,
+      "y": 2,
+      "team": 2
+    }
+  ],
+  "mines": [],
+  "placements": [
+    {
+      "unit": "portal",
+      "x": 9,
+      "y": 2,
+      "start": "start-1"
+    },
+    {
+      "unit": "peasant",
+      "x": 8,
+      "y": 2,
+      "start": "start-1"
+    },
+    {
+      "unit": "portal",
+      "x": 32,
+      "y": 2,
+      "start": "start-2"
+    },
+    {
+      "unit": "peasant",
+      "x": 30,
+      "y": 2,
+      "start": "start-2"
+    },
+    {
+      "unit": "peasant",
+      "x": 11,
+      "y": 2,
+      "start": "start-3"
+    },
+    {
+      "unit": "peasant",
+      "x": 34,
+      "y": 2,
+      "start": "start-4"
+    }
+  ],
+  "paths": [
+    {
+      "id": "left",
+      "tiles": [
+        {
+          "x": 9,
+          "y": 31
+        },
+        {
+          "x": 9,
+          "y": 30
+        },
+        {
+          "x": 9,
+          "y": 29
+        },
+        {
+          "x": 9,
+          "y": 28
+        },
+        {
+          "x": 9,
+          "y": 27
+        },
+        {
+          "x": 9,
+          "y": 26
+        },
+        {
+          "x": 9,
+          "y": 25
+        },
+        {
+          "x": 9,
+          "y": 24
+        },
+        {
+          "x": 9,
+          "y": 23
+        },
+        {
+          "x": 9,
+          "y": 22
+        },
+        {
+          "x": 9,
+          "y": 21
+        },
+        {
+          "x": 9,
+          "y": 20
+        },
+        {
+          "x": 9,
+          "y": 19
+        },
+        {
+          "x": 9,
+          "y": 18
+        },
+        {
+          "x": 9,
+          "y": 17
+        },
+        {
+          "x": 9,
+          "y": 16
+        },
+        {
+          "x": 9,
+          "y": 15
+        },
+        {
+          "x": 9,
+          "y": 14
+        },
+        {
+          "x": 9,
+          "y": 13
+        },
+        {
+          "x": 9,
+          "y": 12
+        },
+        {
+          "x": 9,
+          "y": 11
+        },
+        {
+          "x": 9,
+          "y": 10
+        },
+        {
+          "x": 9,
+          "y": 9
+        },
+        {
+          "x": 9,
+          "y": 8
+        },
+        {
+          "x": 9,
+          "y": 7
+        },
+        {
+          "x": 9,
+          "y": 6
+        },
+        {
+          "x": 9,
+          "y": 5
+        },
+        {
+          "x": 9,
+          "y": 4
+        },
+        {
+          "x": 9,
+          "y": 3
+        },
+        {
+          "x": 9,
+          "y": 2
+        }
+      ]
+    },
+    {
+      "id": "right",
+      "tiles": [
+        {
+          "x": 32,
+          "y": 31
+        },
+        {
+          "x": 32,
+          "y": 30
+        },
+        {
+          "x": 32,
+          "y": 29
+        },
+        {
+          "x": 32,
+          "y": 28
+        },
+        {
+          "x": 32,
+          "y": 27
+        },
+        {
+          "x": 32,
+          "y": 26
+        },
+        {
+          "x": 32,
+          "y": 25
+        },
+        {
+          "x": 32,
+          "y": 24
+        },
+        {
+          "x": 32,
+          "y": 23
+        },
+        {
+          "x": 32,
+          "y": 22
+        },
+        {
+          "x": 32,
+          "y": 21
+        },
+        {
+          "x": 32,
+          "y": 20
+        },
+        {
+          "x": 32,
+          "y": 19
+        },
+        {
+          "x": 32,
+          "y": 18
+        },
+        {
+          "x": 32,
+          "y": 17
+        },
+        {
+          "x": 32,
+          "y": 16
+        },
+        {
+          "x": 32,
+          "y": 15
+        },
+        {
+          "x": 32,
+          "y": 14
+        },
+        {
+          "x": 32,
+          "y": 13
+        },
+        {
+          "x": 32,
+          "y": 12
+        },
+        {
+          "x": 32,
+          "y": 11
+        },
+        {
+          "x": 32,
+          "y": 10
+        },
+        {
+          "x": 32,
+          "y": 9
+        },
+        {
+          "x": 32,
+          "y": 8
+        },
+        {
+          "x": 32,
+          "y": 7
+        },
+        {
+          "x": 32,
+          "y": 6
+        },
+        {
+          "x": 32,
+          "y": 5
+        },
+        {
+          "x": 32,
+          "y": 4
+        },
+        {
+          "x": 32,
+          "y": 3
+        },
+        {
+          "x": 32,
+          "y": 2
+        }
+      ]
+    }
+  ],
+  "buildZones": [
+    {
+      "team": 1,
+      "x": 1,
+      "y": 3,
+      "width": 18,
+      "height": 28
+    },
+    {
+      "team": 2,
+      "x": 23,
+      "y": 3,
+      "width": 18,
+      "height": 28
+    }
+  ],
+  "lanes": [
+    {
+      "id": "left",
+      "from": "start-1",
+      "to": "start-1"
+    },
+    {
+      "id": "right",
+      "from": "start-2",
+      "to": "start-2"
+    }
+  ],
+  "waveSpawns": [
+    {
+      "team": 1,
+      "lane": "left",
+      "x": 6,
+      "y": 31
+    },
+    {
+      "team": 1,
+      "lane": "left",
+      "x": 12,
+      "y": 31
+    },
+    {
+      "team": 2,
+      "lane": "right",
+      "x": 29,
+      "y": 31
+    },
+    {
+      "team": 2,
+      "lane": "right",
+      "x": 35,
+      "y": 31
+    }
+  ]
+}

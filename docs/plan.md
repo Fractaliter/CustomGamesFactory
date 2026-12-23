@@ -13,10 +13,10 @@ E0–E6 są oddane w cztery dni. Plan poniżej zostaje jako zapis kolejności i 
 | E0 Fundament | oddany | Domena, CloudFront, Cognito, deploy z `main` przez rolę OIDC |
 | E1 Katalog i pokoje | oddany | `/api/maps`, `/api/lobbies`, życie pokoju 120 s, limit 5 pokoi na konto, unikalna nazwa otwartego pokoju, czat kanału i pokoju. Strona tylko podgląda gry, mapy i czat. Pokój zakłada się w CGFClient |
 | E2 Kontrakt mapy | oddany, schema 2 | Walidator `packages/pack-schema`, paczka z `map.json`, `logic.json`, `catalog.json`, `paths.json`, teksturami. Hash SHA-256 nad plikami |
-| E3 Oficjalne mapy | oddany, ponad bramę | Cztery tryby zamiast dwóch map: Dwa obozy (`two-camps`), Tower Defense, RTS (Anioły i Demony), MOBA (`moba`, bohaterowie Aurelion i Noctis, postacie 3D; od 0.9.1 także na Androidzie). `ash-valley` (schema 1) jest nieaktywna |
+| E3 Oficjalne mapy | oddany, ponad bramę | Pięć trybów zamiast dwóch map: Dwa obozy (`two-camps`), Tower Defense, RTS (Anioły i Demony), MOBA (`moba`, bohaterowie Aurelion i Noctis, postacie 3D; od 0.9.1 także na Androidzie). Od 0.9.4 także Oblężenie (`siege`, `docs/oblezenie.md`). `ash-valley` (schema 1) jest nieaktywna |
 | E4 Mecz na jednej maszynie | oddany | CGFClient (Unity 6) liczy mecz z paczki. Gra solo z przeciwnikiem komputerowym |
 | E5 Multiplayer | oddany, 1v1 | Lockstep krok 0,1 s, opóźnienie 4 kroki, rozkazy i potwierdzenia przez `lobby.wire` w API strony. Wyjście drugiego gracza kończy mecz. Odstępstwo od decyzji 4: `docs/decyzje.md`, decyzja 15 |
-| E6 Most | oddany | `cgfclient://`, instalator `/download`, manifest `client.json` z wymaganą wersją (dziś 0.9.3), ciche PKCE klientem `game` |
+| E6 Most | oddany | `cgfclient://`, instalator `/download`, manifest `client.json` z wymaganą wersją (dziś 0.9.4), ciche PKCE klientem `game` |
 | E7 Po pierwszej rozgrywce | zaczęty | Panel `/admin` z grupą `admin` i MFA. `/resources` z modelami i prywatnym uploadem. `/editor` tylko przegląda mapy. Worker i Tripo: brak |
 
 ### Następne kroki, w tej kolejności

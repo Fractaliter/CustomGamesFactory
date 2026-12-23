@@ -324,7 +324,7 @@
     } else {
       enter.append(
         el("h1", "", "Wejdź do kuźni"),
-        el("p", "muted", "Strategie i MOBA, 1v1 albo solo z komputerem. Grasz w CGFClient na Windows albo Androidzie, a konto jest to samo co tutaj."),
+        el("p", "muted", "Strategie, MOBA i wspólne Oblężenie: solo z komputerem, 1v1 albo 2v2. Grasz w CGFClient na Windows albo Androidzie, a konto jest to samo co tutaj."),
         launch,
         more,
         now,

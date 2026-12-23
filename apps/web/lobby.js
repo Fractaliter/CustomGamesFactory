@@ -4,6 +4,7 @@
   const MODES = [
     { id: "rts", name: "RTS", text: "Anioły i Demony. Zbuduj bazę, wydobywaj złoto i drewno, zburz ratusz przeciwnika." },
     { id: "moba", name: "MOBA", text: "Anioły i Demony. Prowadź bohatera, rzucaj zaklęcia i zburz nexus przeciwnika." },
+    { id: "siege", name: "Oblężenie", text: "Od 1 do 4 graczy razem. Brońcie nexusa przed 15 falami demonów z trzech dróg." },
     { id: "tower-defense", name: "Tower Defense", text: "Stawiaj wieże i zatrzymaj 10 fal, zanim dojdą do portalu." },
     { id: "two-camps", name: "Dwa obozy", text: "Stawiaj budynki, a wojsko samo ruszy na ratusz przeciwnika." },
   ];
