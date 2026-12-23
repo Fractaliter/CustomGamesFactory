@@ -1,10 +1,10 @@
 (function () {
   const PORTS = [17890, 8088];
   const MANIFEST_URL = "/download/client.json";
-  const PHONE_MESSAGE = "Na tym telefonie nie ma jeszcze gry. Działa na komputerze z Windows, a wersja próbna także na Androidzie.";
+  const PHONE_MESSAGE = "Na tym telefonie nie ma jeszcze gry. Działa na komputerze z Windows i na Androidzie.";
   const ANDROID_PACKAGE = "com.customgamesfactory.trial";
   const ANDROID_LINES = [
-    "Wersja próbna na telefon: mecze solo z komputerem na trzech mapach. Bez logowania i bez 1v1.",
+    "To samo konto i te same pokoje co na komputerze. Grasz solo albo 1v1 w RTS, Tower Defense i Dwa obozy. MOBA jest na razie tylko na Windows.",
     "Po pobraniu otwórz plik. Android zapyta o zgodę na instalowanie aplikacji z przeglądarki, bo gra nie jest jeszcze w Google Play.",
   ];
 

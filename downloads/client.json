@@ -5,9 +5,9 @@
   "sha256": "115dcc0d10e6a73988ce97de6b454e6909a4d256027d26dd6e7f38ce3ffcbb6a",
   "size": 62608877,
   "android": {
-    "version": "0.8.2",
-    "apk": "/download/CGF-Android-0.8.2.apk",
-    "sha256": "45df5a320622d6ed73ad2c7679d71962da6908ca7be8566b99fd9e37133fff7a",
-    "size": 60221638
+    "version": "0.9.0",
+    "apk": "/download/CGF-Android-0.9.0.apk",
+    "sha256": "105a7475f20b8e6474e79c33cf88f2ec8f9261b2315e3eacd5116b17fe3ed10e",
+    "size": 76649721
   }
 }
