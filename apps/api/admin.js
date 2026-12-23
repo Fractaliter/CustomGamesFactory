@@ -24,6 +24,7 @@ const {
   GetCommand,
 } = require("@aws-sdk/lib-dynamodb");
 const { isInactiveMapId } = require("./maps");
+const { handleAdminModels } = require("./models");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
 const TABLE = process.env.TABLE_NAME;
@@ -341,6 +342,9 @@ async function handleAdmin(event, ddb, claims, body, reply) {
 
   const actor = await requireAdmin(claims);
 
+  if (path === "/api/admin/models" || path.startsWith("/api/admin/models/")) {
+    return reply(200, await handleAdminModels(method, path, ddb, TABLE, actor.sub, body, (action, target) => writeAudit(ddb, actor, action, target)));
+  }
   if (method === "GET" && path === "/api/admin/overview") {
     return reply(200, { overview: await overview(ddb) });
   }

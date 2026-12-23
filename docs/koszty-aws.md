@@ -19,6 +19,10 @@ Od stycznia może dojść około 14 USD miesięcznie za serwer `zrobpostep-backe
 
 Razem około **1 USD miesięcznie**. Założenie: jedna próba trwa 2 minuty, czyli około 0,0035 USD ponad darmowym limitem. Model opłaca gracz własnym kluczem: w próbie właściciela mapa kosztowała około 0,10 USD.
 
+## Generator modeli 3D
+
+Sekret z kluczem Tripo to 0,40 USD miesięcznie. Kolejka i funkcja mieszczą się w darmowych limitach, pliki modeli to grosze. Tripo rozlicza osobno: około 40 kredytów za model (`docs/modele-3d.md`).
+
 ## Serwer meczu (rozważany, jeszcze nie stoi)
 
 | Maszyna | Serwer | Adres IP | Dysk 8 GB | Razem |

@@ -126,7 +126,7 @@ $clientArgs = @(
     "--logout-urls"
 ) + $LogoutUrls + @(
     "--allowed-o-auth-flows", "code",
-    "--allowed-o-auth-scopes", "openid", "email", "profile",
+    "--allowed-o-auth-scopes", "openid", "email", "profile", "aws.cognito.signin.user.admin",
     "--allowed-o-auth-flows-user-pool-client",
     "--prevent-user-existence-errors", "ENABLED",
     "--enable-token-revocation",
@@ -151,7 +151,7 @@ if ($ClientId) {
         "--logout-urls"
     ) + $LogoutUrls + @(
         "--allowed-o-auth-flows", "code",
-        "--allowed-o-auth-scopes", "openid", "email", "profile",
+        "--allowed-o-auth-scopes", "openid", "email", "profile", "aws.cognito.signin.user.admin",
         "--allowed-o-auth-flows-user-pool-client",
         "--prevent-user-existence-errors", "ENABLED",
         "--enable-token-revocation",
@@ -203,7 +203,7 @@ window.CGF_AUTH = {
   userPoolId: "$PoolId",
   clientId: "$ClientId",
   domain: "$Hosted",
-  scopes: "openid email profile"
+  scopes: "openid email profile aws.cognito.signin.user.admin"
 };
 "@
 [System.IO.File]::WriteAllText($ConfigPath, $config.Replace("`r`n", "`n"))

@@ -325,6 +325,11 @@
     return data.maps || [];
   }
 
+  // Models made by Tripo that the admin put on the shelf.
+  async function loadMade(user) {
+    return (await apiJson(user, "/models")).models || [];
+  }
+
   async function loadMap(id) {
     const response = await fetch("/api/maps/" + encodeURIComponent(id));
     const data = await response.json().catch(() => ({}));
@@ -390,7 +395,7 @@
     }
   }
 
-  function officialItems(maps) {
+  function officialItems(maps, made) {
     const items = [];
     (maps || []).forEach((map) => {
       items.push({
@@ -423,6 +428,17 @@
         href: "/resources/" + model.id,
         previewUrl: "",
         search: [model.id, model.name, model.note, model.file, "model", "3d"].join(" "),
+      });
+    });
+    (made || []).forEach((model) => {
+      items.push({
+        type: "model",
+        id: model.id,
+        name: model.name,
+        note: "Model fabryki",
+        href: "/resources/made/" + encodeURIComponent(model.id),
+        previewUrl: model.previewUrl,
+        search: [model.id, model.name, "model", "3d", "tripo"].join(" "),
       });
     });
     return items;
@@ -484,6 +500,8 @@
       card.className += " resources-sprite-card";
       const sprite = spriteById(item.id);
       card.append(sprite ? spritePreview(sprite, "resources-sprite") : previewImage(item.previewUrl, item.name, "resources-sprite"));
+    } else if (item.previewUrl) {
+      card.append(previewImage(item.previewUrl, item.name, "resources-sprite"));
     }
     card.append(el("span", "resources-kind", TYPE_LABELS[item.type]));
     card.append(el("strong", "", item.name));
@@ -573,12 +591,13 @@
     root.append(wrap);
 
     let maps = [];
+    let made = [];
     let mapsError = "";
 
     function paintCatalog(nextFilters) {
       stopAnims();
       const filtersNow = nextFilters || readFilters();
-      const matched = filterItems(officialItems(maps), filtersNow);
+      const matched = filterItems(officialItems(maps, made), filtersNow);
       const sliced = pageSlice(matched, filtersNow.page);
       filtersNow.page = sliced.page;
       writeFilters(filtersNow);
@@ -620,11 +639,14 @@
       paintCatalog({ type: typeSelect.value, q: String(searchInput.value || "").trim(), page: 1 });
     });
 
+    // Without these models the rest of the shelf still works.
+    const madeModels = loadMade(user).catch(() => []);
     try {
       maps = await loadMaps();
     } catch (error) {
       mapsError = error.message;
     }
+    made = await madeModels;
     paintCatalog(filters);
 
     async function paintUploads() {
@@ -772,7 +794,20 @@
     root.append(wrap);
   }
 
+  async function renderMade(root, user, id) {
+    let model;
+    try {
+      model = (await loadMade(user)).find((item) => item.id === id);
+      if (!model) throw new Error("Nie ma tego modelu na półce.");
+    } catch (error) {
+      root.replaceChildren(backLink(), el("p", "error", error.message));
+      return;
+    }
+    renderModel(root, { id: model.id, name: model.name, note: "Model fabryki", file: model.id + ".glb", url: model.fileUrl });
+  }
+
   async function renderModel(root, model) {
+    const url = model.url || fileUrl(model);
     stopViewer();
     stopAnims();
     revokeUrls();
@@ -789,7 +824,7 @@
     canvas.setAttribute("aria-label", "Podgląd modelu " + model.name);
     wrap.append(canvas);
     const download = el("a", "button primary", "Pobierz");
-    download.href = fileUrl(model);
+    download.href = url;
     download.setAttribute("download", model.file);
     wrap.append(download);
     const status = el("p", "muted", "Wczytuję model…");
@@ -798,7 +833,7 @@
 
     try {
       const module = await import("/resources-viewer.js");
-      viewer = module.mountViewer(canvas, fileUrl(model));
+      viewer = module.mountViewer(canvas, url);
       await viewer.ready;
       status.textContent = "Model gotowy.";
     } catch (error) {
@@ -911,6 +946,10 @@
           return;
         }
         renderUpload(root, user, uploadId);
+        return;
+      }
+      if (pathId.startsWith("made/")) {
+        renderMade(root, user, decodeURIComponent(pathId.slice("made/".length)));
         return;
       }
       const model = modelById(pathId);

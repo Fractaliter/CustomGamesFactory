@@ -1,0 +1,169 @@
+// Makes a 3D model at Tripo and keeps the file with us. One job is one short step: order the model, or look whether it is done.
+// Runs in AWS from index.js and locally from tools/local-agent.
+const crypto = require("crypto");
+const path = require("path");
+const load = (name) => require(require.resolve(name, { paths: [__dirname, path.join(__dirname, "../api")] }));
+const { PutObjectCommand } = load("@aws-sdk/client-s3");
+const { GetCommand, PutCommand } = load("@aws-sdk/lib-dynamodb");
+const { CHECK_SK, fileKey, modelSk, owner } = require("../api/models");
+
+const TRIPO = "https://openapi.tripo3d.com/v3";
+const MODEL = "v3.5-20261108";
+const WAIT_SEC = 10;
+const LIMIT_MS = 20 * 60 * 1000;
+const MAX_MODEL = 100 * 1024 * 1024;
+const MAX_PREVIEW = 10 * 1024 * 1024;
+
+// Its message is meant for the user. Anything else ends as a general one.
+class Problem extends Error {}
+
+async function ask(deps, key, method, where, body) {
+  const response = await fetch((deps.url || TRIPO) + where, {
+    method,
+    headers: { authorization: "Bearer " + key, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(30000),
+  });
+  const answer = await response.json().catch(() => ({}));
+  if (response.ok && answer.code === 0 && answer.data) return answer.data;
+  deps.log("tripo " + method + " " + where.split("/")[1] + ": HTTP " + response.status + ", code " + Number(answer.code));
+  if (response.status === 401 || response.status === 403) throw new Problem("Tripo odrzuciło klucz. Sprawdź go w zakładce Klucze.");
+  if (answer.code === 2010) throw new Problem("Na koncie Tripo brakuje kredytów.");
+  if (response.status === 429) throw new Problem("Tripo ma teraz za dużo zleceń. Ponów próbę za chwilę.");
+  throw new Problem("Tripo zwróciło błąd " + (Number(answer.code) || response.status) + ".");
+}
+
+async function download(deps, link, limit) {
+  const url = new URL(link);
+  if (url.protocol !== "https:" && !deps.allowHttp) throw new Problem("Tripo podało zły adres pliku.");
+  const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
+  if (!response.ok) throw new Problem("Nie udało się pobrać modelu z Tripo. Ponów próbę.");
+  const parts = [];
+  let size = 0;
+  for await (const part of response.body) {
+    size += part.length;
+    if (size > limit) throw new Problem("Plik z Tripo jest za duży.");
+    parts.push(part);
+  }
+  return Buffer.concat(parts);
+}
+
+function imageType(bytes) {
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) return "image/png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
+  if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+  return "";
+}
+
+async function keep(item, output, deps) {
+  const model = await download(deps, output.model_url, MAX_MODEL);
+  if (model.toString("latin1", 0, 4) !== "glTF") throw new Problem("Tripo oddało plik, który nie jest modelem GLB.");
+  const put = (name, body, type) => deps.s3.send(new PutObjectCommand({
+    Bucket: deps.bucket, Key: fileKey(item.ownerSub, item.id, name), Body: body, ContentType: type,
+  }));
+  await put("model.glb", model, "model/gltf-binary");
+  item.file = fileKey(item.ownerSub, item.id, "model.glb");
+  item.bytes = model.length;
+  item.hash = crypto.createHash("sha256").update(model).digest("hex");
+  // A model without a picture is still a model.
+  if (!output.rendered_image_url) return;
+  try {
+    const image = await download(deps, output.rendered_image_url, MAX_PREVIEW);
+    const type = imageType(image);
+    if (!type) return;
+    await put("preview", image, type);
+    item.preview = fileKey(item.ownerSub, item.id, "preview");
+  } catch (error) {
+    deps.log("model " + item.id + ": no preview, " + error.name);
+  }
+}
+
+// Changes the record. True when there is more to do.
+async function step(item, deps) {
+  const key = await deps.key();
+  if (!key) throw new Problem("Nie ma klucza Tripo. Dodaj go w zakładce Klucze.");
+  if (!item.taskId) {
+    let made;
+    try {
+      made = await ask(deps, key, "POST", "/generation/text-to-model", {
+        prompt: item.prompt, model: MODEL, face_limit: item.faces, texture: true, pbr: true, texture_quality: "standard",
+      });
+    } catch (error) {
+      if (error instanceof Problem) throw error;
+      deps.log("model " + item.id + ": order, " + error.name);
+      throw new Problem("Nie wiadomo, czy Tripo przyjęło zlecenie. Sprawdź tam historię, zanim ponowisz.");
+    }
+    if (!made.task_id) throw new Problem("Tripo nie podało numeru zadania.");
+    item.taskId = made.task_id;
+    item.progress = 0;
+    return true;
+  }
+  const task = await ask(deps, key, "GET", "/tasks/" + encodeURIComponent(item.taskId));
+  if (task.status === "success") {
+    if (!task.output || !task.output.model_url) throw new Problem("Tripo nie ma już pliku tego modelu.");
+    await keep(item, task.output, deps);
+    item.credits = Number(task.credits_consumed) || 0;
+    item.progress = 100;
+    item.status = "ready";
+    return false;
+  }
+  if (["failed", "cancelled", "banned", "expired"].includes(task.status)) {
+    delete item.taskId;
+    deps.log("model " + item.id + ": task " + task.status + " " + Number(task.error_code));
+    throw new Problem("Tripo nie zrobiło tego modelu. Zmień opis albo ponów próbę.");
+  }
+  item.progress = Math.min(99, Math.max(0, Number(task.progress) || 0));
+  if (item.startedAt + LIMIT_MS < Date.now()) throw new Problem("Tripo pracuje za długo. Ponów próbę, żeby sprawdzić ten sam model.");
+  return true;
+}
+
+// deps: ddb, table, bucket, s3, key() -> Tripo key or "", queue(job, seconds), log(text), url and allowHttp for the local trial
+async function handleJob(job, deps) {
+  const pk = owner(job.sub);
+  const put = async (item, condition, values) => {
+    try {
+      await deps.ddb.send(new PutCommand({ TableName: deps.table, Item: item, ConditionExpression: condition, ExpressionAttributeValues: values }));
+      return true;
+    } catch (error) {
+      if (error.name === "ConditionalCheckFailedException") return false;
+      throw error;
+    }
+  };
+
+  if (job.check) {
+    const result = { pk, sk: CHECK_SK, at: Date.now() };
+    try {
+      const key = await deps.key();
+      if (!key) throw new Problem("Nie ma klucza Tripo. Dodaj go w zakładce Klucze.");
+      result.balance = Number((await ask(deps, key, "GET", "/account/balance")).balance) || 0;
+      result.ok = true;
+    } catch (error) {
+      if (!(error instanceof Problem)) deps.log("check: " + error.name);
+      result.error = error instanceof Problem ? error.message : "Nie udało się połączyć z Tripo.";
+    }
+    await deps.ddb.send(new PutCommand({ TableName: deps.table, Item: result }));
+    return;
+  }
+
+  const item = (await deps.ddb.send(new GetCommand({ TableName: deps.table, Key: { pk, sk: modelSk(job.id) }, ConsistentRead: true }))).Item;
+  if (!item || item.status !== "working" || item.step !== job.step || item.claimed === job.step) return;
+  // A queue may deliver a job twice, but a model must not be ordered twice.
+  item.claimed = job.step;
+  item.updatedAt = Date.now();
+  if (!(await put(item, "step = :step AND (attribute_not_exists(claimed) OR claimed < :step)", { ":step": job.step }))) return;
+
+  let more = false;
+  try {
+    more = await step(item, deps);
+  } catch (error) {
+    if (!(error instanceof Problem)) deps.log("model " + item.id + ": " + error.name);
+    item.status = "error";
+    item.error = error instanceof Problem ? error.message : "Praca nad modelem stanęła. Ponów próbę.";
+  }
+  if (more) item.step += 1;
+  item.updatedAt = Date.now();
+  if (!(await put(item, "claimed = :step AND step = :step", { ":step": job.step }))) return;
+  if (more) await deps.queue({ sub: job.sub, id: item.id, step: item.step }, WAIT_SEC);
+}
+
+module.exports = { handleJob };

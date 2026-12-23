@@ -25,6 +25,8 @@ Buckety nie są publiczne. Bezpośredni URL S3 zwraca 403.
 | `provision-auth.ps1` | Pula Cognito, klient `web`, domena logowania |
 | `update-cloudfront.py` | Funkcja SPA i przekierowanie `www`, strony `/callback` |
 | `provision-github-oidc.ps1` | Rola OIDC dla GitHub Actions na `main` |
+| `provision-models.py` | Generator modeli 3D: kolejka, funkcja, prawa, trasy |
+| `allow-account-scope.py` | Uprawnienie logowania potrzebne do MFA i usunięcia konta |
 | `provision-lobby.py` | Tabela lobby, Lambda, HTTP API, `/api/*` na CloudFront |
 
 Stan: `deploy-state.json`, `auth-state.json`.

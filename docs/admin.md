@@ -10,10 +10,11 @@ Pierwszego admina dopisuje się w Cognito, nie przez rejestrację na stronie. Ko
 
 ## Co jest w środku
 
-Menu: Przegląd, Użytkownicy, Mapy, Pokoje, Klucze, Dziennik.
+Menu: Przegląd, Użytkownicy, Mapy, Modele, Pokoje, Klucze, Dziennik.
 
 - Użytkownicy: lista, blokada, grupy, wymuszenie MFA.
 - Mapy: półka oficjalna. Zdjęcie z półki nie kasuje obiektu pod hashem.
+- Modele: generowanie modelu 3D z opisu przez Tripo, podgląd, oficjalna półka. Zob. `docs/modele-3d.md`.
 - Pokoje: lista i zamknięcie.
 - Klucze: Tripo i agenci AI. Zapis idzie do Secrets Manager (`customgamesfactory/tripo`, `customgamesfactory/ai-agent`). Przeglądarka widzi tylko, czy klucz jest ustawiony, i może go zastąpić. Wartości nie wracają do strony, repo, `config.js`, logów ani DynamoDB.
 - Dziennik: zapisy administratora.

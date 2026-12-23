@@ -123,4 +123,4 @@ Push na `main` wgrywa kod Lambdy. Nowe trasy HTTP API i prawo S3 do `resources/*
 
 ## Czego tu nie ma
 
-Publicznego katalogu uploadów, edycji, FBX w przeglądarce, generatora Tripo, wgrywania map przez gracza.
+Publicznego katalogu uploadów, edycji, FBX w przeglądarce, generatora modeli dla graczy, wgrywania map przez gracza. Modele z generatora administratora trafiają na półkę po publikacji (`docs/modele-3d.md`).
