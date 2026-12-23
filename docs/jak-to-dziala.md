@@ -180,7 +180,7 @@ API i worker stoją osobno od statycznego landingu. Klucz Tripo jest sekretem wo
 
 - Własnego silnika.
 - Importera plików Warcraft III.
-- Lua, JASS-a, C# od gracza, FBX, DLL.
+- JASS-a, C# od gracza, FBX, DLL. Skrypty graczy w piaskownicy przyjdą później: `docs/decyzje.md`, decyzja 16.
 - Akcji 3D, zanim strategia przejdzie pętlę host → download → gra.
 - Edytora i uploadu community, dopóki dwie oficjalne mapy nie chodzą w lobby.
 - Wołania Tripo z przeglądarki.

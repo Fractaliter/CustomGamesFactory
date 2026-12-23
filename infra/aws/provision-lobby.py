@@ -212,6 +212,7 @@ def zip_lambda():
         archive.write(API_DIR / "wire.js", "wire.js")
         archive.write(API_DIR / "lobby-rules.js", "lobby-rules.js")
         archive.write(API_DIR / "resources.js", "resources.js")
+        archive.write(API_DIR / "my-maps.js", "my-maps.js")
         archive.write(API_DIR / "package.json", "package.json")
         for path in (API_DIR / "node_modules").rglob("*"):
             if path.is_file():
@@ -220,8 +221,13 @@ def zip_lambda():
 
 
 def ensure_lambda(role_arn, zip_path):
-    existing = aws("lambda", "get-function", "--function-name", FUNCTION, check=False)
-    env = f"Variables={{TABLE_NAME={TABLE},UPLOADS_BUCKET={UPLOADS},USER_POOL_ID={USER_POOL}}}"
+    existing = aws("lambda", "get-function", "--function-name", FUNCTION, "--output", "json", check=False)
+    variables = {"TABLE_NAME": TABLE, "UPLOADS_BUCKET": UPLOADS, "USER_POOL_ID": USER_POOL}
+    if existing.returncode == 0:
+        # provision-agent.py adds its own variables, and this call replaces the whole set.
+        current = json.loads(existing.stdout)["Configuration"].get("Environment", {}).get("Variables", {})
+        variables = {**current, **variables}
+    env = json.dumps({"Variables": variables})
     if existing.returncode != 0:
         for attempt in range(6):
             created = aws(
@@ -394,7 +400,7 @@ def ensure_api(function_arn):
         "apigatewayv2", "update-stage",
         "--api-id", api_id,
         "--stage-name", "$default",
-        "--default-route-settings", "ThrottlingBurstLimit=40,ThrottlingRateLimit=20",
+        "--default-route-settings", "ThrottlingBurstLimit=100,ThrottlingRateLimit=100",
     )
 
     source = f"arn:aws:execute-api:{REGION}:{ACCOUNT}:{api_id}/*/*"

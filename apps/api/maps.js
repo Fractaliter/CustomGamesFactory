@@ -1,4 +1,4 @@
-const ACTIVE_MAP_IDS = new Set(["two-camps", "tower-defense", "rts"]);
+const ACTIVE_MAP_IDS = new Set(["two-camps", "tower-defense", "rts", "moba"]);
 
 function isInactiveMapId(id) {
   return !ACTIVE_MAP_IDS.has(String(id || ""));

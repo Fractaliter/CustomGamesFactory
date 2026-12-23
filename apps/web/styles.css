@@ -525,3 +525,32 @@ body.admin-mode main {
 @media (prefers-reduced-motion: no-preference) {
   button, .button, .mode { transition: filter 0.12s, border-color 0.12s; }
 }
+
+/* Player maps made with the agent */
+body.my-maps-mode main { justify-content: flex-start; }
+.my-maps { width: 100%; max-width: 1240px; display: grid; gap: 18px; }
+.my-maps .plate { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.my-maps form { display: grid; gap: 14px; }
+.my-maps button { justify-self: start; }
+.my-maps-field { display: grid; gap: 4px; min-width: 0; }
+.my-maps-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+.my-maps textarea { width: 100%; padding: 10px 14px; border: 2px solid var(--steel); background: var(--field); color: var(--cream); font: inherit; resize: vertical; }
+.my-maps textarea::placeholder { color: #857c71; }
+.my-maps [hidden] { display: none; }
+.my-maps-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.my-maps-log { max-height: 60vh; overflow: auto; display: grid; gap: 12px; align-content: start; }
+.my-maps-line { padding-left: 12px; border-left: 3px solid var(--line); }
+.my-maps-line p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.my-maps-line.is-player { border-color: var(--light); }
+.my-maps-line.is-agent { border-color: var(--hot); }
+.my-maps-line.is-map { border-color: var(--ready); }
+.my-maps-line.is-problem { border-color: var(--lack); }
+.my-maps-line.is-bot { color: var(--muted); font-size: 16px; }
+.my-maps-progress:empty, .my-maps .error:empty { display: none; }
+.my-maps-progress { color: var(--gold); }
+.my-maps-canvas { display: block; max-width: 100%; max-height: 70vh; justify-self: center; border: 2px solid var(--steel); }
+.my-maps-scroll { overflow-x: auto; }
+.my-maps-table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.my-maps-table caption { padding-bottom: 4px; text-align: left; color: var(--gold); font-weight: 700; }
+.my-maps-table th, .my-maps-table td { padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+@media (max-width: 860px) { .my-maps-columns { grid-template-columns: minmax(0, 1fr); } }

@@ -13,14 +13,15 @@ const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken } = re
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
+const { handleMyMaps } = require("./my-maps");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_HOSTED = 5;
 const COUNTDOWN_MS = 5000;
 const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
 const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/download/client.json";
-const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.8.3";
-const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-0.8.3.exe";
+const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.8.4";
+const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-0.8.4.exe";
 const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
@@ -55,6 +56,8 @@ exports.handler = async (event) => {
       const resourcesReply = await handleResources(event, ddb, TABLE, claims, body, reply);
       if (resourcesReply) return resourcesReply;
     }
+
+    if (path.startsWith("/api/agent") || path.startsWith("/api/my-maps")) return await handleMyMaps(event, ddb, TABLE, claims, body, reply);
 
     if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
     const user = await identity(claims);

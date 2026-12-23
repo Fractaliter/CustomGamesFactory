@@ -4,5 +4,7 @@ window.CGF_AUTH = {
   clientId: "57849qaieocpv5h984nuh6qc84",
   domain: "https://customgamesfactory.auth.eu-central-1.amazoncognito.com",
   scopes: "openid email profile",
-  apiBase: "/api"
+  apiBase: "/api",
+  // Player maps: true for everyone, a Cognito group for tests, false for nobody. The API checks AGENT_GROUPS by itself.
+  mapAgent: "admin"
 };

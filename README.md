@@ -19,11 +19,13 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `apps/api` | Pack metadata, upload, lobby contract |
 | `apps/worker` | Tripo jobs, GLB gate, hash |
 | `packages/pack-schema` | Pack schemas and the shared validator |
-| `packages/official-maps` | Sealed official packs: two-camps, tower-defense, rts, and the inactive ash-valley |
+| `packages/official-maps` | Sealed official packs: two-camps, tower-defense, rts, moba, and the inactive ash-valley |
 | `infra/aws` | Planned S3 and CloudFront layout |
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/decyzje.md` | Locked decisions, feature slices, and the architecture review |
 | `docs/plan.md` | Delivery order: epics, features, tasks, and the gate before each next step |
+| `docs/plan-dlugoterminowy.md` | Long-term plan: map agent, player scripts, Unreal, 3D duels, racing, RPG, MMORPG |
+| `docs/mapy-graczy.md` | Player maps: cloud agent on the player's own API key, drafts, testing, publishing |
 | `docs/plan-android.md` | Plan for the Android client: blockers, stages with gates, owner decisions |
 | `docs/architecture.md` | File-hosting architecture |
 | `docs/strona.md` | Website as the catalog and lobby server; game client is another repo |

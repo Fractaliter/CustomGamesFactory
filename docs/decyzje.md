@@ -55,7 +55,7 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 |---|---------|
 | 1 | Pierwszy tryb to strategia izometryczna, w duchu Warcraft III. Akcja 3D jest następnym szablonem, nie startem. |
 | 2 | Starej mapy nie wczytujemy z `.w3x`. Odtwarzamy rodzaj gry naszym terenem, katalogiem i logiką. |
-| 3 | Pierwsze mapy są oficjalne i robimy je my. Gracz je hostuje. Edytor i upload community czekają, aż lista i pokój działają. Zmiana z 20 grudnia: zamiast dwóch map są trzy tryby, każdy z własną paczką schema 2: Dwa obozy (`two-camps`), Tower Defense, RTS. |
+| 3 | Pierwsze mapy są oficjalne i robimy je my. Gracz je hostuje. Edytor i upload community czekają, aż lista i pokój działają. Zmiana z 20 grudnia: zamiast dwóch map są trzy tryby, każdy z własną paczką schema 2: Dwa obozy (`two-camps`), Tower Defense, RTS. Zmiana z 23 grudnia: czwarty tryb to MOBA (`moba`), jedna aleja, Anioły przeciw Demonom, gracz wybiera bohatera przed startem. |
 | 4 | `customgamesfactory.com` jest interfejsem i serwerem przeglądania. Nie liczy tury ani ruchu. |
 | 5 | Klient, który odpala mapę i multiplayer, powstanie w osobnym repozytorium, prawdopodobnie Unity. |
 | 6 | Paczka jest danymi (`.gpack`). Adresem jest SHA-256. Podgląd wchodzi do hasha. |
@@ -68,6 +68,10 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 | 13 | Znak towarowy i patent formatu są na później. |
 | 14 | Adresy strony są zawsze po angielsku. Zakładka zasobów ma adres `/resources`. Pobranie klienta ma adres `/download`. Etykieta menu może zostać po polsku. Stare `/pobierz` przekierowuje na `/download`. |
 | 15 | Mecz 1v1 idzie w lockstep, a rozkazy i potwierdzenia taktów przechodzą przez `lobby.wire` w API strony (Lambda i rekord pokoju w DynamoDB). To świadome odstępstwo od decyzji 4 („strona nie przenosi pakietów rozgrywki”), przyjęte, bo nie wymaga drugiego serwera. Koszt: w meczu każdy klient odpytuje API co 0,12 s, czyli ok. 8 wywołań Lambdy na sekundę na gracza. Każdy rozkaz i potwierdzenie to zapis rekordu pokoju, a `wire` trzyma ostatnie 400 linii w jednym rekordzie DynamoDB (limit 400 KB). Granica: 1v1 i mecze do kilkudziesięciu minut. Większa liczba graczy albo dłuższe mecze wymagają osobnego transportu, na przykład WebSocket przez API Gateway albo relay. Zmiana z 22 grudnia 2026: właściciel wybrał własny serwer meczu z WebSocketami. Do czasu przejścia klienta działa `lobby.wire`. Zob. `docs/serwer-meczu.md`. |
+| 16 | Gracze mogą oskryptować mapę i tworzyć własne tryby, które odpala klient Unity, a później Unreal. Skrypt działa w piaskownicy i zna tylko API CGF, nie silnik. Językiem jest Luau, jeśli przejdzie próbę techniczną. Do tego czasu paczka nadal nie wnosi skryptu. Zob. `docs/plan-dlugoterminowy.md`. |
+| 17 | Próba Unreal idzie przed pojedynkami 3D. Po niej zapada wybór silnika dla gier 3D. Strategie zostają w Unity. |
+| 18 | Wyścigi są dodatkiem po pojedynkach, nie celem. Nie blokują RPG. |
+| 19 | Gracz podłącza agenta własnym kluczem API i sam płaci dostawcy. Klucz leży u nas zaszyfrowany, przypisany do konta, i nikt nie odczyta go przez stronę. Agent działa w naszej chmurze i robi mapę jako prywatny szkic z podglądem i dalszą rozmową. Autor testuje szkic w kliencie i publikuje, wtedy inni widzą mapę, pobierają paczkę i na niej grają. Zmiana z 23 grudnia 2026: zastępuje kilka darmowych generowań dziennie na nasz koszt. Projekt: `docs/mapy-graczy.md`. |
 
 ## Funkcje
 
@@ -114,7 +118,7 @@ Stan na 22 grudnia 2026. Szczegóły: `docs/plan.md`, sekcja „Stan”.
 ### Poza zakresem
 
 - Importer Warcraft III.
-- Lua, JASS, C# od gracza, FBX, DLL.
+- JASS, C# od gracza, FBX, DLL. Skrypty graczy w piaskownicy: decyzja 16.
 - Własny silnik.
 - Hasła w naszej bazie i użytkownicy IAM dla graczy.
 - Symulacja meczu na stronie.

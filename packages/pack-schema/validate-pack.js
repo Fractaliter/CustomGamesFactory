@@ -27,8 +27,18 @@
   ];
   const ATTACK_TYPES = new Set(["Normalny", "Przebijający", "Oblężniczy", "Magiczny", "Chaos", "Bohater"]);
   const ARMOR_TYPES = new Set(["Lekki", "Średni", "Ciężki", "Umocniony", "Bohater", "Nieopancerzony"]);
-  const KNOWN_MODES = new Set(["two-camps", "tower-defense", "rts"]);
-  const KNOWN_WINS = new Set(["eliminate-starts", "destroy-life", "survive-waves"]);
+  const KNOWN_MODES = new Set(["two-camps", "tower-defense", "rts", "moba"]);
+  const KNOWN_WINS = new Set(["eliminate-starts", "destroy-life", "survive-waves", "destroy-nexus"]);
+  const MOBA_VERBS = ["select", "move", "attack"];
+  const MOBA_ROLES = new Set(["hero", "melee", "ranged", "summon", "tower", "nexus", "prop"]);
+  const MOBA_SKILLS = new Set(["line", "shield", "blink", "zone", "cone", "dash", "summon"]);
+  const MOBA_PASSIVES = new Set(["radiance", "lifesteal"]);
+  const MOBA_NUMBERS = [
+    "startGold", "goldPerSecond", "heroKillGold", "towerGold", "maxLevel", "xpFirst", "xpStep", "xpRange",
+    "firstWaveMs", "waveMs", "waveGapMs", "meleePerWave", "rangedPerWave", "growEveryWaves", "growPercent",
+    "respawnMs", "respawnPerLevelMs", "recallMs", "fountainRange",
+  ];
+  const MOBA_POSITIVE = new Set(["maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"]);
   const TILES = new Set(["g", "f", "p", "w", "r", "m"]);
   const WALK = new Set(["g", "p"]);
   const ID_RE = /^[a-z][a-z0-9-]{0,24}$/;
@@ -192,6 +202,7 @@
       else if (!KNOWN_MODES.has(manifest.mode)) errors.push("nieznany mode " + manifest.mode);
       if (manifest.mode === "two-camps" && manifest.players !== 2) errors.push("mode two-camps wymaga 2 graczy");
       if (manifest.mode === "tower-defense" && manifest.players !== 2) errors.push("mode tower-defense wymaga 2 graczy");
+      if (manifest.mode === "moba" && manifest.players !== 2) errors.push("mode moba wymaga 2 graczy");
       if (manifest.mode === "rts" && manifest.players !== 2) errors.push("mode rts wymaga 2 graczy");
     }
     (manifest.models || []).forEach((model) => {
@@ -382,10 +393,135 @@
     if (!logic.mines || logic.mines.ownHalf !== true) errors.push("mines.ownHalf musi być true");
   }
 
+  function objects(value) {
+    return Array.isArray(value) ? value.filter((item) => item && typeof item === "object" && !Array.isArray(item)) : [];
+  }
+
+  // A MOBA pack keeps heroes, skills, and items in its own fields, so it has its own checks.
+  function checkMoba(gameMap, logic, catalog, paths, fileMap, errors) {
+    if (gameMap.schema !== 2 || logic.schema !== 2 || catalog.schema !== 2) errors.push("mode moba wymaga schema 2 w map, logic i catalog");
+    if (!paths || !Array.isArray(paths.paths)) errors.push("paths.json musi mieć listę paths");
+    [
+      ["map", gameMap, ["schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "lane", "props", "ground", "groundColumns", "groundParts"]],
+      ["catalog", catalog, ["schema", "id", "displayName", "units", "buildings", "decorations"]],
+      ["logic", logic, ["schema", "mode", "verbs", "win", "items", ...MOBA_NUMBERS]],
+    ].forEach(([label, data, known]) => {
+      const extra = Object.keys(data).filter((key) => !known.includes(key)).sort();
+      if (extra.length) errors.push(label + " moba: nieznane pola " + extra.join(", "));
+    });
+
+    const listed = new Set(objects(catalog.decorations).map((item) => item.texture));
+    listed.forEach((texture) => {
+      const size = fileMap[texture] ? pngSize(fileMap[texture]) : null;
+      if (!TEXTURE_RE.test(String(texture)) || !size) errors.push("brak tekstury " + texture + " albo nie jest PNG");
+      else if (Math.max(size.width, size.height) > MAX_SPRITE_SIDE) errors.push(texture + " przekracza " + MAX_SPRITE_SIDE + " px");
+    });
+    // A client downloads only the textures that the catalog names, so a hidden one would be missing in a match.
+    const picture = (value, label, own) => {
+      if (!listed.has(value) && !(own && fileMap[value] && pngSize(fileMap[value]))) errors.push(label + ": tekstury nie ma w catalog.decorations");
+    };
+
+    const byId = new Map();
+    ["units", "buildings"].forEach((group) => {
+      const items = objects(catalog[group]);
+      if (items.length < 1 || items.length > 32) errors.push("catalog." + group + " musi mieć od 1 do 32 typów");
+      items.forEach((item) => {
+        const id = String(item.id);
+        if (!ID_RE.test(id) || byId.has(id)) errors.push("catalog." + group + ": złe albo powtórzone id " + id);
+        byId.set(id, item);
+        if (!MOBA_ROLES.has(item.role)) errors.push(id + ": nieznana rola");
+        const model = MODEL_RE.test(String(item.model)) ? fileMap[item.model] : null;
+        if (!model || String.fromCharCode(model[0], model[1], model[2], model[3]) !== "glTF") errors.push(id + ": brak modelu GLB");
+        Object.keys(item).forEach((key) => {
+          const value = item[key];
+          if (typeof value === "number" && (!isInt(value) || value < 0 || value > 1000000)) errors.push(id + "." + key + " poza budżetem");
+        });
+        checkNumber(item.height, 1, 20000, id + ".height", errors, true);
+        if (group !== "units") return;
+        checkNumber(item.hp, 1, 100000, id + ".hp", errors, true);
+        checkNumber(item.radius, 1, 10000, id + ".radius", errors, true);
+        checkNumber(item.attackMs, 100, 60000, id + ".attackMs", errors, true);
+      });
+    });
+    const roleOf = (id) => (byId.get(id) || {}).role;
+    const heroes = [...byId.values()].filter((item) => item.role === "hero");
+    const minions = [...byId.values()].filter((item) => item.role === "melee" || item.role === "ranged");
+    if (heroes.length < 2 || minions.length !== 4) errors.push("mode moba wymaga dwóch bohaterów i czterech rodzajów stworów");
+    heroes.forEach((hero) => {
+      picture(hero.texture, hero.id, true);
+      const passive = hero.passive || {};
+      if (!MOBA_PASSIVES.has(passive.kind)) errors.push(hero.id + ": nieznana umiejętność stała");
+      picture(passive.texture, hero.id + ".passive");
+      const skills = objects(hero.skills);
+      if (skills.length !== 4) errors.push(hero.id + ": bohater wymaga czterech umiejętności");
+      skills.forEach((skill) => {
+        const label = hero.id + ": " + skill.name;
+        if (!MOBA_SKILLS.has(skill.kind)) errors.push(label + ": nieznany rodzaj umiejętności");
+        if (skill.kind === "summon" && !byId.has(skill.summon)) errors.push(label + ": przyzwanie wskazuje nieznane id");
+        picture(skill.texture, label);
+        ["mana", "cooldownMs"].forEach((field) => {
+          const values = skill[field];
+          if (!Array.isArray(values) || !values.length || values.some((value) => !isInt(value) || value < 0 || value > 600000)) errors.push(label + ": złe " + field);
+        });
+      });
+    });
+
+    const spot = (point, label) => {
+      if (!isInt(point.px) || !isInt(point.py) || point.px < 0 || point.py < 0 || point.px > gameMap.width * 1000 || point.py > gameMap.height * 1000) {
+        errors.push(label + ": punkt poza mapą");
+      }
+    };
+    if ((gameMap.placements || []).length) errors.push("mode moba używa structures zamiast placements");
+    const teams = objects(gameMap.starts).map((start) => start.team);
+    if (teams.length !== 2 || !teams.includes(1) || !teams.includes(2)) errors.push("mode moba wymaga po jednym starcie dla drużyny 1 i 2");
+    const structures = objects(gameMap.structures);
+    structures.forEach((place) => {
+      spot(place, place.id);
+      if (!["tower", "nexus"].includes(roleOf(place.id)) || ![1, 2].includes(place.team)) errors.push("map.structures: zły budynek " + place.id);
+    });
+    [1, 2].forEach((team) => {
+      const roles = structures.filter((place) => place.team === team).map((place) => roleOf(place.id));
+      if (roles.filter((role) => role === "nexus").length !== 1 || roles[roles.length - 1] !== "nexus" || !roles.includes("tower")) {
+        errors.push("drużyna " + team + " wymaga wież i jednego nexusa na końcu listy");
+      }
+    });
+    const lane = objects(gameMap.lane);
+    if (lane.length < 2) errors.push("map.lane wymaga co najmniej dwóch punktów");
+    lane.forEach((point) => spot(point, "map.lane"));
+    const props = objects(gameMap.props);
+    if (props.length > 400) errors.push("map.props przekracza 400 ozdób");
+    props.forEach((place) => {
+      spot(place, place.id);
+      if (roleOf(place.id) !== "prop") errors.push("map.props wskazuje nieznane id " + place.id);
+    });
+    const parts = Array.isArray(gameMap.groundParts) ? gameMap.groundParts : [];
+    if (!parts.length || !isInt(gameMap.groundColumns) || gameMap.groundColumns < 1 || parts.length % gameMap.groundColumns) {
+      errors.push("map.groundParts musi wypełniać całe rzędy");
+    }
+    [gameMap.ground, ...parts].forEach((texture) => picture(texture, "map.ground"));
+
+    if (logic.mode !== "moba" || logic.win !== "destroy-nexus" || JSON.stringify(logic.verbs) !== JSON.stringify(MOBA_VERBS)) {
+      errors.push("logic moba musi mieć znany tryb, warunek wygranej i czasowniki");
+    }
+    MOBA_NUMBERS.forEach((field) => checkNumber(logic[field], MOBA_POSITIVE.has(field) ? 1 : 0, 1000000, "logic." + field, errors, true));
+    const items = objects(logic.items);
+    if (items.length < 1 || items.length > 24) errors.push("logic.items musi mieć od 1 do 24 przedmiotów");
+    items.forEach((item) => {
+      if (!ID_RE.test(String(item.id))) errors.push("logic.items: złe id");
+      checkNumber(item.cost, 1, 100000, item.id + ".cost", errors, true);
+      picture(item.texture, item.id);
+    });
+    if (!fileMap["preview.png"] || !pngSize(fileMap["preview.png"])) errors.push("preview.png musi być PNG");
+  }
+
   function checkSchema2(manifest, gameMap, logic, catalog, paths, fileMap, errors) {
     if (!fileMap["catalog.json"]) errors.push("paczka schema 2 wymaga catalog.json");
     if (!fileMap["paths.json"]) errors.push("paczka schema 2 wymaga paths.json");
     if (!catalog) return;
+    if (manifest.mode === "moba") {
+      checkMoba(gameMap, logic, catalog, paths, fileMap, errors);
+      return;
+    }
     if (gameMap.schema !== 2) errors.push("map.schema musi być 2 dla paczki schema 2");
     (gameMap.paths || []).forEach((lane) => {
       const points = (lane && (lane.tiles || lane.points)) || [];

@@ -1,5 +1,7 @@
 const TWO_CAMPS_RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
 const RTS_RACES = ["Losowa", "Anioły", "Demony", "anioly", "demony", "Kuźnicy", "Gajnicy", "Kuznicy", "kuznia", "gaj"];
+// A MOBA room keeps the chosen hero in the race field of a player.
+const MOBA_HEROES = ["Losowa", "Aurelion", "Noctis", "aurelion", "noctis"];
 const ALLOWED_SLOTS = [2, 4, 6, 8];
 const LOBBY_NAME_MAX = 32;
 
@@ -22,6 +24,7 @@ function openLobbyNameTaken(name, lobbies) {
 }
 
 function racesForMap(mapId) {
+  if (String(mapId || "") === "moba") return MOBA_HEROES;
   return String(mapId || "") === "rts" ? RTS_RACES : TWO_CAMPS_RACES;
 }
 
@@ -32,6 +35,7 @@ function raceAllowed(mapId, race) {
 module.exports = {
   TWO_CAMPS_RACES,
   RTS_RACES,
+  MOBA_HEROES,
   ALLOWED_SLOTS,
   LOBBY_NAME_MAX,
   allowedSlots,

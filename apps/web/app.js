@@ -72,10 +72,15 @@
     try {
       const claims = decodeJwt(tokens.id_token);
       if (claims.exp && claims.exp * 1000 < Date.now()) return null;
-      return { email: claims.email || claims["cognito:username"] || "konto", sub: claims.sub, tokens };
+      return { email: claims.email || claims["cognito:username"] || "konto", sub: claims.sub, groups: claims["cognito:groups"] || [], tokens };
     } catch {
       return null;
     }
+  }
+
+  // true: everyone, "admin": only that group, false: nobody.
+  function mapAgentOn(user) {
+    return AUTH.mapAgent === true || Boolean(AUTH.mapAgent && user && user.groups.includes(AUTH.mapAgent));
   }
 
   async function startAuth(path) {
@@ -136,7 +141,7 @@
     sessionStorage.removeItem(STORE.state);
     const next = sessionStorage.getItem(STORE.afterAuth);
     sessionStorage.removeItem(STORE.afterAuth);
-    const allowed = next === "/admin" || next === "/editor" || (next && next.startsWith("/editor/")) || next === "/resources" || (next && next.startsWith("/resources/"));
+    const allowed = next === "/admin" || next === "/editor" || (next && next.startsWith("/editor/")) || next === "/resources" || (next && next.startsWith("/resources/")) || next === "/my-maps" || (next && next.startsWith("/my-maps/"));
     window.location.replace(allowed ? next : "/lobby");
   }
 
@@ -173,6 +178,8 @@
       headers,
       body: settings.body ? JSON.stringify(settings.body) : undefined,
     });
+    // CloudFront replaces every 403 and 404 with the start page and status 200.
+    if (response.ok && response.headers && /text\/html/.test(response.headers.get("content-type"))) throw new Error("Nie ma tego albo nie masz dostępu.");
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || data.message || ("Serwer odrzucił żądanie (" + response.status + ")."));
     return data;
@@ -240,7 +247,15 @@
       out.type = "button";
       out.textContent = "Wyloguj";
       out.addEventListener("click", signOut);
-      nav.append(email, channel, resources, editor, client, download, account, out);
+      nav.append(email, channel, resources, editor);
+      if (mapAgentOn(user)) {
+        const mine = document.createElement("a");
+        mine.href = "/my-maps";
+        mine.className = path === "/my-maps" || path.startsWith("/my-maps/") ? "button primary" : "button";
+        mine.textContent = "Moje mapy";
+        nav.append(mine);
+      }
+      nav.append(client, download, account, out);
       return;
     }
     nav.innerHTML = "";
@@ -644,6 +659,12 @@
     if (!(path === "/editor" || path.startsWith("/editor/"))) {
       document.body.classList.remove("editor-mode");
     }
+    const myMaps = mapAgentOn(currentUser()) && (path === "/my-maps" || path.startsWith("/my-maps/"));
+    document.body.classList.toggle("my-maps-mode", Boolean(myMaps));
+    if (myMaps && window.CGFMyMaps) {
+      window.CGFMyMaps.render(app, currentUser(), path.slice("/my-maps/".length));
+      return;
+    }
     if (path === "/callback") {
       app.innerHTML = "<p class='muted'>Kończę logowanie…</p>";
       finishCallback().catch(() => renderError("Logowanie nie powiodło się."));
@@ -713,7 +734,7 @@
     window.CGFAdmin.render(app);
   }
 
-  window.CGFApp = { currentUser, startAuth };
+  window.CGFApp = { api, currentUser, startAuth };
 
   route();
 })();
