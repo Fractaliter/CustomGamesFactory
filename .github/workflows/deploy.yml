@@ -91,7 +91,7 @@ jobs:
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/builder-walk.png -o /tmp/builder-walk.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/builder-mine.png -o /tmp/builder-mine.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/warrior-attack.png -o /tmp/warrior-attack.png
-          curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'mine: { frames: 4'
+          curl -fsS http://127.0.0.1:8088/resources.js | grep -q 'mine: { frames: 6'
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/castle-idle.png -o /tmp/castle-idle.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/barracks-work.png -o /tmp/barracks-work.png
           curl -fsS http://127.0.0.1:8088/sprites/two-camps/budowniczy.png -o /tmp/budowniczy.png

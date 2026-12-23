@@ -2,7 +2,7 @@
 
 Stan na 22 grudnia 2026. Decyzje właściciela są na końcu.
 
-Od wersji 0.9.0 APK jest pełnym klientem: logowanie, pokoje, 1v1 przez serwer meczów i mapy graczy (A1 i część A3). Logowanie wraca na adres lokalny w telefonie, jak na komputerze, więc Cognito nie wymagało zmian. Bez MOBA, bo bohater nie ma jeszcze sterowania dotykiem. Zgodność symulacji telefonu i komputera nie jest jeszcze potwierdzona: rozjazd wykryje serwer meczu i gra go pokaże.
+Od wersji 0.9.0 APK jest pełnym klientem: logowanie, pokoje, 1v1 przez serwer meczów i mapy graczy (A1 i część A3). Logowanie wraca na adres lokalny w telefonie, jak na komputerze, więc Cognito nie wymagało zmian. Od wersji 0.9.1 działa też MOBA: drążek pod lewym kciukiem, moce i atak pod prawym. RTS 1v1 telefon z komputerem jest sprawdzony na prawdziwym telefonie. Rozjazd symulacji wykryje serwer meczu i gra go pokaże.
 
 Wcześniejsza wersja próbna (solo, bez konta) działała na Nothing Phone (3a). Na Androidzie strona daje ją do pobrania i uruchamia przez `cgfclient://`. Plik wgrywa `infra/aws/publish-android.ps1`. APK ma podpis testowy z komputera, na którym powstał: przed A4 potrzebny jest stały klucz, a jego zmiana wymaga ponownej instalacji gry.
 
