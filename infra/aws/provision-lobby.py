@@ -394,7 +394,7 @@ def ensure_api(function_arn):
         "apigatewayv2", "update-stage",
         "--api-id", api_id,
         "--stage-name", "$default",
-        "--default-route-settings", "ThrottlingBurstLimit=40,ThrottlingRateLimit=20",
+        "--default-route-settings", "ThrottlingBurstLimit=100,ThrottlingRateLimit=100",
     )
 
     source = f"arn:aws:execute-api:{REGION}:{ACCOUNT}:{api_id}/*/*"

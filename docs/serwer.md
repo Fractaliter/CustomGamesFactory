@@ -83,7 +83,7 @@ Sprawdzone limity przed budową:
 - DynamoDB: 2500 tabel, 40000 RCU/WCU na tabelę. Jedna tabela on-demand mieści się bez zapasu.
 - HTTP API + JWT authorizer Cognito przyjmuje access token, bo gdy nie ma `aud`, sprawdza `client_id`. Ta pula ma nazwę użytkownika jako UUID, a e-mail jest tylko w ID tokenie, więc lobby wysyła ID token. Authorizer przyjmuje klienta `web` i klienta `game`.
 
-Kształt zostaje: jedno HTTP API, jedna Lambda, jedna tabela. Czat, gotowość i odliczanie idą przez odpytywanie co 2 sekundy, bez WebSocket i bez drugiego serwera. Etap API ma limit 20 żądań/s i burst 40, żeby lista nie zjadała limitu 10 Lambd.
+Kształt zostaje: jedno HTTP API, jedna Lambda, jedna tabela. Czat, gotowość i odliczanie idą przez odpytywanie co 2 sekundy, bez WebSocket i bez drugiego serwera. Etap API ma limit 100 żądań/s i burst 100, wspólny dla wszystkich graczy. Limit 20 żądań/s z 18 grudnia przerywał mecz 1v1: dwóch graczy wysyłało więcej (22 grudnia 2026).
 
 ## Czego ten serwer nie robi
 
