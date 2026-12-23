@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "id": "two-camps-2v2",
+  "displayName": "Dwa obozy 2v2",
+  "author": "Custom Games Factory",
+  "view": "isometric",
+  "license": "official",
+  "kind": "strategy",
+  "mode": "two-camps",
+  "players": 4,
+  "preview": "preview.png",
+  "models": [
+    {
+      "path": "models/aurelion.glb",
+      "tris": 30244
+    },
+    {
+      "path": "models/seraphine.glb",
+      "tris": 14892
+    }
+  ],
+  "hash": "50bf863c4f1a03e2b847aabfd74c2874b5c96feb54094e898042175a6f99396b",
+  "bytes": 10773571
+}

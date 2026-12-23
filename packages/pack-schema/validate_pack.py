@@ -239,14 +239,8 @@ def _check_manifest(manifest, errors):
             errors.append("schema 2 wymaga pola mode")
         elif mode not in KNOWN_MODES:
             errors.append(f"nieznany mode {mode}")
-        if mode == "two-camps" and manifest.get("players") != 2:
-            errors.append("mode two-camps wymaga 2 graczy")
-        if mode == "tower-defense" and manifest.get("players") != 2:
-            errors.append("mode tower-defense wymaga 2 graczy")
-        if mode == "rts" and manifest.get("players") not in (2, 4):
-            errors.append("mode rts wymaga 2 albo 4 graczy")
-        if mode == "moba" and manifest.get("players") not in (2, 4):
-            errors.append("mode moba wymaga 2 albo 4 graczy")
+        elif manifest.get("players") not in (2, 4):
+            errors.append(f"mode {mode} wymaga 2 albo 4 graczy")
     models = manifest.get("models") or []
     if models and not isinstance(models, list):
         errors.append("manifest.models musi być listą")
@@ -807,8 +801,8 @@ def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
             if item_id not in ids:
                 errors.append(f"logic.{field} wskazuje nieznane id {item_id}")
     starts = game_map.get("starts") or []
-    if len(starts) != 2:
-        errors.append("mode two-camps wymaga dwóch startów")
+    if not _even_teams(starts):
+        errors.append("mode two-camps wymaga tylu samo startów dla drużyny 1 i 2")
     placements = [item for item in game_map.get("placements", []) if isinstance(item, dict)]
     life_ids = set(logic.get("life") or [])
     builder_ids = set(logic.get("builders") or [])
@@ -882,7 +876,8 @@ def _check_mode_lists(logic, ids, errors):
             errors.append(f"logic.producers wskazuje nieznane id {item_id}")
 
 
-def _check_start_life_and_builders(logic, game_map, errors, require_builders=True):
+def _check_start_life_and_builders(logic, game_map, errors, require_builders=True, shared_life=False):
+    # With shared_life one building for the whole team is enough: in Tower Defense two players guard one portal.
     starts = game_map.get("starts") or []
     placements = [item for item in game_map.get("placements", []) if isinstance(item, dict)]
     life_ids = set(logic.get("life") or [])
@@ -890,7 +885,8 @@ def _check_start_life_and_builders(logic, game_map, errors, require_builders=Tru
     for start in starts:
         start_id = start.get("id")
         units_here = {item.get("unit") for item in placements if item.get("start") == start_id}
-        if not (units_here & life_ids):
+        team = {other.get("id") for other in starts if other.get("team") == start.get("team")} if shared_life else {start_id}
+        if not any(item.get("start") in team and item.get("unit") in life_ids for item in placements):
             errors.append(f"{start_id}: brak budynku życia")
         if require_builders and not (units_here & builder_ids):
             errors.append(f"{start_id}: brak budowniczego")
@@ -916,9 +912,9 @@ def _check_tower_defense_logic(logic, game_map, ids, by_id, errors):
         errors.append("nieznana reguła wygranej")
     _check_mode_lists(logic, ids, errors)
     starts = game_map.get("starts") or []
-    if len(starts) != 2:
-        errors.append("mode tower-defense wymaga dwóch startów")
-    _check_start_life_and_builders(logic, game_map, errors)
+    if not _even_teams(starts):
+        errors.append("mode tower-defense wymaga tylu samo startów dla drużyny 1 i 2")
+    _check_start_life_and_builders(logic, game_map, errors, shared_life=True)
     if not any(item.get("role") == "tower" for item in by_id.values()):
         errors.append("mode tower-defense wymaga wieży")
     economy = logic.get("economy") or {}

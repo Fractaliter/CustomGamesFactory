@@ -116,7 +116,7 @@ describe("schema 2 pack validator", () => {
   });
 
   it("accepts the 2v2 packs and refuses uneven teams", async () => {
-    for (const id of ["rts-2v2", "moba-2v2"]) {
+    for (const id of ["rts-2v2", "moba-2v2", "tower-defense-2v2", "two-camps-2v2"]) {
       const files = validator.readFolder(path.join(__dirname, "..", "official-maps", id));
       const result = await validator.validatePack(files);
       assert.equal(result.ok, true, id + ": " + result.errors.join("; "));

@@ -200,10 +200,7 @@
     if (schema >= 2) {
       if (typeof manifest.mode !== "string" || !ID_RE.test(manifest.mode)) errors.push("schema 2 wymaga pola mode");
       else if (!KNOWN_MODES.has(manifest.mode)) errors.push("nieznany mode " + manifest.mode);
-      if (manifest.mode === "two-camps" && manifest.players !== 2) errors.push("mode two-camps wymaga 2 graczy");
-      if (manifest.mode === "tower-defense" && manifest.players !== 2) errors.push("mode tower-defense wymaga 2 graczy");
-      if (manifest.mode === "moba" && manifest.players !== 2 && manifest.players !== 4) errors.push("mode moba wymaga 2 albo 4 graczy");
-      if (manifest.mode === "rts" && manifest.players !== 2 && manifest.players !== 4) errors.push("mode rts wymaga 2 albo 4 graczy");
+      if (KNOWN_MODES.has(manifest.mode) && manifest.players !== 2 && manifest.players !== 4) errors.push("mode " + manifest.mode + " wymaga 2 albo 4 graczy");
     }
     (manifest.models || []).forEach((model) => {
       if (!model || !MODEL_RE.test(String(model.path || ""))) errors.push("manifest.models ma złą ścieżkę");
@@ -353,7 +350,7 @@
       });
     });
     const starts = gameMap.starts || [];
-    if (starts.length !== 2) errors.push("mode two-camps wymaga dwóch startów");
+    if (!evenTeams(gameMap)) errors.push("mode two-camps wymaga tylu samo startów dla drużyny 1 i 2");
     const placements = gameMap.placements || [];
     const lifeIds = new Set(logic.life || []);
     const builderIds = new Set(logic.builders || []);
@@ -655,14 +652,18 @@
     return first > 0 && teams.filter((team) => team === 2).length === first && teams.length === first * 2;
   }
 
-  function checkStartLifeAndBuilders(logic, gameMap, errors) {
+  // With sharedLife one building for the whole team is enough: in Tower Defense two players guard one portal.
+  function checkStartLifeAndBuilders(logic, gameMap, errors, sharedLife) {
     const starts = gameMap.starts || [];
     const placements = gameMap.placements || [];
     const lifeIds = new Set(logic.life || []);
     const builderIds = new Set(logic.builders || []);
     starts.forEach((start) => {
       const unitsHere = new Set(placements.filter((item) => item.start === start.id).map((item) => item.unit));
-      if (![...unitsHere].some((id) => lifeIds.has(id))) errors.push(start.id + ": brak budynku życia");
+      const guarded = sharedLife
+        ? placements.some((item) => lifeIds.has(item.unit) && starts.some((other) => other.id === item.start && other.team === start.team))
+        : [...unitsHere].some((id) => lifeIds.has(id));
+      if (!guarded) errors.push(start.id + ": brak budynku życia");
       if (![...unitsHere].some((id) => builderIds.has(id))) errors.push(start.id + ": brak budowniczego");
     });
   }
@@ -680,8 +681,8 @@
     }
     if (logic.win !== "survive-waves") errors.push("nieznana reguła wygranej");
     checkModeLists(logic, ids, errors);
-    if ((gameMap.starts || []).length !== 2) errors.push("mode tower-defense wymaga dwóch startów");
-    checkStartLifeAndBuilders(logic, gameMap, errors);
+    if (!evenTeams(gameMap)) errors.push("mode tower-defense wymaga tylu samo startów dla drużyny 1 i 2");
+    checkStartLifeAndBuilders(logic, gameMap, errors, true);
     if (!Object.keys(byId).some((id) => byId[id].role === "tower")) errors.push("mode tower-defense wymaga wieży");
     const economy = logic.economy || {};
     checkNumber(economy.startingGold, 0, 10000, "economy.startingGold", errors, true);

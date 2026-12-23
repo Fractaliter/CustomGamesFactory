@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "id": "tower-defense-2v2",
+  "displayName": "Tower Defense 2v2",
+  "author": "Custom Games Factory",
+  "view": "isometric",
+  "license": "official",
+  "kind": "strategy",
+  "mode": "tower-defense",
+  "players": 4,
+  "preview": "preview.png",
+  "hash": "ecb51866bbc13dc10eb45320c59a6f86f6a5b3412541da80de981dfa83520ac1",
+  "bytes": 4873005
+}
