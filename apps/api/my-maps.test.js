@@ -3,11 +3,13 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const { fakeDdb, fakeKms, fakeS3 } = require("../../tools/local-agent/fakes");
-const { handleMyMaps, releaseMyMaps, STEP_MS } = require("./my-maps");
+const { handleMyMaps, markPlayed, releaseMyMaps, STEP_MS } = require("./my-maps");
+const { mapIsPlayable, isTestMapId } = require("./maps");
 const { handleJob } = require("../agent/worker");
 
 const KEY = "sk-ant-api03-ThisIsOnlyATestKey-0123456789wxyz";
 const PACK = {
+  "manifest.json": { displayName: "Bagno", hash: "ab".repeat(32), view: "isometric", kind: "strategy", players: 2, bytes: 100 },
   "map.json": {
     tiles: ["wwwwwwwwww", "wabcffabcw", "wdefffdefw", "wwwwwwwwww"], buildZones: [{ x: 1, y: 1, width: 3, height: 2 }],
     starts: [{ x: 1, y: 1 }], waveSpawns: [{ x: 3, y: 2 }], paths: [{ tiles: [{ x: 3, y: 2 }, { x: 1, y: 1 }] }],
@@ -52,7 +54,7 @@ describe("player maps", () => {
     const event = { requestContext: { http: { method } }, rawPath: "/api" + route };
     const queue = async (job) => { world.jobs.push(job); };
     try {
-      const answer = await handleMyMaps(event, world.ddb, "test", sub ? { sub } : null, body || {}, reply, { ...world, queue, kmsKey: "k" });
+      const answer = await handleMyMaps(event, world.ddb, "test", sub ? { sub } : null, body || {}, reply, "Ala", { ...world, queue, kmsKey: "k" });
       world.answers.push(answer.raw);
       return answer;
     } catch (error) {
@@ -91,14 +93,14 @@ describe("player maps", () => {
 
   it("asks for a login and stays off without a key service", async () => {
     assert.equal((await call(null, "GET", "/my-maps")).status, 401);
-    const off = await handleMyMaps({ rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice" }, {}, (status) => status);
+    const off = await handleMyMaps({ rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice" }, {}, (status) => status, "Ala");
     assert.equal(off, 503);
   });
 
   it("lets only the chosen groups in during the tests", async () => {
     process.env.AGENT_GROUPS = "admin";
     try {
-      const ask = (groups) => handleMyMaps({ rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice", "cognito:groups": groups }, {}, (status) => status, world);
+      const ask = (groups) => handleMyMaps({ rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice", "cognito:groups": groups }, {}, (status) => status, "Ala", world);
       assert.deepEqual([await ask(undefined), await ask("[players administrators]"), await ask("[players admin]"), await ask("admin")], [403, 403, 200, 200]);
     } finally {
       delete process.env.AGENT_GROUPS;
@@ -217,5 +219,41 @@ describe("player maps", () => {
     assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/delete")).status, 200);
     assert.equal(world.s3.objects.size, 0);
     assert.equal((await call("alice", "GET", "/my-maps/" + map.id)).status, 404);
+  });
+
+  it("a player tests a version, publishes it and takes it down", async () => {
+    process.env.PACKS_BUCKET = "packs";
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    plan({ version: 1, status: "ready" }, { version: 2, status: "ready" });
+    const { map } = await call("alice", "POST", "/my-maps", { text: "Bagno" });
+    await work();
+    const record = (id) => world.ddb.items.get("MAP#" + id + "\tMETA");
+    assert.equal((await call("alice", "POST", `/my-maps/${map.id}/publish`)).status, 400);
+    assert.equal((await call("bob", "POST", `/my-maps/${map.id}/test`)).status, 404);
+
+    const test = (await call("alice", "POST", `/my-maps/${map.id}/test`)).map;
+    assert.ok(isTestMapId(test.id));
+    assert.ok(world.s3.objects.has("packs:" + test.hash + "/map.json"));
+    assert.equal(mapIsPlayable(record(test.id), "alice"), true);
+    assert.equal(mapIsPlayable(record(test.id), "bob"), false);
+    assert.equal((await call("alice", "POST", `/my-maps/${map.id}/publish`)).status, 400);
+    await markPlayed(world.ddb, "test", "alice", test.id, test.hash);
+    const live = (await call("alice", "POST", `/my-maps/${map.id}/publish`)).map;
+    assert.equal(live.published, 1);
+    assert.equal(mapIsPlayable(record(map.id), "bob"), true);
+    assert.equal(record(map.id).author, "Ala");
+    assert.ok(record(map.id).usd > 0 && record(map.id).seconds > 0);
+    assert.equal((await call("bob", "POST", `/my-maps/${map.id}/unpublish`)).status, 404);
+
+    // A new version needs its own test, and the public one stays.
+    await call("alice", "POST", `/my-maps/${map.id}/messages`, { text: "Trudniej" });
+    await work();
+    assert.equal((await call("alice", "POST", `/my-maps/${map.id}/publish`)).status, 400);
+    assert.equal(record(map.id).version, 1);
+    assert.equal((await call("alice", "GET", "/my-maps")).maps[0].published, 1);
+    assert.equal((await call("alice", "POST", `/my-maps/${map.id}/unpublish`)).map.published, 0);
+    assert.equal(record(map.id), undefined);
+    await call("alice", "POST", `/my-maps/${map.id}/delete`);
+    assert.equal([...world.ddb.items.keys()].some((key) => key.includes(map.id)), false);
   });
 });

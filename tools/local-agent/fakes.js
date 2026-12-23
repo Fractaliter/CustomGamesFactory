@@ -68,6 +68,12 @@ function fakeS3(objects = new Map()) {
         case "PutObjectCommand":
           objects.set(input.Key, Buffer.from(input.Body));
           return {};
+        case "CopyObjectCommand": {
+          // One map holds every bucket, so a copy gets the name of its bucket in front.
+          const from = decodeURIComponent(input.CopySource.slice(input.CopySource.indexOf("/") + 1));
+          objects.set(input.Bucket + ":" + input.Key, objects.get(from));
+          return {};
+        }
         case "DeleteObjectCommand":
           objects.delete(input.Key);
           return {};
