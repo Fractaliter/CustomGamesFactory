@@ -69,7 +69,8 @@ def card(name, pack, things, seed, dirt=0.0):
 TD, RTS, CAMPS = "tower-defense", "rts", "two-camps"
 card(TD, TD, [
     (sprite(TD, "lucznicza"), 34, 66), (sprite(TD, "lodowa"), 98, 60), (sprite(TD, "magiczna"), 164, 60), (sprite(TD, "ogniowa"), 228, 66),
-    (sprite(TD, "gromowa"), 14, 122), (sprite(TD, "swieta"), 78, 126), (sprite(TD, "builder-walk", (0, 2, 72)), 134, 112), (sprite(TD, "obleznicza"), 194, 124), (sprite(TD, "jadowa"), 252, 126),
+    (sprite(TD, "gromowa"), 14, 122), (sprite(TD, "pelzacz-walk", (0, 2, 72)), 62, 108), (sprite(TD, "pancerny-walk", (0, 3, 96)), 104, 118),
+    (sprite(TD, "herszt-walk", (0, 1, 96)), 160, 119), (sprite(TD, "biegacz-walk", (1, 4, 72)), 206, 110), (sprite(TD, "jadowa"), 252, 126),
 ], 3, 0.25)
 card(RTS, RTS, [
     (sprite(RTS, "tree"), 10, 58), (sprite(RTS, "tree"), 50, 44), (sprite(RTS, "aniol-ratusz"), 128, 88), (sprite(RTS, "tree"), 196, 40),

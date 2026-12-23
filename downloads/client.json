@@ -1,7 +1,7 @@
 {
   "app": "CGFClient",
-  "required": "0.9.2",
-  "installer": "/download/CGFClient-Setup-0.9.2.exe",
+  "required": "0.9.3",
+  "installer": "/download/CGFClient-Setup-0.9.3.exe",
   "sha256": "81a31ec8058e085b0ce16d9cc33602683ff5fae06a5b8fbc77259438b8a64aac",
   "size": 64464284,
   "android": {
