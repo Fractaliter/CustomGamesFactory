@@ -1,6 +1,6 @@
 """Validate, hash, and publish official strategy maps. Safe to re-run.
 
-Schema 2 two-camps, tower-defense, and rts are sealed in the source tree and
+Schema 2 two-camps, tower-defense, rts, and moba are sealed in the source tree and
 stay unpublished until a later stage. Schema 1 packs remain readable and keep
 the old hash file set.
 """
@@ -33,9 +33,9 @@ COLORS = {
     "r": (96, 92, 84),
     "m": (196, 164, 48),
 }
-OFFICIAL = ("ash-valley", "two-camps", "tower-defense", "rts")
+OFFICIAL = ("ash-valley", "two-camps", "tower-defense", "rts", "moba")
 INACTIVE = {"ash-valley"}
-UNPUBLISHED = {"two-camps", "tower-defense", "rts"}
+UNPUBLISHED = {"two-camps", "tower-defense", "rts", "moba"}
 
 
 def aws(*args, check=True):

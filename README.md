@@ -19,7 +19,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `apps/api` | Pack metadata, upload, lobby contract |
 | `apps/worker` | Tripo jobs, GLB gate, hash |
 | `packages/pack-schema` | Pack schemas and the shared validator |
-| `packages/official-maps` | Sealed official packs: two-camps, tower-defense, rts, and the inactive ash-valley |
+| `packages/official-maps` | Sealed official packs: two-camps, tower-defense, rts, moba, and the inactive ash-valley |
 | `infra/aws` | Planned S3 and CloudFront layout |
 | `assets/brand` | Logo and banner with the corner credit |
 | `docs/decyzje.md` | Locked decisions, feature slices, and the architecture review |

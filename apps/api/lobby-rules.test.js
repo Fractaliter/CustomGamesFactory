@@ -35,6 +35,13 @@ describe("lobby create and race rules", () => {
     assert.equal(raceAllowed("rts", "Ork"), false);
     assert.equal(raceAllowed("rts", "Człowiek"), false);
   });
+
+  it("accepts Aurelion and Noctis on MOBA rooms only", () => {
+    ["Losowa", "Aurelion", "Noctis", "aurelion", "noctis"].forEach((hero) => assert.equal(raceAllowed("moba", hero), true, hero));
+    assert.equal(raceAllowed("moba", "Anioły"), false);
+    assert.equal(raceAllowed("rts", "Noctis"), false);
+    assert.equal(raceAllowed("two-camps", "Aurelion"), false);
+  });
 });
 
 describe("open room names", () => {

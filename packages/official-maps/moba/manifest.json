@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "id": "moba",
+  "displayName": "MOBA",
+  "author": "Custom Games Factory",
+  "view": "action3d",
+  "license": "official",
+  "kind": "strategy",
+  "mode": "moba",
+  "players": 2,
+  "preview": "preview.png",
+  "hash": "7baea9880933344740f7e1e1725d2a588b296225c41aaf5f3c71d1a83fc500a9",
+  "bytes": 13343177
+}

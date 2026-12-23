@@ -55,7 +55,7 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 |---|---------|
 | 1 | Pierwszy tryb to strategia izometryczna, w duchu Warcraft III. Akcja 3D jest następnym szablonem, nie startem. |
 | 2 | Starej mapy nie wczytujemy z `.w3x`. Odtwarzamy rodzaj gry naszym terenem, katalogiem i logiką. |
-| 3 | Pierwsze mapy są oficjalne i robimy je my. Gracz je hostuje. Edytor i upload community czekają, aż lista i pokój działają. Zmiana z 20 grudnia: zamiast dwóch map są trzy tryby, każdy z własną paczką schema 2: Dwa obozy (`two-camps`), Tower Defense, RTS. |
+| 3 | Pierwsze mapy są oficjalne i robimy je my. Gracz je hostuje. Edytor i upload community czekają, aż lista i pokój działają. Zmiana z 20 grudnia: zamiast dwóch map są trzy tryby, każdy z własną paczką schema 2: Dwa obozy (`two-camps`), Tower Defense, RTS. Zmiana z 23 grudnia: czwarty tryb to MOBA (`moba`), jedna aleja, Anioły przeciw Demonom, gracz wybiera bohatera przed startem. |
 | 4 | `customgamesfactory.com` jest interfejsem i serwerem przeglądania. Nie liczy tury ani ruchu. |
 | 5 | Klient, który odpala mapę i multiplayer, powstanie w osobnym repozytorium, prawdopodobnie Unity. |
 | 6 | Paczka jest danymi (`.gpack`). Adresem jest SHA-256. Podgląd wchodzi do hasha. |
