@@ -16,7 +16,7 @@ E0–E6 są oddane w cztery dni. Plan poniżej zostaje jako zapis kolejności i 
 | E3 Oficjalne mapy | oddany, ponad bramę | Cztery tryby zamiast dwóch map: Dwa obozy (`two-camps`), Tower Defense, RTS (Anioły i Demony), MOBA (`moba`, bohaterowie Aurelion i Noctis, postacie 3D; od 0.9.1 także na Androidzie). `ash-valley` (schema 1) jest nieaktywna |
 | E4 Mecz na jednej maszynie | oddany | CGFClient (Unity 6) liczy mecz z paczki. Gra solo z przeciwnikiem komputerowym |
 | E5 Multiplayer | oddany, 1v1 | Lockstep krok 0,1 s, opóźnienie 4 kroki, rozkazy i potwierdzenia przez `lobby.wire` w API strony. Wyjście drugiego gracza kończy mecz. Odstępstwo od decyzji 4: `docs/decyzje.md`, decyzja 15 |
-| E6 Most | oddany | `cgfclient://`, instalator `/download`, manifest `client.json` z wymaganą wersją (dziś 0.9.1), ciche PKCE klientem `game` |
+| E6 Most | oddany | `cgfclient://`, instalator `/download`, manifest `client.json` z wymaganą wersją (dziś 0.9.2), ciche PKCE klientem `game` |
 | E7 Po pierwszej rozgrywce | zaczęty | Panel `/admin` z grupą `admin` i MFA. `/resources` z modelami i prywatnym uploadem. `/editor` tylko przegląda mapy. Worker i Tripo: brak |
 
 ### Następne kroki, w tej kolejności
