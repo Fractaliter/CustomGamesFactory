@@ -25,6 +25,7 @@ File → Open Folder → `C:\Projects\CustomGamesFactory`
 | `docs/decyzje.md` | Locked decisions, feature slices, and the architecture review |
 | `docs/plan.md` | Delivery order: epics, features, tasks, and the gate before each next step |
 | `docs/plan-dlugoterminowy.md` | Long-term plan: map agent, player scripts, Unreal, 3D duels, racing, RPG, MMORPG |
+| `docs/mapy-graczy.md` | Player maps: cloud agent on the player's own API key, drafts, testing, publishing |
 | `docs/plan-android.md` | Plan for the Android client: blockers, stages with gates, owner decisions |
 | `docs/architecture.md` | File-hosting architecture |
 | `docs/strona.md` | Website as the catalog and lobby server; game client is another repo |
