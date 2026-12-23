@@ -39,9 +39,9 @@ Próba Unreal jest przed pojedynkami, żeby nie pisać walki dwa razy. Skrypty s
 
 ## Etap 1. MVP: battle.net i agent
 
-1. **Symulacja bez Unity.** `MatchSim` nie jest komponentem Unity i używa silnika głównie do matematyki. Wydzielamy go, żeby worker mógł liczyć mecze.
-2. **Agent na workerze.** Opis gracza → teren, katalog i logika → walidator → mecze bot kontra bot → poprawki → podgląd.
-3. **Publikacja.** Najpierw szkic prywatny, potem katalog. Zgłaszanie map, moderacja, dzienny limit generowania.
+1. **Symulacja bez Unity.** Oddana: `tools/sim` w repo CGFClient liczy mecz z paczki tym samym kodem co gra.
+2. **Agent w chmurze, na kluczu API gracza.** Opis → paczka → walidator → mecz bota → poprawki → podgląd i dalsza rozmowa. Projekt: `docs/mapy-graczy.md`.
+3. **Publikacja.** Prywatny szkic, test autora w kliencie, potem półka „Mapy graczy”. Zgłaszanie map, moderacja, dzienny limit publikacji.
 4. **Powrót graczy.** Wynik meczu w API, znajomi, historia, ranking.
 5. **Transport meczu.** `lobby.wire` wystarcza na 1v1. Przed trzecim graczem potrzebny jest WebSocket albo relay (decyzja 15).
 
@@ -127,7 +127,8 @@ paczka .gpack
 | Dwa silniki to podwójna robota | Małe wspólne API i wspólny zestaw testów dla obu klientów |
 | Treści naruszające prawa albo obraźliwe | Zgłoszenia, moderacja, zdejmowanie mapy z katalogu |
 | Sklepy z aplikacjami ograniczają pobierany kod | Sprawdzić zasady przed wejściem do sklepu |
-| Koszt agenta | Limit dzienny, budżet na jedną mapę |
+| Koszt agenta | Płaci gracz swoim kluczem. Limit prób na mapę i podany koszt |
+| Wyciek klucza gracza | Szyfrowanie KMS przypisane do konta, odczyt tylko przez funkcję agenta, brak klucza w logach i odpowiedziach |
 | Mało graczy | Bramy mówią o ludziach, nie o liczbie funkcji |
 | MMORPG to serwery całą dobę, ekonomia i oszuści | Traktujemy je jako rozrost udanego RPG |
 
@@ -140,4 +141,4 @@ Potwierdzone 22 grudnia 2026. Zapis: `docs/decyzje.md`, decyzje 16–19.
 | 1 | Czy próba Unreal idzie przed pojedynkami? | Tak |
 | 2 | Czy językiem skryptów jest Luau? | Tak, jeśli przejdzie próbę techniczną |
 | 3 | Czy wyścigi są celem, czy dodatkiem? | Dodatek po pojedynkach |
-| 4 | Kto płaci za generowanie map? | Kilka darmowych dziennie, reszta później płatna |
+| 4 | Kto płaci za generowanie map? | Gracz, własnym kluczem API. Zmiana z 23 grudnia 2026 |
