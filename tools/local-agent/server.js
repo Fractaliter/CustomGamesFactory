@@ -25,7 +25,8 @@ const TYPES = {
 process.env.UPLOADS_BUCKET = "local";
 const { handleMyMaps } = require("../../apps/api/my-maps");
 const { handleJob, runSim } = require("../../apps/agent/worker");
-const { handleAdminModels, handleShelf } = require("../../apps/api/models");
+const { handleAdminModels, handleMyModels, handleShelf } = require("../../apps/api/models");
+const { handleAdminCredits } = require("../../apps/api/admin");
 const { handleJob: handleModelJob } = require("../../apps/models/worker");
 
 function findClient() {
@@ -49,7 +50,7 @@ function load() {
 
 function save(items, objects) {
   fs.mkdirSync(SAVE, { recursive: true });
-  const kept = [...items.values()].filter((item) => /^(MYMAP|MODEL)#/.test(item.sk));
+  const kept = [...items.values()].filter((item) => /^(MYMAP#|MODEL|CREDIT)/.test(item.sk));
   fs.writeFileSync(path.join(SAVE, "table.json"), JSON.stringify(kept));
   fs.writeFileSync(path.join(SAVE, "files.json"), JSON.stringify(Object.fromEntries([...objects].map(([key, value]) => [key, value.toString("base64")]))));
 }
@@ -185,7 +186,14 @@ async function main() {
     const text = await readBody(request);
     const body = text ? JSON.parse(text) : {};
     if (url.pathname === "/api/models") return handleShelf(request.method, url.pathname, deps.ddb, "local", claims, modelDeps);
+    if (url.pathname.startsWith("/api/my-models")) {
+      return handleMyModels(request.method, url.pathname, deps.ddb, "local", claims && { ...claims, "cognito:groups": claims.sub === "alicja" ? "[admin]" : "" }, body, modelDeps);
+    }
     if (!claims || claims.sub !== "alicja") throw Object.assign(new Error("Ta strona jest tylko dla administratora."), { status: 401 });
+    if (url.pathname === "/api/admin/users") return { users: ["alicja", "bartek"].map((name) => ({ username: name, email: name + "@localhost", groups: [] })) };
+    if (url.pathname.startsWith("/api/admin/credits")) {
+      return handleAdminCredits(request.method, url.pathname, deps.ddb, "local", body, claims.sub, async (name) => name, async () => {});
+    }
     if (url.pathname === "/api/admin/keys") {
       if (request.method === "POST" && body.name === "tripo") tripoKey = String(body.value || "").trim();
       return { keys: { tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false } } };
@@ -220,7 +228,8 @@ async function main() {
         response.writeHead(bytes ? 200 : 404);
         return response.end(bytes);
       }
-      if (/^\/api\/(models$|admin\/(models|keys))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
+      if (/^\/api\/(models$|my-models|admin\/(models|keys|credits|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
+      if (url.pathname === "/api/resources") return json(response, 200, { resources: [] });
       if (url.pathname === "/api/maps") return json(response, 200, { maps: [] });
       if (url.pathname.startsWith("/api/")) {
         if (!/^\/api\/(agent|my-maps)/.test(url.pathname)) return json(response, 404, { error: "Lokalnie działają tylko mapy graczy." });

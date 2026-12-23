@@ -5,7 +5,7 @@ const path = require("path");
 const load = (name) => require(require.resolve(name, { paths: [__dirname, path.join(__dirname, "../api")] }));
 const { PutObjectCommand } = load("@aws-sdk/client-s3");
 const { GetCommand, PutCommand } = load("@aws-sdk/lib-dynamodb");
-const { CHECK_SK, fileKey, modelSk, owner } = require("../api/models");
+const { CHECK_SK, fileKey, modelSk, owner, refund } = require("../api/models");
 
 const TRIPO = "https://openapi.tripo3d.com/v3";
 const MODEL = "v3.5-20261108";
@@ -162,6 +162,11 @@ async function handleJob(job, deps) {
   }
   if (more) item.step += 1;
   item.updatedAt = Date.now();
+  // Tripo does not take credits for a model it did not make, and neither do we. With a task still there a retry is free.
+  if (item.status === "error" && item.paid && !item.taskId) {
+    await refund(deps.ddb, deps.table, item, "claimed = :step AND step = :step", { ":step": job.step });
+    return;
+  }
   if (!(await put(item, "claimed = :step AND step = :step", { ":step": job.step }))) return;
   if (more) await deps.queue({ sub: job.sub, id: item.id, step: item.step }, WAIT_SEC);
 }

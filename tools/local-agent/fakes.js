@@ -7,17 +7,17 @@ function named(name, message) {
   return error;
 }
 
-// Understands: attribute_exists(a), attribute_not_exists(a), a = :v, a < :v, joined with AND and OR.
+// Understands: attribute_exists(a), attribute_not_exists(a), a = :v, a < :v, a >= :v, joined with AND and OR.
 function holds(expression, item, names, values) {
   const read = (word) => (word.startsWith(":") ? values[word] : (item || {})[word.startsWith("#") ? names[word] : word]);
   const one = (text) => {
     const call = text.match(/^attribute_(not_)?exists\(([\w#]+)\)$/);
     if (call) return (read(call[2]) === undefined) === Boolean(call[1]);
-    const compare = text.match(/^([\w#:]+) (=|<) ([\w#:]+)$/);
+    const compare = text.match(/^([\w#:]+) (=|<|>=) ([\w#:]+)$/);
     if (!compare) throw new Error("fakes: " + text);
     const [left, right] = [read(compare[1]), read(compare[3])];
     if (left === undefined || right === undefined) return false;
-    return compare[2] === "=" ? left === right : left < right;
+    return compare[2] === "=" ? left === right : compare[2] === "<" ? left < right : left >= right;
   };
   const any = (text) => text.split(" OR ").some((part) => part.split(" AND ").every((item) => one(item.trim())));
   const inner = expression.match(/^(.*) AND \((.* OR .*)\)$/);
@@ -45,7 +45,28 @@ function fakeDdb(items = new Map()) {
           return {};
         case "QueryCommand": {
           const values = input.ExpressionAttributeValues;
-          return { Items: [...items.values()].filter((item) => item.pk === values[":pk"] && item.sk.startsWith(values[":sk"])).map((item) => structuredClone(item)) };
+          const found = [...items.values()].filter((item) => item.pk === values[":pk"] && item.sk.startsWith(values[":sk"])).map((item) => structuredClone(item));
+          if (input.ScanIndexForward === false) found.sort((a, b) => (a.sk < b.sk ? 1 : -1));
+          return { Items: input.Limit ? found.slice(0, input.Limit) : found };
+        }
+        // Puts and updates of the form "ADD name :value".
+        case "TransactWriteCommand": {
+          const parts = input.TransactItems.map((part) => part.Put || part.Update);
+          const old = (part) => items.get(keyOf(part.Item || part.Key));
+          const reasons = parts.map((part) => ({
+            Code: !part.ConditionExpression || holds(part.ConditionExpression, old(part), {}, part.ExpressionAttributeValues || {}) ? "None" : "ConditionalCheckFailed",
+          }));
+          if (reasons.some((reason) => reason.Code !== "None")) throw Object.assign(named("TransactionCanceledException"), { CancellationReasons: reasons });
+          for (const part of parts) {
+            if (part.Item) {
+              items.set(keyOf(part.Item), JSON.parse(JSON.stringify(part.Item)));
+              continue;
+            }
+            const [, name, value] = part.UpdateExpression.match(/^ADD (\w+) (:\w+)$/);
+            const item = old(part) || { ...part.Key };
+            items.set(keyOf(part.Key), { ...item, [name]: (item[name] || 0) + part.ExpressionAttributeValues[value] });
+          }
+          return {};
         }
         default:
           throw new Error("fakes: " + command.constructor.name);
