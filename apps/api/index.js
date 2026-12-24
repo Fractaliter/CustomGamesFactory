@@ -335,6 +335,8 @@ async function createLobby(user, body) {
     mapHash: map.hash,
     mapView: map.view || "isometric",
     mapPreview: map.previewUrl || "",
+    // The room keeps the instruction of its own version of the map.
+    mapHow: map.how || "",
     mapPlayers: Number(map.players) || slots,
     hostSub: user.sub,
     hostName: user.name,
@@ -610,6 +612,7 @@ function publicMap(item) {
     bytes: item.bytes || 0,
     previewUrl: item.previewUrl || "",
     fileName: item.fileName || "",
+    how: item.how || "",
     ...(isPlayerMapId(item.id) ? { author: item.author || "", game: item.game || "td", version: item.version, usd: item.usd || 0, seconds: item.seconds || 0 } : {}),
   };
 }
@@ -638,6 +641,7 @@ function publicLobby(item, user) {
     mapHash: item.mapHash || "",
     mapView: item.mapView || "",
     mapPreview: item.mapPreview || "",
+    mapHow: item.mapHow || "",
     mapPlayers: item.mapPlayers || item.slots,
     hostSub: item.hostSub,
     hostName: item.hostName,

@@ -278,6 +278,104 @@
         });
         table.append(body);
         main.append(table);
+        screen = renderHow(maps.filter((map) => map.listed));
+      }
+
+      // The agent writes on the admin's key, and players see a text only after the admin has saved it.
+      function renderHow(maps) {
+        const HOW_USD = 0.03;
+        const path = (map) => "/admin/maps/" + encodeURIComponent(map.id) + "/how";
+        const blocks = new Map();
+        let timer = 0;
+        let stopped = false;
+        const problem = el("p", "error", "");
+        problem.setAttribute("role", "alert");
+        const all = button("", async () => {
+          const missing = maps.filter((map) => blocks.get(map.id).missing());
+          if (!window.confirm("Agent napisze instrukcje: " + missing.length + ". Zapłaci twój klucz API z Moich map, razem około " + (missing.length * HOW_USD).toFixed(2).replace(".", ",") + " USD.")) return;
+          all.disabled = true;
+          for (const map of missing) if (!(await act(map, { write: true }))) return;
+        }, true);
+
+        async function act(map, body) {
+          problem.textContent = "";
+          try {
+            paint((await api(path(map), { method: "POST", body })).maps, map.id);
+            return true;
+          } catch (error) {
+            problem.textContent = map.name + ": " + error.message;
+            paint([]);
+            return false;
+          }
+        }
+
+        function block(map) {
+          const part = el("section", "admin-how");
+          const state = el("p", "muted");
+          const text = el("textarea");
+          text.rows = 7;
+          text.maxLength = 1000;
+          text.setAttribute("aria-label", "Jak grać: " + map.name);
+          const save = button("Zapisz i pokaż graczom", () => act(map, { text: text.value }), true);
+          const write = button("", () => {
+            if (window.confirm("Agent napisze tekst na twoim kluczu API, około " + String(HOW_USD).replace(".", ",") + " USD. Obecny tekst zostanie, dopóki nie zapiszesz nowego.")) act(map, { write: true });
+          });
+          const row = el("div", "admin-how-row");
+          row.append(save, write);
+          part.append(el("h3", "", map.name), state, text, row);
+          let how = map.how;
+          let drawn = "";
+          const checkSave = () => { save.disabled = how.status === "working" || !text.value.trim() || (text.value === how.text && !how.old); };
+          text.addEventListener("input", checkSave);
+          function draw(next, force) {
+            const mark = JSON.stringify(next);
+            // A look every few seconds must not wipe what the admin is typing.
+            if (mark === drawn && !force) return;
+            drawn = mark;
+            how = next;
+            text.value = how.draft || how.text;
+            const working = how.status === "working";
+            state.className = how.error ? "error" : "muted";
+            state.textContent = working ? "Agent pisze…"
+              : how.error ? how.error
+              : how.draft ? "Nowy tekst od agenta, jeszcze niewidoczny dla graczy. Przeczytaj, popraw i zapisz. Koszt: " + how.usd.toFixed(3).replace(".", ",") + " USD."
+              : !how.text ? "Ta mapa nie ma jeszcze instrukcji."
+              : how.old ? "Gracze widzą ten tekst, ale mapa zmieniła się od czasu jego napisania." : "Gracze widzą ten tekst.";
+            write.textContent = how.draft || how.text ? "Napisz od nowa" : "Napisz przez agenta";
+            write.disabled = working;
+            text.disabled = working;
+            checkSave();
+          }
+          return { part, draw, working: () => how.status === "working", missing: () => !how.text && !how.draft && how.status !== "working" };
+        }
+
+        function paint(next, forced) {
+          window.clearTimeout(timer);
+          if (stopped) return;
+          next.forEach((map) => { if (blocks.has(map.id)) blocks.get(map.id).draw(map.how, map.id === forced); });
+          const count = maps.filter((map) => blocks.get(map.id).missing()).length;
+          all.style.display = count ? "" : "none";
+          all.disabled = false;
+          all.textContent = "Napisz brakujące (" + count + ")";
+          if (maps.some((map) => blocks.get(map.id).working())) timer = window.setTimeout(look, 3000);
+        }
+
+        async function look() {
+          try {
+            paint((await api("/admin/maps")).maps || []);
+          } catch (error) {
+            problem.textContent = error.message;
+            if (!stopped) timer = window.setTimeout(look, 10000);
+          }
+        }
+
+        main.append(el("h2", "", "Jak grać"), el("p", "muted", "Krótka instrukcja, którą gracz widzi na stronie mapy i w grze. Pisze ją agent na twoim kluczu z Moich map, a gracze zobaczą ją dopiero po zapisaniu."), all, problem);
+        maps.forEach((map) => {
+          blocks.set(map.id, block(map));
+          main.append(blocks.get(map.id).part);
+        });
+        paint(maps);
+        return { stop() { stopped = true; window.clearTimeout(timer); } };
       }
 
       function renderModels(first) {

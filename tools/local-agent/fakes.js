@@ -40,6 +40,18 @@ function fakeDdb(items = new Map()) {
           }
           items.set(keyOf(input.Item), JSON.parse(JSON.stringify(input.Item)));
           return {};
+        // Only "SET name = :value, ...".
+        case "UpdateCommand": {
+          const old = items.get(keyOf(input.Key));
+          if (input.ConditionExpression && !holds(input.ConditionExpression, old, {}, input.ExpressionAttributeValues)) throw named("ConditionalCheckFailedException");
+          const next = { ...(old || input.Key) };
+          for (const part of input.UpdateExpression.replace(/^SET /, "").split(", ")) {
+            const [name, value] = part.split(" = ");
+            next[name] = input.ExpressionAttributeValues[value];
+          }
+          items.set(keyOf(input.Key), next);
+          return {};
+        }
         case "DeleteCommand":
           items.delete(keyOf(input.Key));
           return {};

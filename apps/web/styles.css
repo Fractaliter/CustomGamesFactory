@@ -585,3 +585,12 @@ body.my-maps-mode main { justify-content: flex-start; }
 .resources-maker:empty { display: none; }
 .resources-maker { display: grid; gap: 12px; }
 .resources-maker input { background: var(--field); color: var(--cream); border: 2px solid var(--steel); padding: 8px 14px; font: inherit; }
+
+/* How to play */
+.how-to { display: grid; gap: 8px; max-width: 760px; margin: 16px 0; }
+.how-to p { margin: 0; }
+.how-to strong { color: var(--gold); }
+.admin-how { display: grid; gap: 8px; max-width: 760px; margin: 24px 0; }
+.admin-how h3, .admin-how p { margin: 0; }
+.admin-how textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.admin-how-row { display: flex; flex-wrap: wrap; gap: 10px; }

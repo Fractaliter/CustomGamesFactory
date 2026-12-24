@@ -34,6 +34,11 @@ function defaultDeps() {
 
 let sharedDeps;
 
+function agentDeps() {
+  if (sharedDeps === undefined) sharedDeps = defaultDeps();
+  return sharedDeps;
+}
+
 function fail(status, message) {
   const error = new Error(message);
   error.status = status;
@@ -44,6 +49,8 @@ const owner = (sub) => "USER#" + sub;
 const mapSk = (id) => "MYMAP#" + id;
 // Which version the author has played and which one is public. The worker rewrites the map record, so this stays apart.
 const pubSk = (id) => "MYPUB#" + id;
+// The instruction of an official map that waits for the approval of this admin.
+const howSk = (id) => "HOW#" + id;
 const testId = (id) => id + "-test";
 const KEY_SK = "AGENTKEY";
 const LOCK_SK = "AGENTLOCK";
@@ -104,6 +111,8 @@ async function readOwned(ddb, table, sub, id) {
   return item;
 }
 
+const hasHow = (item) => Boolean(item.how && item.howVersion === item.version);
+
 function interrupted(item) {
   return item.status === "working" && item.updatedAt + STEP_MS < Date.now();
 }
@@ -117,6 +126,9 @@ function publicMap(item, state) {
     kind: item.kind || "td",
     // The agent asked a question and waits for the answer of the player.
     asking: Boolean(item.asking),
+    // The instruction for players of this version. A version without it cannot be published.
+    how: hasHow(item) ? item.how : "",
+    writing: Boolean(item.writing && item.status === "working"),
     difficulty: item.difficulty,
     model: item.model,
     status: stopped ? "error" : item.status,
@@ -242,10 +254,14 @@ async function sayMap(ddb, table, sub, id, body, deps) {
   const status = publicMap(item).status;
   if (status === "working") fail(409, "Agent jeszcze pracuje. Poczekaj, aż skończy.");
   if (body.retry) {
-    if (status !== "error") fail(400, "Nie ma czego ponawiać.");
+    // A map made before there were instructions gets one this way.
+    const missing = status === "ready" && item.version > 0 && !item.asking && !hasHow(item);
+    if (status !== "error" && !missing) fail(400, "Nie ma czego ponawiać.");
+    if (missing) item.writing = true;
   } else {
     const text = readText(body.text);
     if ((item.entries || 0) >= MAX_ENTRIES) fail(400, "Ta rozmowa jest już za długa. Zacznij nową mapę.");
+    delete item.writing;
     // A message the agent has not read yet must not disappear.
     item.pending = item.pending ? (item.pending + "\n" + text).slice(0, MAX_TEXT) : text;
   }
@@ -337,7 +353,7 @@ function mapRecord(item, manifest, sub, author, id) {
     name: String(item.name || manifest.displayName).slice(0, 40),
     view: manifest.view, kind: manifest.kind, game: item.kind || "td", players: manifest.players, hash: manifest.hash, bytes: manifest.bytes,
     previewUrl: PACKS_URL + "/" + manifest.hash + "/preview.png", fileName: "manifest.json",
-    version: item.version, usd: item.usd || 0, seconds: item.seconds || 0, createdAt: Date.now(),
+    how: hasHow(item) ? item.how : "", howHash: manifest.hash, version: item.version, usd: item.usd || 0, seconds: item.seconds || 0, createdAt: Date.now(),
   };
 }
 
@@ -352,7 +368,7 @@ async function testMap(ddb, table, sub, id, author, deps) {
   const played = Boolean(state.test && state.test.hash === manifest.hash && state.test.played);
   state.test = { version: item.version, hash: manifest.hash, played };
   await ddb.send(new PutCommand({ TableName: table, Item: state }));
-  return { id: record.id, name: record.name, players: record.players, hash: record.hash };
+  return { id: record.id, name: record.name, players: record.players, hash: record.hash, how: record.how };
 }
 
 // Called when the author starts a match on the private map.
@@ -370,6 +386,7 @@ async function publishMap(ddb, table, sub, id, author, deps) {
   if (!item.version || !state || !state.test || !state.test.played || state.test.version !== item.version) {
     fail(400, "Najpierw zagraj tę wersję w kliencie.");
   }
+  if (!hasHow(item)) fail(400, "Ta wersja nie ma jeszcze instrukcji „Jak grać”. Najpierw niech agent ją napisze.");
   if (state.live && state.live.hash === state.test.hash) fail(400, "Ta wersja jest już opublikowana.");
   const day = new Date().toISOString().slice(0, 10);
   const count = await getItem(ddb, table, sub, "PUBLISHED");
@@ -422,6 +439,7 @@ async function releaseMyMaps(ddb, table, sub, s3) {
   await deleteItem(ddb, table, sub, KEY_SK);
   await deleteItem(ddb, table, sub, LOCK_SK);
   await deleteItem(ddb, table, sub, "PUBLISHED");
+  for (const item of await ownItems(ddb, table, sub, howSk(""))) await deleteItem(ddb, table, sub, item.sk);
   const items = await ownMaps(ddb, table, sub);
   for (const item of items) {
     await forgetMap(ddb, table, sub, item.id);
@@ -433,8 +451,7 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, author, inje
   const method = event.requestContext?.http?.method || "GET";
   const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
   if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
-  if (!injected && sharedDeps === undefined) sharedDeps = defaultDeps();
-  const deps = injected || sharedDeps;
+  const deps = injected || agentDeps();
   if (!deps) return reply(503, { error: "Mapy graczy są jeszcze wyłączone." });
   if (!allowed(claims)) return reply(400, { error: "Mapy graczy są na razie w testach." });
   const sub = claims.sub;
@@ -462,4 +479,4 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, author, inje
   return reply(400, { error: "Nieznana ścieżka." });
 }
 
-module.exports = { KEY_SK, LOCK_SK, MODELS, STEP_MS, deletePrefix, draftPrefix, handleMyMaps, mapSk, markPlayed, owner, releaseMyMaps };
+module.exports = { KEY_SK, LOCK_SK, MODELS, PACKS_URL, STEP_MS, agentDeps, deletePrefix, draftPrefix, getItem, handleMyMaps, howSk, mapSk, markPlayed, ownItems, owner, releaseMyMaps };

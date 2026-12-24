@@ -94,7 +94,7 @@
 
       function boardsPlate() {
         const plate = el("section", "plate");
-        plate.append(plateHead("Planszówki", "solo z komputerem"));
+        plate.append(plateHead("Planszówki", "z komputerem albo z ludźmi"));
         const row = el("div", "modes modes-boards");
         row.append(...window.CGFBoards.cards());
         plate.append(row);

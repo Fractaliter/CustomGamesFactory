@@ -59,6 +59,27 @@
     return { id: map.id, name: map.name, text: kind + " · " + size(map) + " · autor: " + (map.author || "gracz"), note: "Praca agenta: " + bill(map), image: map.previewUrl };
   }
 
+  // "Jak grać" of a map: lines like "Cel: ...", written by the agent. Null when the map has none.
+  function howTo(text, title) {
+    if (!text) return null;
+    const part = document.createElement("section");
+    part.className = "plate how-to";
+    const head = document.createElement("h2");
+    head.textContent = title || "Jak grać";
+    part.append(head);
+    String(text).split("\n").filter(Boolean).forEach((line) => {
+      const row = document.createElement("p");
+      const mark = line.match(/^([^:.]{2,20}): (.*)$/);
+      if (mark) {
+        const name = document.createElement("strong");
+        name.textContent = mark[1] + ": ";
+        row.append(name, document.createTextNode(mark[2]));
+      } else row.textContent = line;
+      part.append(row);
+    });
+    return part;
+  }
+
   async function loadPlayerMaps() {
     const response = await fetch("/api/maps?source=players");
     if (!response.ok) throw new Error("Nie udało się wczytać map graczy.");
@@ -82,5 +103,5 @@
     return row;
   }
 
-  window.CGFMapList = { baseOf, group, isPlayerMap, size, note, bill, playerCard, loadPlayerMaps, versionLinks };
+  window.CGFMapList = { baseOf, group, isPlayerMap, size, note, bill, playerCard, howTo, loadPlayerMaps, versionLinks };
 })();

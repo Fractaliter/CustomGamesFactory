@@ -42,9 +42,17 @@ Każda mapa pokazuje koszt i czas generacji: osobno dla każdej wersji i łączn
 
 Te dane są w rekordzie mapy, nie w paczce. Publikacja przenosi je na kartę mapy. Opublikowane mapy z autorem, kosztem i czasem widać na stronie głównej, na kanale, na stronie mapy i w kliencie. Formularz nowej mapy podaje koszt trzech ostatnich.
 
+## Instrukcja „Jak grać”
+
+Każda wersja mapy ma krótką instrukcję: cel, co robisz, sterowanie, koniec i rada. Agent pisze ją zaraz po wersji, jednym zapytaniem na kluczu autora (`cgf-sim howto`, około 0,03 USD). Bez niej mapy nie da się opublikować. Koszt jest w sumie mapy. Gdy tekst nie powstanie, „Ponów” pisze tylko jego, bez robienia mapy od nowa.
+
+Szkic sprzed instrukcji ma przycisk „Napisz instrukcję”. Instrukcje oficjalnych map powstają w `/admin`, zakładka Mapy: agent pisze na kluczu administratora, administrator czyta, poprawia i zapisuje. Dopiero wtedy widzą je gracze. Tekst leży w rekordzie mapy (`how`, `howHash`), a `publish-official-maps.py` go zachowuje.
+
+Wdrożenie: najpierw funkcja agenta, potem strona. Nowa ścieżka API: `POST /api/admin/maps/{id}/how`.
+
 ## Publikacja ze strony
 
-Ekran mapy na `/my-maps` pokazuje trzy kroki: zapisana wersja, mecz próbny w CGFClient (Mapy graczy w menu, potem Testuj), publikacja. Przycisk publikacji włącza się po meczu próbnym tej wersji. Stamtąd można też zdjąć mapę z półki. Mapę zmienia się wiadomością do agenta, a każda poprawka to nowa wersja.
+Ekran mapy na `/my-maps` pokazuje cztery kroki: zapisana wersja, instrukcja, mecz próbny w CGFClient (Mapy graczy w menu, potem Testuj), publikacja. Przycisk publikacji włącza się po meczu próbnym tej wersji. Stamtąd można też zdjąć mapę z półki. Mapę zmienia się wiadomością do agenta, a każda poprawka to nowa wersja.
 
 ## Droga mapy
 

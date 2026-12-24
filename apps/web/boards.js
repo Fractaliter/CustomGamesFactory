@@ -45,7 +45,7 @@
       credit: true,
     },
   ];
-  const NOTE = "1 gracz i 1–3 komputery";
+  const NOTE = "1–4 graczy, resztę miejsc bierze komputer";
 
   function card(game) {
     return window.CGFLobby.modeCard({ id: game.id, name: game.name, text: game.text, note: NOTE, image: "/art/card-board-" + game.id + ".jpg", href: "/boards/" + game.id });
@@ -87,7 +87,7 @@
     const root = el("article", "board-page");
     const hero = el("section", "panel seam board-hero");
     const text = el("div", "board-intro");
-    text.append(el("p", "mode-note", "Planszówka · " + NOTE), el("h1", "", game.name), el("p", "", game.text), playButtons(), el("p", "muted", "W kliencie wybierz Planszówki, potem " + game.name + ". Gra z ludźmi jest w przygotowaniu."));
+    text.append(el("p", "mode-note", "Planszówka · " + NOTE), el("h1", "", game.name), el("p", "", game.text), playButtons(), el("p", "muted", "W kliencie wybierz Planszówki, potem " + game.name + ". Zagrasz od razu z komputerem albo założysz pokój dla innych."));
     const image = el("img", "board-shot");
     image.src = "/art/board-" + game.id + ".jpg";
     image.alt = game.name + ": stół w trakcie gry";

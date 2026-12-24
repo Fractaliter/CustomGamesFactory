@@ -324,7 +324,7 @@
     } else {
       enter.append(
         el("h1", "", "Wejdź do kuźni"),
-        el("p", "muted", "Strategie, MOBA i wspólne Oblężenie: solo z komputerem, 1v1 albo 2v2. Do tego planszówki solo. Grasz w CGFClient na Windows albo Androidzie, a konto jest to samo co tutaj."),
+        el("p", "muted", "Strategie, MOBA i wspólne Oblężenie: solo z komputerem, 1v1 albo 2v2. Do tego planszówki z komputerem albo z ludźmi. Grasz w CGFClient na Windows albo Androidzie, a konto jest to samo co tutaj."),
         launch,
         more,
         now,
@@ -595,6 +595,7 @@
       mapName.textContent = "Mapa: " + map.name;
       const view = document.createElement("p");
       view.textContent = "Widok: " + map.view + " · " + map.players + " graczy · " + map.bytes + " B";
+      const how = window.CGFMapList.howTo(map.how);
       const hash = document.createElement("p");
       hash.className = "play-hash";
       hash.textContent = "Hash: " + map.hash;
@@ -611,7 +612,7 @@
       back.href = "/lobby";
       back.className = "button";
       back.textContent = "Wróć do kanału";
-      panel.append(title, preview, mapName, view, hash, status, launch, back);
+      panel.append(title, preview, mapName, view, ...(how ? [how] : []), hash, status, launch, back);
       if (window.CGFClient) window.CGFClient.launch(lobbyId);
     }).catch((error) => {
       panel.innerHTML = "";
