@@ -71,7 +71,7 @@ SIEGE_NUMBERS = tuple(field for field in MOBA_NUMBERS if field not in ("meleePer
 SCRIPT_NUMBERS = tuple(field for field in SIEGE_NUMBERS if field not in ("firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs")) + ("scriptApi",)
 SCRIPT_FILE = "script.luau"
 SCRIPT_BYTES = 256 * 1024
-SCRIPT_API = 1
+SCRIPT_API = 2
 SCRIPT_HEROES = ("aurelion", "noctis", "seraphine", "ignar")
 MOBA_POSITIVE = {"maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"}
 TILES = set("gfpwrm")
@@ -622,7 +622,12 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
     if game_map.get("placements"):
         errors.append(f"mode {mode} używa structures zamiast placements")
     starts = _moba_list(game_map.get("starts"))
-    if siege:
+    # Only a script may put players against each other.
+    versus = script and any(start.get("team") == 2 for start in starts)
+    if versus:
+        if not _even_teams(starts) or len(starts) > 8:
+            errors.append("mode script z dwiema drużynami wymaga tylu samo startów dla obu, razem najwyżej 8")
+    elif siege:
         if not 1 <= len(starts) <= 8 or any(start.get("team") != 1 for start in starts):
             errors.append(f"mode {mode} wymaga od 1 do 8 startów jednej drużyny")
     elif not _even_teams(starts):
@@ -632,9 +637,13 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
         spot(place, str(place.get("id")))
         if by_id.get(place.get("id"), {}).get("role") not in ("tower", "nexus") or place.get("team") not in (1, 2):
             errors.append(f"map.structures: zły budynek {place.get('id')}")
-    if siege and any(place.get("team") != 1 for place in structures):
+    if siege and not versus and any(place.get("team") != 1 for place in structures):
         errors.append(f"map.structures: w {mode} wszystkie budynki są drużyny 1")
-    if script and sum(by_id.get(place.get("id"), {}).get("role") == "nexus" for place in structures) > 1:
+    nexuses = [place.get("team") for place in structures if by_id.get(place.get("id"), {}).get("role") == "nexus"]
+    if versus:
+        if sorted(str(team) for team in nexuses) not in ([], ["1", "2"]):
+            errors.append("mode script z dwiema drużynami wymaga nexusa dla obu albo dla żadnej")
+    elif script and len(nexuses) > 1:
         errors.append("mode script pozwala na jeden nexus")
     for team in () if script else (1,) if siege else (1, 2):
         roles = [by_id.get(place.get("id"), {}).get("role") for place in structures if place.get("team") == team]

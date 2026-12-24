@@ -44,7 +44,7 @@ Te dane są w rekordzie mapy, nie w paczce. Publikacja przenosi je na kartę map
 
 ## Publikacja ze strony
 
-Ekran mapy na `/my-maps` pokazuje trzy kroki: zapisana wersja, mecz próbny w CGFClient (Tower Defense, Mapy graczy, Testuj), publikacja. Przycisk publikacji włącza się po meczu próbnym tej wersji. Stamtąd można też zdjąć mapę z półki. Mapę zmienia się wiadomością do agenta, a każda poprawka to nowa wersja.
+Ekran mapy na `/my-maps` pokazuje trzy kroki: zapisana wersja, mecz próbny w CGFClient (Mapy graczy w menu, potem Testuj), publikacja. Przycisk publikacji włącza się po meczu próbnym tej wersji. Stamtąd można też zdjąć mapę z półki. Mapę zmienia się wiadomością do agenta, a każda poprawka to nowa wersja.
 
 ## Droga mapy
 

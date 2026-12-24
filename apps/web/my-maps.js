@@ -301,7 +301,7 @@
     const steps = el("ol");
     const step = (done, text) => steps.append(el("li", done ? "is-done" : "", (done ? "✓ " : "") + text));
     step(true, "Wersja " + map.version + " jest zapisana. Każda poprawka od agenta zapisuje się sama jako nowa wersja.");
-    step(played, "Zagraj tę wersję w CGFClient. Wybierz Tower Defense, przycisk Mapy graczy, a przy tej mapie Testuj. Wystarczy wejść do meczu.");
+    step(played, "Zagraj tę wersję w CGFClient. Wybierz w menu Mapy graczy, a przy tej mapie Testuj. Wystarczy wejść do meczu.");
     step(live, live ? "Wszyscy widzą nazwę, autora i pracę agenta: " + bill(map) + "." : "Opublikuj mapę. Wszyscy zobaczą nazwę, autora i pracę agenta: " + bill(map) + ".");
     const row = el("div", "my-maps-row");
     if (!played && window.CGFClient && (window.CGFClient.isAndroid() || !window.CGFClient.isPhone())) row.append(button("Uruchom CGFClient", "primary", () => window.CGFClient.launch()));
