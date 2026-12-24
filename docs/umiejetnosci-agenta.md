@@ -41,7 +41,7 @@ Każdy wzorzec to działająca mała mapa: zasady, skrypt i liczby, od których 
 |-------------|----------|------|
 | `wzor-legion` | Stawiasz wojowników, co falę walczą sami, dochód rośnie | Skrypt działa: `tools/maps/legion.luau` |
 | `wzor-obrona-drog` | Wieże i bohater przeciw falom z kilku dróg | Do zrobienia na bazie Oblężenia |
-| `wzor-przetrwanie` | Arena, fale z każdej strony, wybór ulepszeń między falami | Do zrobienia |
+| `wzor-przetrwanie` | Arena, fale z każdej strony, wybór ulepszeń między falami | Skrypt działa: `tools/maps/noc.luau` |
 | `wzor-wyprawa` | Bohaterowie idą przez mapę: pokoje, zadania, bossowie | Do zrobienia |
 | `wzor-bossowie` | Seria bossów z fazami i ostrzeżeniami | Do zrobienia |
 
@@ -97,7 +97,7 @@ Te mecze kosztują tokeny na kluczu administratora, więc cały zestaw uruchamia
 
 ## Stan, 24 grudnia 2026
 
-Gotowe są `plan-gry`, `zasoby`, `skrypt-luau`, `proba-i-poprawki` i `wzor-legion` oraz wszystkie narzędzia. Agent działa z udawanym modelem. Próby z prawdziwym modelem jeszcze nie było, więc nie znamy kosztu jednej gry ani jakości skryptów.
+Gotowe są wszystkie umiejętności podstawowe, wzorce `wzor-legion` i `wzor-przetrwanie` oraz wszystkie narzędzia. W AWS działa jeszcze wersja z pierwszymi pięcioma umiejętnościami; druga część czeka w PR klienta i na podmianę agenta. Agent działa z udawanym modelem. Próby z prawdziwym modelem jeszcze nie było, więc nie znamy kosztu jednej gry ani jakości skryptów.
 
 Półka ma na razie jednostki 3D z Oblężenia i MOBA. Modeli zrobionych w generatorze nie da się jeszcze użyć, bo nie mają animacji. Teren to jedna dolina, w której agent zmienia drogi, wieże, start i punkty.
 
