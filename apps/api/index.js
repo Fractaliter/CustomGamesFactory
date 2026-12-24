@@ -22,6 +22,7 @@ const MAX_HOSTED = 5;
 // The first client that can play on the match server.
 const MATCH_CLIENT = "0.9.0";
 const COUNTDOWN_MS = 5000;
+const SAVE_ATTEMPTS = 4;
 const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
 const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/download/client.json";
 const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "0.9.4";
@@ -342,9 +343,14 @@ async function createLobby(user, body) {
 }
 
 async function readLobby(id, user) {
-  const lobby = await loadLobby(id);
-  await touchIfSeated(lobby, user);
-  return publicLobby(await settleCountdown(lobby), user);
+  for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+    const lobby = await loadLobby(id);
+    const touched = touchIfSeated(lobby, user);
+    const settled = settleCountdown(lobby);
+    if (!touched && !settled) return publicLobby(lobby, user);
+    if (await saveLobby(lobby, lobby.version || 1)) return publicLobby(lobby, user);
+  }
+  fail(409, "Pokój był zajęty. Spróbuj jeszcze raz.");
 }
 
 async function joinLobby(id, user) {
@@ -434,7 +440,7 @@ async function startLobby(id, user) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.hostSub !== user.sub) fail(400, "Rozpocząć może tylko gospodarz.");
     await requireOfferedMap(lobby.mapId, user);
-    if (lobby.status !== "open") return settleCountdown(lobby);
+    if (lobby.status !== "open") return lobby;
     if (!lobby.players.length || lobby.players.some((player) => !player.ready)) {
       pushChat(lobby, "Gra", "Nie wszyscy są gotowi.");
       lobby.expiresAt = freshExpiry();
@@ -454,60 +460,57 @@ async function heartbeat(id, user) {
   return publicLobby(await mutate(id, async (lobby) => {
     seated(lobby, user);
     lobby.expiresAt = freshExpiry();
-    return settleCountdown(lobby);
+    return lobby;
   }), user);
 }
 
-async function touchIfSeated(lobby, user) {
-  if (!lobby.players.some((player) => player.sub === user.sub)) return;
-  if (lobby.expiresAt > nowSec() + 60) return;
+function touchIfSeated(lobby, user) {
+  if (!lobby.players.some((player) => player.sub === user.sub)) return false;
+  if (lobby.expiresAt > nowSec() + 60) return false;
   lobby.expiresAt = freshExpiry();
-  await saveLobby(lobby);
+  return true;
 }
 
-async function settleCountdown(lobby) {
-  if (lobby.status !== "counting") return lobby;
+// Moves the countdown to the present time. Returns true when the room changed and should be saved.
+function settleCountdown(lobby) {
+  if (lobby.status !== "counting") return false;
   const ticksChanged = applyCountdownTicks(lobby, Date.now());
-  if (Date.now() < lobby.countdownEndsAt) {
-    if (ticksChanged) await saveLobby(lobby);
-    return lobby;
-  }
-  if (isInactiveMapId(lobby.mapId) && !isPlayerMapId(lobby.mapId)) {
-    if (ticksChanged) await saveLobby(lobby);
-    return lobby;
-  }
+  if (Date.now() < lobby.countdownEndsAt) return ticksChanged;
+  if (isInactiveMapId(lobby.mapId) && !isPlayerMapId(lobby.mapId)) return ticksChanged;
   lobby.status = "started";
   lobby.gsi1pk = "CLOSED";
   lobby.gsi1sk = String(lobby.createdAt).padStart(16, "0") + "#" + lobby.id;
   if (!lobby.chat.some((line) => line.text === "Start.")) pushChat(lobby, "Gra", "Start.");
   lobby.expiresAt = freshExpiry();
-  await saveLobby(lobby);
-  return lobby;
+  return true;
 }
 
 async function mutate(id, fn) {
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const lobby = await settleCountdown(await loadLobby(id));
-    const version = lobby.version || 1;
+  for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+    const lobby = await loadLobby(id);
+    settleCountdown(lobby);
     const next = await fn(clone(lobby));
-    next.version = version + 1;
-    try {
-      await ddb.send(new PutCommand({
-        TableName: TABLE,
-        Item: next,
-        ConditionExpression: "version = :version",
-        ExpressionAttributeValues: { ":version": version },
-      }));
-      return next;
-    } catch (error) {
-      if (error.name !== "ConditionalCheckFailedException" || attempt === 3) throw error;
-    }
+    if (await saveLobby(next, lobby.version || 1)) return next;
   }
   fail(409, "Pokój był zajęty. Spróbuj jeszcze raz.");
 }
 
-async function saveLobby(lobby) {
-  await ddb.send(new PutCommand({ TableName: TABLE, Item: lobby }));
+// Every write of an existing room goes through here. Returns false when somebody saved or closed the room after
+// it was read: writing the old copy would lose their change or bring a closed room back.
+async function saveLobby(lobby, version) {
+  lobby.version = version + 1;
+  try {
+    await ddb.send(new PutCommand({
+      TableName: TABLE,
+      Item: lobby,
+      ConditionExpression: "version = :version",
+      ExpressionAttributeValues: { ":version": version },
+    }));
+    return true;
+  } catch (error) {
+    if (error.name === "ConditionalCheckFailedException") return false;
+    throw error;
+  }
 }
 
 async function loadLobby(id) {
