@@ -17,7 +17,7 @@ jobs:
         working-directory: apps/api
         run: npm install --omit=dev
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/api/my-maps.test.js apps/api/models.test.js apps/api/credits.test.js apps/api/ticket.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js apps/web/client.test.js packages/pack-schema/validate-pack.test.js
+        run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/lobby-save.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/api/my-maps.test.js apps/api/models.test.js apps/api/credits.test.js apps/api/ticket.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js apps/web/client.test.js packages/pack-schema/validate-pack.test.js
       - name: Check the match server
         working-directory: apps/match
         run: |
