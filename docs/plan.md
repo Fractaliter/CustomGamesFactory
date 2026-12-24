@@ -16,12 +16,12 @@ E0–E6 są oddane w cztery dni. Plan poniżej zostaje jako zapis kolejności i 
 | E3 Oficjalne mapy | oddany, ponad bramę | Pięć trybów zamiast dwóch map: Dwa obozy (`two-camps`), Tower Defense, RTS (Anioły i Demony), MOBA (`moba`, bohaterowie Aurelion i Noctis, postacie 3D; od 0.9.1 także na Androidzie). Od 0.9.4 także Oblężenie (`siege`, `docs/oblezenie.md`). `ash-valley` (schema 1) jest nieaktywna |
 | E4 Mecz na jednej maszynie | oddany | CGFClient (Unity 6) liczy mecz z paczki. Gra solo z przeciwnikiem komputerowym |
 | E5 Multiplayer | oddany, 1v1 | Lockstep krok 0,1 s, opóźnienie 4 kroki, rozkazy i potwierdzenia przez `lobby.wire` w API strony. Wyjście drugiego gracza kończy mecz. Odstępstwo od decyzji 4: `docs/decyzje.md`, decyzja 15 |
-| E6 Most | oddany | `cgfclient://`, instalator `/download`, manifest `client.json` z wymaganą wersją (dziś 0.9.5), ciche PKCE klientem `game` |
+| E6 Most | oddany | `cgfclient://`, instalator `/download`, manifest `client.json` z wymaganą wersją (dziś 0.9.6), ciche PKCE klientem `game` |
 | E7 Po pierwszej rozgrywce | zaczęty | Panel `/admin` z grupą `admin` i MFA. `/resources` z modelami i prywatnym uploadem. `/editor` tylko przegląda mapy. Worker i Tripo: brak |
 
 ### Następne kroki, w tej kolejności
 
-Stan z 24 grudnia 2026. Wydany klient 0.9.5 ma silnik skryptów, więc nowa gra ze skryptem nie wymaga nowej wersji klienta. Pierwsza gra z opisu, „Dwa Legiony”, powstała za 0,46 USD w 101 sekund. Obaj gracze bronili w niej jednego nexusa, bo silnik nie znał jeszcze pojedynku.
+Stan z 24 grudnia 2026. Wydany klient ma silnik skryptów, więc nowa gra ze skryptem nie wymaga nowej wersji klienta. Pierwsza gra z opisu, „Dwa Legiony”, powstała za 0,46 USD w 101 sekund. Obaj gracze bronili w niej jednego nexusa, bo silnik nie znał jeszcze pojedynku.
 
 | # | Krok | Co powstaje | Skąd wiemy, że gotowe | Czego potrzeba od właściciela |
 |---|------|-------------|------------------------|-------------------------------|
