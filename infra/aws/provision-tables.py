@@ -38,6 +38,8 @@ ExecStart=/opt/tables/cgf-tables
 WorkingDirectory=/opt/tables
 EnvironmentFile=/etc/cgf-tables.env
 Environment=DOTNET_EnableDiagnostics=0
+# .NET cannot open HTTPS without a home folder, and a dynamic user has none.
+Environment=HOME=/var/lib/cgf-tables
 DynamicUser=yes
 StateDirectory=cgf-tables
 StateDirectoryMode=0700
