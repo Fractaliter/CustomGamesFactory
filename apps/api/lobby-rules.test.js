@@ -102,3 +102,16 @@ describe("open room names", () => {
     assert.ok(emptyAt >= 0 && takenAt > emptyAt && putAt > takenAt);
   });
 });
+
+it("a table has no seats for places that stay empty, but never fewer than the game needs", () => {
+  const { tableSeats } = require("./lobby-rules");
+  const lobby = (people, nobody, minPlayers) => ({ slots: 4, players: Array(people).fill({}), nobody, minPlayers });
+  assert.equal(tableSeats(lobby(2, [])), 4);
+  assert.equal(tableSeats(lobby(2, [3])), 3);
+  assert.equal(tableSeats(lobby(2, [2, 3])), 2);
+  // Somebody sat down at a place that was to stay empty.
+  assert.equal(tableSeats(lobby(3, [2, 3])), 3);
+  assert.equal(tableSeats(lobby(1, [1, 2, 3])), 2);
+  assert.equal(tableSeats(lobby(1, [1, 2, 3], 3)), 3);
+  assert.equal(tableSeats({ slots: 2, players: [{}] }), 2);
+});

@@ -152,3 +152,19 @@ test("leaving a room twice, or after being taken out, says nothing in the chat",
   assert.equal((await call("b", "POST", room.path + "/leave")).left, true);
   assert.equal(room.row().chat.length, lines);
 });
+
+test("the host says which free places stay empty, and people may still take them", async () => {
+  const room = open("places");
+  const set = (sub, place, nobody) => call(sub, "POST", room.path + "/place", { place, nobody });
+  assert.equal((await set("b", 3, true)).error, "Miejsca ustawia tylko gospodarz.");
+  for (const wrong of [4, -1, 1.5, "x"]) assert.equal((await set("a", wrong, true)).status, 400);
+  await set("a", 3, true);
+  assert.deepEqual((await set("a", 2, true)).lobby.nobody, [2, 3]);
+  await set("a", 2, true);
+  assert.deepEqual((await set("a", 2, false)).lobby.nobody, [3]);
+  assert.equal((await call("c", "POST", room.path + "/join")).status, 200);
+  assert.equal((await call("d", "POST", room.path + "/join")).status, 200);
+  room.row().status = "counting";
+  room.row().countdownEndsAt = Date.now() + 60000;
+  assert.equal((await set("a", 3, false)).status, 400);
+});

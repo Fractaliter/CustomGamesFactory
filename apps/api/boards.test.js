@@ -69,6 +69,14 @@ test("a room of a board game has from two places to as many as the game allows",
   rows.clear();
 });
 
+test("a place that stays empty is not at the table", async () => {
+  const room = await started("b");
+  Object.assign(room.row(), { status: "open", nobody: [2, 3], tableSeats: undefined, seats: undefined });
+  await call("a", "POST", room.path + "/start");
+  room.row().countdownEndsAt = Date.now() - 1;
+  assert.equal(claims((await call("b", "GET", room.path)).lobby.match).seats, 2);
+});
+
 test("without an open table server there are no rooms of board games", async () => {
   servers({ ...one, open: false });
   const refused = await create(2);
