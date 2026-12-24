@@ -44,7 +44,7 @@
   const SCRIPT_NUMBERS = SIEGE_NUMBERS.filter((field) => !["firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs"].includes(field)).concat("scriptApi");
   const SCRIPT_FILE = "script.luau";
   const SCRIPT_BYTES = 256 * 1024;
-  const SCRIPT_API = 1;
+  const SCRIPT_API = 2;
   const SCRIPT_HEROES = ["aurelion", "noctis", "seraphine", "ignar"];
   const MOBA_POSITIVE = new Set(["maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"]);
   const TILES = new Set(["g", "f", "p", "w", "r", "m"]);
@@ -489,7 +489,11 @@
     };
     if ((gameMap.placements || []).length) errors.push("mode " + mode + " używa structures zamiast placements");
     const starts = objects(gameMap.starts);
-    if (siege) {
+    // Only a script may put players against each other.
+    const versus = script && starts.some((start) => start.team === 2);
+    if (versus) {
+      if (!evenTeams(gameMap) || starts.length > 8) errors.push("mode script z dwiema drużynami wymaga tylu samo startów dla obu, razem najwyżej 8");
+    } else if (siege) {
       if (starts.length < 1 || starts.length > 8 || starts.some((start) => start.team !== 1)) errors.push("mode " + mode + " wymaga od 1 do 8 startów jednej drużyny");
     } else if (!evenTeams(gameMap)) errors.push("mode moba wymaga tylu samo startów dla drużyny 1 i 2");
     const structures = objects(gameMap.structures);
@@ -497,8 +501,11 @@
       spot(place, place.id);
       if (!["tower", "nexus"].includes(roleOf(place.id)) || ![1, 2].includes(place.team)) errors.push("map.structures: zły budynek " + place.id);
     });
-    if (siege && structures.some((place) => place.team !== 1)) errors.push("map.structures: w " + mode + " wszystkie budynki są drużyny 1");
-    if (script && structures.filter((place) => roleOf(place.id) === "nexus").length > 1) errors.push("mode script pozwala na jeden nexus");
+    if (siege && !versus && structures.some((place) => place.team !== 1)) errors.push("map.structures: w " + mode + " wszystkie budynki są drużyny 1");
+    const nexuses = structures.filter((place) => roleOf(place.id) === "nexus").map((place) => place.team);
+    if (versus) {
+      if (nexuses.length && nexuses.sort().join() !== "1,2") errors.push("mode script z dwiema drużynami wymaga nexusa dla obu albo dla żadnej");
+    } else if (script && nexuses.length > 1) errors.push("mode script pozwala na jeden nexus");
     (script ? [] : siege ? [1] : [1, 2]).forEach((team) => {
       const roles = structures.filter((place) => place.team === team).map((place) => roleOf(place.id));
       if (roles.filter((role) => role === "nexus").length !== 1 || roles[roles.length - 1] !== "nexus" || !roles.includes("tower")) {

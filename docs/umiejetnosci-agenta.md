@@ -42,10 +42,11 @@ Każdy wzorzec to działająca mała mapa: zasady, skrypt i liczby, od których 
 | `wzor-legion` | Stawiasz wojowników, co falę walczą sami, dochód rośnie | Skrypt działa: `tools/maps/legion.luau` |
 | `wzor-obrona-drog` | Wieże i bohater przeciw falom z kilku dróg | Do zrobienia na bazie Oblężenia |
 | `wzor-przetrwanie` | Arena, fale z każdej strony, wybór ulepszeń między falami | Skrypt działa: `tools/maps/noc.luau` |
+| `wzor-pojedynek` | Dwie drużyny graczy, każda broni swojej drogi i wysyła potwory rywalowi | Skrypt działa: `tools/maps/pojedynek.luau`, od klienta 0.9.6 |
 | `wzor-wyprawa` | Bohaterowie idą przez mapę: pokoje, zadania, bossowie | Do zrobienia |
 | `wzor-bossowie` | Seria bossów z fazami i ostrzeżeniami | Do zrobienia |
 
-Gry drużyna na drużynę i zwykłe strategie z ludźmi po obu stronach przyjdą później. Pierwsza wersja silnika skryptów ma jedną drużynę graczy przeciw mapie.
+Pojedynek sędzia sprawdza inaczej niż grę wspólną. Boty grają 12 meczów, połowę z zamienionymi bohaterami. Każda strona musi wygrać co najmniej dwa, a strona, która nic nie robi, musi przegrać. Zwykłe strategie z budowaniem bazy przyjdą później.
 
 ### Na później
 

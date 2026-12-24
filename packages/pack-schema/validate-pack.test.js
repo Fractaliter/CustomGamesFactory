@@ -200,6 +200,21 @@ describe("schema 2 pack validator", () => {
       assert.match(await tried({ "other.luau": Buffer.from("x") }), /niedozwolony plik/);
       const logic = JSON.parse(files["logic.json"].toString("utf8"));
       assert.match(await tried({ "logic.json": Buffer.from(JSON.stringify({ ...logic, scriptApi: 99 })) }), /scriptApi/);
+      // Players against players: teams of one size, and a nexus for both or for none.
+      const ground = JSON.parse(files["map.json"].toString("utf8"));
+      const duel = (edit) => {
+        const map = structuredClone(ground);
+        const nexus = map.structures.find((place) => place.id === "aniol-nexus");
+        map.starts = [{ ...map.starts[0], team: 1 }, { ...map.starts[1], team: 2 }];
+        map.structures = [nexus, { ...nexus, py: nexus.py + 9000, team: 2 }];
+        edit(map);
+        const manifest = { ...JSON.parse(files["manifest.json"].toString("utf8")), players: map.starts.length };
+        return tried({ "map.json": Buffer.from(JSON.stringify(map)), "manifest.json": Buffer.from(JSON.stringify(manifest)) });
+      };
+      assert.equal(await duel(() => {}), "");
+      assert.equal(await duel((map) => { map.structures = []; }), "");
+      assert.match(await duel((map) => { map.starts.push({ ...map.starts[1], id: "trzeci" }); }), /tylu samo startów/);
+      assert.match(await duel((map) => { map.structures.pop(); }), /nexusa dla obu/);
       const siege = validator.readFolder(path.join(__dirname, "..", "official-maps", "siege"));
       const smuggled = await validator.validatePack(Object.assign({}, siege, { "script.luau": Buffer.from("x") }), { checkHash: false });
       assert.match(smuggled.errors.join("; "), /niedozwolony plik/);

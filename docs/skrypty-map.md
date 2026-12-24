@@ -13,11 +13,20 @@ Jedna zmiana klienta jest potrzebna: wersja z silnikiem skryptów. Starszy klien
 | Obraz, dźwięk, panel | Cel, komunikaty, linie z wynikiem |
 | Boty | Kto wygrywa i kiedy |
 
-Pierwsza wersja: 2 albo 4 graczy w jednej drużynie, czterech bohaterów gry (Aurelion, Noctis, Seraphine, Ignar) i jednostki z paczki.
+Gra ma 2 albo 4 graczy, czterech bohaterów (Aurelion, Noctis, Seraphine, Ignar) i jednostki z paczki. Są dwa rodzaje:
+
+| Rodzaj | Drużyny | Koniec |
+|--------|---------|--------|
+| Razem | 1 to gracze, 2 to wrogowie | Utrata nexusa to przegrana graczy |
+| Pojedynek, od klienta 0.9.6 | 1 i 2 to gracze, 1 na 1 albo 2 na 2, 3 to potwory wrogie obu | Utrata nexusa to wygrana drugiej drużyny |
+
+Brakujących graczy zastępują boty, także w drużynie rywala.
 
 ## Paczka
 
-Jak w Oblężeniu, z różnicami: `mode` i `win` to `script`, w `logic.json` są `script: "script.luau"` i `scriptApi: 1`, a nie ma fal. Mapa może mieć `roads` (0–8), `points` (nazwane miejsca) i najwyżej jeden nexus. Utrata nexusa kończy mecz przegraną.
+Jak w Oblężeniu, z różnicami: `mode` i `win` to `script`, w `logic.json` są `script: "script.luau"` i `scriptApi`, a nie ma fal. Mapa może mieć `roads` (0–8), `points` (nazwane miejsca) i najwyżej jeden nexus.
+
+O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
 
 ## Funkcje
 
@@ -27,13 +36,13 @@ Odległości i miejsca są w kafelkach, czas w milisekundach, gracze i drogi lic
 |-------|---------|
 | Zdarzenia | `cgf.on("start")`, `"unit_died"` (jednostka, typ, drużyna, gracz), `"building_lost"` (tak samo), `"hero_died"` (gracz, kto), `"hero_respawned"` (gracz), `"choice"` (gracz, menu, opcja), `"road_end"` (jednostka, droga) |
 | Czas | `cgf.after(ms, f)`, `cgf.every(ms, f)`, `cgf.cancel(id)`, `cgf.now()` |
-| Jednostki | `cgf.spawn(typ, {team, road \| x, y, count, hp, damage, stance})` zwraca listę, `cgf.unit(id)`, `cgf.units({team, type, role, x, y, range})`, `cgf.alive`, `cgf.kill`, `cgf.remove`, `cgf.damage`, `cgf.heal`, `cgf.stun`, `cgf.teleport`, `cgf.order(id, "move" \| "march" \| "hold" \| "normal", x, y)`, `cgf.set(id, "damage" \| "armor" \| "speed" \| "max_hp", liczba)` |
-| Gracze | `cgf.players()`, `cgf.hero(gracz)`, `cgf.human`, `cgf.gold`, `cgf.add_gold`, `cgf.add_xp`, `cgf.level`, `cgf.bot_goal(gracz, x, y)` |
+| Jednostki | `cgf.spawn(typ, {team, road \| x, y, count, hp, damage, stance, back})` zwraca listę, `cgf.unit(id)`, `cgf.units({team, type, role, x, y, range})`, `cgf.alive`, `cgf.kill`, `cgf.remove`, `cgf.damage`, `cgf.heal`, `cgf.stun`, `cgf.teleport`, `cgf.order(id, "move" \| "march" \| "hold" \| "normal", x, y)`, `cgf.set(id, "damage" \| "armor" \| "speed" \| "max_hp", liczba)` |
+| Gracze | `cgf.players()`, `cgf.hero(gracz)`, `cgf.human`, `cgf.gold`, `cgf.add_gold`, `cgf.add_xp`, `cgf.level`, `cgf.team(gracz)`, `cgf.bot_goal(gracz, x, y)` |
 | Mapa | `cgf.point(nazwa)` daje x, y, `cgf.roads()` |
 | Ekran | `cgf.message(tekst, gracz?)`, `cgf.goal(tekst)`, `cgf.line(id, tekst)`, `cgf.menu(gracz, {id, title, options = {{id, text, cost}}, keep})`, `cgf.close_menu(gracz)` |
-| Koniec i przypadek | `cgf.win()`, `cgf.lose()`, `cgf.random(od, do)` |
+| Koniec i przypadek | `cgf.win(drużyna?)`, `cgf.lose(drużyna?)`, `cgf.random(od, do)` |
 
-`hp` i `damage` w `spawn` to procent wartości z katalogu. Złoto za opcję z menu pobiera silnik, a boty też wybierają z menu.
+`hp` i `damage` w `spawn` to procent wartości z katalogu. Złoto za opcję z menu pobiera silnik, a boty też wybierają z menu. `back = true` prowadzi jednostkę drogą od końca do początku. W pojedynku `cgf.win` i `cgf.lose` wymagają numeru drużyny, a `cgf.spawn` bez `team` stawia potwora drużyny 3.
 
 ## Bezpieczeństwo
 
@@ -67,5 +76,7 @@ dotnet run -c Release --project tools/sim -- script <folder> 40 7
 dotnet run -c Release --project tools/sim -- script <folder> 40 7 --idle --quiet
 dotnet run -c Release --project tools/sim -- script-safety
 ```
+
+Pojedynek składa się z `tools/maps/pojedynek.luau` i opcją `--versus`.
 
 Trzecia komenda gra bez ruchu graczy: dobra mapa kończy się wtedy przegraną. Czwarta próbuje wyjść z piaskownicy i zawiesić silnik.

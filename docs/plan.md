@@ -21,24 +21,22 @@ E0–E6 są oddane w cztery dni. Plan poniżej zostaje jako zapis kolejności i 
 
 ### Następne kroki, w tej kolejności
 
-Stan z 24 grudnia 2026, po wydaniu klienta 0.9.5. Wydany klient ma silnik skryptów, więc nowa gra ze skryptem nie wymaga już nowej wersji klienta.
+Stan z 24 grudnia 2026. Wydany klient 0.9.5 ma silnik skryptów, więc nowa gra ze skryptem nie wymaga nowej wersji klienta. Pierwsza gra z opisu, „Dwa Legiony”, powstała za 0,46 USD w 101 sekund. Obaj gracze bronili w niej jednego nexusa, bo silnik nie znał jeszcze pojedynku.
 
 | # | Krok | Co powstaje | Skąd wiemy, że gotowe | Czego potrzeba od właściciela |
 |---|------|-------------|------------------------|-------------------------------|
-| 1 | Pierwsza prawdziwa gra z opisu | Gra zrobiona na `/my-maps` prawdziwym modelem i rozegrana w kliencie, na komputerze i na telefonie | Znamy koszt, czas i błędy agenta | Jedna gra z opisu i kilka zdań wrażeń |
-| 2 | Agent gier, część 2 | Umiejętności `jednostki`, `ekran`, `wlasny-pomysl` i `teren` oraz drugi wzorzec gry: przetrwanie na arenie | Boty wygrywają wzorzec, bezczynni gracze go przegrywają, a wynik jest ten sam na każdym komputerze | Zgoda na podmianę agenta w AWS |
+| 1 | Pierwsza gra z opisu, rozegrana | „Dwa Legiony” na komputerze i na telefonie, najlepiej we dwoje | Znamy błędy, których nie widzą boty | Kilka zdań wrażeń i publikacja, jeśli gra jest dobra |
+| 2 | Klient 0.9.6: pojedynki | Gracze przeciw graczom w mapach ze skryptem, wzorzec dla agenta, Mapy graczy w menu głównym | Obie strony mają równe szanse w meczach botów, a dwa klienty liczą ten sam mecz | Zgoda na wydanie, potem na podmianę agenta w AWS |
 | 3 | Pomiar agenta | Zestaw 10 opisów z `docs/umiejetnosci-agenta.md` | Mapa przechodzi próbę w 9 z 10 przypadków, znamy cenę jednej gry | Zgoda na koszt: najwyżej 3 USD na wiadomość |
 | 4 | Modele z Tripo w grach | Szkielet i animacje dla modeli z generatora, żeby agent mógł ich użyć | Nowa postać chodzi i walczy w meczu | MFA i klucz Tripo w `/admin` |
 | 5 | Kredyty i Stripe | Doładowanie, zwrot za nieudany model, historia | Kwoty zgadzają się co do kredytu w trybie testowym Stripe | Konto Stripe dla fabryki, regulamin, dane sprzedawcy, VAT |
 | 6 | Mapy i modele dla wszystkich | Zgłoszenia, zdejmowanie map, limity, potem włączenie dla graczy | Obca osoba robi grę, a inna w nią gra | Decyzja o otwarciu |
 | 7 | Fortiba, krok 1 | Serwer świata, kawałek mapy, chodzenie i czat | Dwie osoby chodzą razem przez internet | Odpowiedzi na pytania z planu długoterminowego |
 
-Kroki 1 i 2 mogą iść obok siebie. Krok 2 nie używa płatnego modelu.
+Kroki 1 i 2 mogą iść obok siebie. Krok 2 nie używa płatnego modelu. Najpierw wychodzi klient, dopiero potem agent, bo nowe mapy wymagają 0.9.6.
 
 Drobne, przy okazji następnych wydań:
 
-- Serwer meczu: limit 3 minut przerw na gracza jest w kodzie, ale serwer trzeba podmienić przez `infra/aws/provision-match.py`. To przerywa trwające mecze, więc robimy to, gdy nikt nie gra.
-- Pokój mapy ze skryptem pokazuje „VS” i dwie drużyny, dopóki mapa się nie pobierze. Potem poprawnie „Razem”.
 - Nieudane pobranie pliku pokazuje graczowi techniczny napis o „schema 2”, choć klient sam próbuje ponownie.
 - Mecz na dwóch prawdziwych komputerach i na prawdziwym telefonie nadal czeka na test.
 
