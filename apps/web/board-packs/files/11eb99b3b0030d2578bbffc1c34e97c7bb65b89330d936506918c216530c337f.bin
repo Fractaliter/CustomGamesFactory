@@ -477,6 +477,11 @@ local function lay(sets)
 end
 
 local function bot(player)
+    -- Somebody may have left in the middle of the turn, with their tiles on the table.
+    if next(laid) or touched() then
+        undo(player)
+        offer(player)
+    end
     local mine = cgf.pieces(rack(player))
     local onTable = cgf.pieces("table")
     -- Now and then it does not think about the whole table, like a person who is tired.

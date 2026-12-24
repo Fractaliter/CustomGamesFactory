@@ -90,6 +90,13 @@ python infra/aws/provision-match.py --connect  API zaczyna dawać graczom bilety
 python infra/aws/provision-match.py --off      API przestaje, mecze wracają na lobby.wire
 ```
 
+Na tej samej maszynie działa serwer stołów do planszówek (`/table`, usługa `cgf-tables`, `infra/aws/provision-tables.py`). Jego opis jest w `docs/gry-planszowe.md` klienta. Nie zwiększa kosztu maszyny.
+
+```text
+CGF_CLIENT=<repozytorium klienta> python infra/aws/provision-tables.py --connect  nowy kod, API daje bilety do stołów
+python infra/aws/provision-tables.py --off                                        bez nowych stołów, trwające grają do końca
+```
+
 Push na `main` nie wgrywa kodu serwera. Wgranie nowego kodu kończy trwające mecze. Klucz biletów leży w Parameter Store (`/customgamesfactory/match-ticket-key`).
 
 Bilet jest w odpowiedzi pokoju jako `match: {url, ticket}`, tylko dla gracza, który siedzi w wystartowanym pokoju z przeciwnikiem. Obaj muszą mieć klienta 0.9.0 albo nowszego. Pokój ze starszym klientem gra przez `lobby.wire`.

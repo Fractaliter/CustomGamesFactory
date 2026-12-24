@@ -1,3 +1,5 @@
+const { boardOf } = require("./boards");
+
 const ACTIVE_MAP_IDS = new Set(["two-camps", "tower-defense", "rts", "moba", "rts-2v2", "moba-2v2", "tower-defense-2v2", "two-camps-2v2", "siege"]);
 
 function isInactiveMapId(id) {
@@ -31,7 +33,7 @@ function mapIsPlayable(item, sub) {
 
 function lobbyMapIsOffered(lobby) {
   if (!lobby || isTestMapId(lobby.mapId)) return false;
-  return isPlayerMapId(lobby.mapId) || !isInactiveMapId(lobby.mapId);
+  return isPlayerMapId(lobby.mapId) || Boolean(boardOf(lobby.mapId)) || !isInactiveMapId(lobby.mapId);
 }
 
 module.exports = {
