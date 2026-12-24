@@ -12,9 +12,12 @@ const { KEY_SK, LOCK_SK, STEP_MS, deletePrefix, draftPrefix, mapSk, owner } = re
 
 const RUN_MS = 14 * 60 * 1000;
 
+// packs: the folder with the packs that maps are made from.
 // command: how to start cgf-sim, for example ["dotnet", "cgf-sim.dll"]. The key goes only into the environment of that process.
-function runSim(command, template, folder, item, key, extraEnv) {
-  const args = [...command.slice(1), "talk", folder, "--step", "--template", template, "--difficulty", item.difficulty, "--model", item.model];
+function runSim(command, packs, folder, item, key, extraEnv) {
+  // A game with its own rules has another agent, but the same talk and the same steps.
+  const work = item.kind === "script" ? ["game", folder, "--packs", packs] : ["talk", folder, "--template", path.join(packs, "tower-defense")];
+  const args = [...command.slice(1), ...work, "--step", "--difficulty", item.difficulty, "--model", item.model];
   if (item.pending) args.push("--say", item.pending);
   // The simulation has no business with AWS, so it does not get the access of this function.
   // LD_LIBRARY_PATH of the Node runtime leads to a trimmed libssl, with which .NET does not start.
@@ -131,6 +134,7 @@ async function handleJob(job, deps) {
     item.status = talk.status;
     item.error = talk.error;
     item.version = talk.version;
+    item.asking = Boolean(talk.waiting && talk.waiting.length);
     item.name = talk.name;
     item.attempt = talk.attempt;
     item.attempts = talk.attempts;

@@ -24,6 +24,18 @@ node tools/local-agent/server.js
 
 Potem `http://localhost:8090/my-maps`. Pierwsza wersja ma udawany model i nic nie kosztuje, wystarczy klucz w stylu `sk-ant-test-test-test-test-test`. Druga pyta prawdziwy model na podanym kluczu. Logowanie jest udawane: konta alicja i bartek. Mapy zostają w `tools/local-agent/data*`, klucz znika z końcem programu.
 
+## Gry z własnymi zasadami
+
+Administrator wybiera na `/my-maps` rodzaj „Gra z własnymi zasadami”. Droga jest ta sama: szkic, test w kliencie, publikacja. Różnice:
+
+- Pracuje inny agent: `cgf-sim game`. Pyta gracza, których jednostek z półki użyć, i czeka na odpowiedź. Dopiero potem pisze jednostki i skrypt.
+- Boty grają trzy mecze, a czwarty jest bez ruchu graczy. Bezczynni gracze muszą przegrać.
+- Jedna wiadomość to najwyżej 3 USD, 40 zapytań do modelu i 5 prób mapy.
+- `POST /api/my-maps` przyjmuje `kind: "script"` tylko od grupy `admin`, także po otwarciu map dla wszystkich.
+- Mapę testową otwiera klient z silnikiem skryptów. Obecnie wydany klient 0.9.4 go nie ma.
+
+Skrypt: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.md`.
+
 ## Koszt i czas
 
 Każda mapa pokazuje koszt i czas generacji: osobno dla każdej wersji i łącznie dla całej rozmowy. Liczą się też nieudane próby, bo gracz za nie płaci. Suma obejmuje również odpowiedzi samym tekstem. Czas to praca agenta (model, składanie paczki, mecze bota), bez czekania na gracza i bez czekania w kolejce. Koszt pochodzi z cennika dostawcy i liczby tokenów, więc rachunek dostawcy może się trochę różnić.

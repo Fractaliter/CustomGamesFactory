@@ -74,6 +74,8 @@ Kształt serwera, który te dziury adresuje na tyle, na ile da się to zrobić b
 | 19 | Gracz podłącza agenta własnym kluczem API i sam płaci dostawcy. Klucz leży u nas zaszyfrowany, przypisany do konta, i nikt nie odczyta go przez stronę. Agent działa w naszej chmurze i robi mapę jako prywatny szkic z podglądem i dalszą rozmową. Autor testuje szkic w kliencie i publikuje, wtedy inni widzą mapę, pobierają paczkę i na niej grają. Zmiana z 23 grudnia 2026: zastępuje kilka darmowych generowań dziennie na nasz koszt. Projekt: `docs/mapy-graczy.md`. |
 | 20 | Fabryka zarabia na kredytach z przedpłatą: najpierw za modele 3D z opisu, potem za gry z opisu. Pierwszy krok to generator dla administratora na kluczu Tripo fabryki, z oficjalną półką. Zob. `docs/modele-3d.md`. |
 | 21 | Docelowo gotową mapę można wydzielić jako samodzielną grę: agent przygotowuje projekt z kodem do pobrania, Unity albo Unreal. To ostatni krok, po skryptach i grach z opisu. Zob. `docs/plan-dlugoterminowy.md`. |
+| 22 | Mapa może nieść własne zasady w pliku `script.luau`. Klient ma silnik Luau w piaskownicy, więc nowa mapa nie wymaga nowego klienta. Pobiera się po hashu w pokoju i zostaje na dysku. Pierwsza wersja robi mapy tylko dla administratora. Zob. `docs/skrypty-map.md` i `docs/umiejetnosci-agenta.md`. |
+| 23 | Postęp postaci zapisujemy w naszej chmurze, na koncie gracza, a zapis robi tylko serwer. Na tej podstawie powstanie Fortiba: własna gra MMORPG w stylu Tibii, z naszymi grafikami, jednym miastem i okolicznymi respawnami, na uniwersalnym serwerze, który potem dostosujemy agentem do innych gier. Prace nie zaczęły się. Zob. `docs/plan-dlugoterminowy.md`. |
 
 ## Funkcje
 

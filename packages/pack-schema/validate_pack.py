@@ -54,8 +54,8 @@ CATALOG_SHEETS = (
 )
 ATTACK_TYPES = {"Normalny", "Przebijający", "Oblężniczy", "Magiczny", "Chaos", "Bohater"}
 ARMOR_TYPES = {"Lekki", "Średni", "Ciężki", "Umocniony", "Bohater", "Nieopancerzony"}
-KNOWN_MODES = {"two-camps", "tower-defense", "rts", "moba", "siege"}
-KNOWN_WINS = {"eliminate-starts", "destroy-life", "survive-waves", "destroy-nexus", "survive-siege"}
+KNOWN_MODES = {"two-camps", "tower-defense", "rts", "moba", "siege", "script"}
+KNOWN_WINS = {"eliminate-starts", "destroy-life", "survive-waves", "destroy-nexus", "survive-siege", "script"}
 MOBA_VERBS = ["select", "move", "attack"]
 MOBA_ROLES = {"hero", "melee", "ranged", "summon", "tower", "nexus", "prop", "boss"}
 MOBA_SKILLS = {"line", "shield", "blink", "zone", "cone", "dash", "summon", "heal"}
@@ -67,6 +67,12 @@ MOBA_NUMBERS = (
 )
 # A siege has a list of waves in place of the waves of a lane.
 SIEGE_NUMBERS = tuple(field for field in MOBA_NUMBERS if field not in ("meleePerWave", "rangedPerWave", "growEveryWaves")) + ("breakMs", "shareGoldPercent")
+# A script decides who comes and when, so there is nothing about waves.
+SCRIPT_NUMBERS = tuple(field for field in SIEGE_NUMBERS if field not in ("firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs")) + ("scriptApi",)
+SCRIPT_FILE = "script.luau"
+SCRIPT_BYTES = 256 * 1024
+SCRIPT_API = 1
+SCRIPT_HEROES = ("aurelion", "noctis", "seraphine", "ignar")
 MOBA_POSITIVE = {"maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"}
 TILES = set("gfpwrm")
 WALK = set("gp")
@@ -152,6 +158,8 @@ def hashed_files(folder, manifest):
     names = ["map.json", "logic.json", "preview.png"]
     if schema >= 2:
         names.extend(["catalog.json", "paths.json"])
+    if manifest.get("mode") == "script":
+        names.append(SCRIPT_FILE)
     for name in names:
         path = folder / name
         if path.is_file():
@@ -174,7 +182,7 @@ def _scan_secrets(rel, data, errors):
             errors.append(f"{rel}: wygląda na klucz API albo sekret")
 
 
-def _check_allowed_files(schema, files, errors):
+def _check_allowed_files(schema, files, errors, mode=None):
     allowed_root = SCHEMA2_FILES if schema >= 2 else SCHEMA1_FILES
     for rel, data in files:
         suffix = Path(rel).suffix.lower()
@@ -185,7 +193,7 @@ def _check_allowed_files(schema, files, errors):
             continue
         if schema >= 2 and TEXTURE_RE.match(rel):
             continue
-        if MODEL_RE.match(rel):
+        if MODEL_RE.match(rel) or rel == SCRIPT_FILE and mode == "script":
             continue
         errors.append(f"niedozwolony plik {rel}")
         if schema >= 2 and rel.startswith("textures/") and not rel.endswith(".png"):
@@ -454,16 +462,52 @@ def _moba_list(value):
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
-def _check_siege(game_map, logic, by_id, spot, errors):
+def _check_script(game_map, logic, by_id, spot, file_map, errors):
+    """The script runs only in the closed engine of the client. Here it has to be plain text of a sensible size."""
+    _check_roads(game_map, 0, spot, errors)
+    points = _moba_list(game_map.get("points"))
+    names = {str(point.get("id")) for point in points}
+    if len(points) > 64 or len(names) != len(points) or any(not ID_RE.match(name) for name in names):
+        errors.append("map.points: najwyżej 64 punkty, każdy z innym id")
+    for point in points:
+        spot(point, "map.points")
+    data = file_map.get(SCRIPT_FILE)
+    if logic.get("script") != SCRIPT_FILE or data is None:
+        errors.append(f"mode script wymaga pliku {SCRIPT_FILE}")
+    else:
+        if not 1 <= len(data) <= SCRIPT_BYTES:
+            errors.append(f"{SCRIPT_FILE} musi mieć od 1 bajta do 256 KB")
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            errors.append(f"{SCRIPT_FILE} musi być tekstem UTF-8")
+        else:
+            if any(letter < " " and letter not in "\n\t" for letter in text):
+                errors.append(f"{SCRIPT_FILE} musi być zwykłym tekstem z końcami linii LF")
+            if SECRET_RE.search(text):
+                errors.append(f"{SCRIPT_FILE}: wygląda na klucz API albo sekret")
+    if not _is_int(logic.get("scriptApi")) or not 1 <= logic["scriptApi"] <= SCRIPT_API:
+        errors.append("logic.scriptApi: nieznana wersja funkcji skryptu")
+    for uid in SCRIPT_HEROES:
+        if by_id.get(uid, {}).get("role") != "hero":
+            errors.append(f"mode script wymaga bohatera {uid}")
+
+
+def _check_roads(game_map, least, spot, errors):
     roads = _moba_list(game_map.get("roads"))
-    if not 1 <= len(roads) <= 8:
-        errors.append("map.roads musi mieć od 1 do 8 dróg")
+    if not least <= len(roads) <= 8:
+        errors.append(f"map.roads musi mieć od {least} do 8 dróg")
     for road in roads:
         points = _moba_list(road.get("points"))
         if not ID_RE.match(str(road.get("id"))) or len(points) < 2:
             errors.append("map.roads: droga wymaga id i co najmniej dwóch punktów")
         for point in points:
             spot(point, "map.roads")
+    return roads
+
+
+def _check_siege(game_map, logic, by_id, spot, errors):
+    roads = _check_roads(game_map, 1, spot, errors)
     waves = _moba_list(logic.get("waves"))
     if not 1 <= len(waves) <= 60:
         errors.append("logic.waves musi mieć od 1 do 60 fal")
@@ -482,16 +526,18 @@ def _check_siege(game_map, logic, by_id, spot, errors):
 def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
     """A MOBA pack keeps heroes, skills, and items in its own fields, so it has its own checks.
     A siege is the same with one team, one nexus, and roads and waves in place of the lane."""
-    siege = mode == "siege"
-    numbers = SIEGE_NUMBERS if siege else MOBA_NUMBERS
+    script = mode == "script"
+    # One team against what comes by the roads.
+    siege = mode == "siege" or script
+    numbers = SCRIPT_NUMBERS if script else SIEGE_NUMBERS if siege else MOBA_NUMBERS
     if game_map.get("schema") != 2 or logic.get("schema") != 2 or catalog.get("schema") != 2:
         errors.append(f"mode {mode} wymaga schema 2 w map, logic i catalog")
     if not isinstance(paths, dict) or not isinstance(paths.get("paths"), list):
         errors.append("paths.json musi mieć listę paths")
     for label, data, known in (
-        ("map", game_map, {"schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "roads" if siege else "lane", "props", "ground", "groundColumns", "groundParts"}),
+        ("map", game_map, {"schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "roads" if siege else "lane", *(("points",) if script else ()), "props", "ground", "groundColumns", "groundParts"}),
         ("catalog", catalog, {"schema", "id", "displayName", "units", "buildings", "decorations"}),
-        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *(("waves",) if siege else ()), *numbers}),
+        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *(("script",) if script else ("waves",) if siege else ()), *numbers}),
     ):
         extra = set(data) - known
         if extra:
@@ -537,7 +583,7 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
     heroes = [item for item in by_id.values() if item.get("role") == "hero"]
     minions = sum(item.get("role") in ("melee", "ranged") for item in by_id.values())
     if len(heroes) < 2 or (minions == 0 if siege else minions != 4):
-        errors.append("mode siege wymaga dwóch bohaterów i atakujących" if siege else "mode moba wymaga dwóch bohaterów i czterech rodzajów stworów")
+        errors.append(f"mode {mode} wymaga dwóch bohaterów i atakujących" if siege else "mode moba wymaga dwóch bohaterów i czterech rodzajów stworów")
     for boss in (item for item in by_id.values() if item.get("role") == "boss"):
         for skill in _moba_list(boss.get("skills")):
             if skill.get("kind") not in MOBA_SKILLS:
@@ -578,7 +624,7 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
     starts = _moba_list(game_map.get("starts"))
     if siege:
         if not 1 <= len(starts) <= 8 or any(start.get("team") != 1 for start in starts):
-            errors.append("mode siege wymaga od 1 do 8 startów jednej drużyny")
+            errors.append(f"mode {mode} wymaga od 1 do 8 startów jednej drużyny")
     elif not _even_teams(starts):
         errors.append("mode moba wymaga tylu samo startów dla drużyny 1 i 2")
     structures = _moba_list(game_map.get("structures"))
@@ -587,8 +633,10 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
         if by_id.get(place.get("id"), {}).get("role") not in ("tower", "nexus") or place.get("team") not in (1, 2):
             errors.append(f"map.structures: zły budynek {place.get('id')}")
     if siege and any(place.get("team") != 1 for place in structures):
-        errors.append("map.structures: w siege wszystkie budynki są drużyny 1")
-    for team in (1,) if siege else (1, 2):
+        errors.append(f"map.structures: w {mode} wszystkie budynki są drużyny 1")
+    if script and sum(by_id.get(place.get("id"), {}).get("role") == "nexus" for place in structures) > 1:
+        errors.append("mode script pozwala na jeden nexus")
+    for team in () if script else (1,) if siege else (1, 2):
         roles = [by_id.get(place.get("id"), {}).get("role") for place in structures if place.get("team") == team]
         if roles.count("nexus") != 1 or roles[-1] != "nexus" or "tower" not in roles:
             errors.append(f"drużyna {team} wymaga wież i jednego nexusa na końcu listy")
@@ -597,7 +645,9 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
         errors.append("map.lane wymaga co najmniej dwóch punktów")
     for point in lane:
         spot(point, "map.lane")
-    if siege:
+    if script:
+        _check_script(game_map, logic, by_id, spot, file_map, errors)
+    elif siege:
         _check_siege(game_map, logic, by_id, spot, errors)
     props = _moba_list(game_map.get("props"))
     if len(props) > 400:
@@ -613,7 +663,7 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
     for texture in [game_map.get("ground"), *parts]:
         picture(texture, "map.ground")
 
-    if logic.get("mode") != mode or logic.get("win") != ("survive-siege" if siege else "destroy-nexus") or logic.get("verbs") != MOBA_VERBS:
+    if logic.get("mode") != mode or logic.get("win") != ("script" if script else "survive-siege" if siege else "destroy-nexus") or logic.get("verbs") != MOBA_VERBS:
         errors.append(f"logic {mode} musi mieć znany tryb, warunek wygranej i czasowniki")
     for field in numbers:
         _check_number(logic.get(field), 1 if field in MOBA_POSITIVE else 0, 1000000, f"logic.{field}", errors, integer=True)
@@ -638,7 +688,7 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
         errors.append("paczka schema 2 wymaga paths.json")
     if catalog is None:
         return
-    if manifest.get("mode") in ("moba", "siege"):
+    if manifest.get("mode") in ("moba", "siege", "script"):
         _check_moba(manifest["mode"], game_map, logic, catalog, paths, file_map, errors)
         return
     if game_map.get("schema") != 2:
@@ -1122,7 +1172,7 @@ def validate_folder(folder, check_hash=True):
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise PackError([f"nieczytelny JSON: {error}"]) from error
     schema = _check_manifest(manifest, errors)
-    _check_allowed_files(schema, files, errors)
+    _check_allowed_files(schema, files, errors, manifest.get("mode"))
     _check_map_common(game_map, manifest, errors)
     catalog = None
     paths = None

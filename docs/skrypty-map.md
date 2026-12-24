@@ -1,0 +1,71 @@
+# Mapy z własnymi zasadami
+
+Mapa może mieć własne zasady w pliku `script.luau`. Nowa mapa to nowa paczka, bez nowej wersji klienta. Klient pobiera ją po hashu po wejściu do pokoju i zostawia na dysku, więc następnym razem startuje od razu.
+
+Jedna zmiana klienta jest potrzebna: wersja z silnikiem skryptów. Starszy klient powie, że wymaga aktualizacji albo że nie zna trybu.
+
+## Podział pracy
+
+| Silnik (C#) | Skrypt (Luau) |
+|-------------|---------------|
+| Ruch, drogi, walka, umiejętności, złoto i doświadczenie za pokonanych | Kto i kiedy przychodzi |
+| Bohaterowie, przedmioty, odradzanie | Co można kupić z menu i co to daje |
+| Obraz, dźwięk, panel | Cel, komunikaty, linie z wynikiem |
+| Boty | Kto wygrywa i kiedy |
+
+Pierwsza wersja: 2 albo 4 graczy w jednej drużynie, czterech bohaterów gry (Aurelion, Noctis, Seraphine, Ignar) i jednostki z paczki.
+
+## Paczka
+
+Jak w Oblężeniu, z różnicami: `mode` i `win` to `script`, w `logic.json` są `script: "script.luau"` i `scriptApi: 1`, a nie ma fal. Mapa może mieć `roads` (0–8), `points` (nazwane miejsca) i najwyżej jeden nexus. Utrata nexusa kończy mecz przegraną.
+
+## Funkcje
+
+Odległości i miejsca są w kafelkach, czas w milisekundach, gracze i drogi liczą się od 1. Jednostka to numer.
+
+| Grupa | Funkcje |
+|-------|---------|
+| Zdarzenia | `cgf.on("start")`, `"unit_died"` (jednostka, typ, drużyna, gracz), `"building_lost"` (tak samo), `"hero_died"` (gracz, kto), `"hero_respawned"` (gracz), `"choice"` (gracz, menu, opcja), `"road_end"` (jednostka, droga) |
+| Czas | `cgf.after(ms, f)`, `cgf.every(ms, f)`, `cgf.cancel(id)`, `cgf.now()` |
+| Jednostki | `cgf.spawn(typ, {team, road \| x, y, count, hp, damage, stance})` zwraca listę, `cgf.unit(id)`, `cgf.units({team, type, role, x, y, range})`, `cgf.alive`, `cgf.kill`, `cgf.remove`, `cgf.damage`, `cgf.heal`, `cgf.stun`, `cgf.teleport`, `cgf.order(id, "move" \| "march" \| "hold" \| "normal", x, y)`, `cgf.set(id, "damage" \| "armor" \| "speed" \| "max_hp", liczba)` |
+| Gracze | `cgf.players()`, `cgf.hero(gracz)`, `cgf.human`, `cgf.gold`, `cgf.add_gold`, `cgf.add_xp`, `cgf.level`, `cgf.bot_goal(gracz, x, y)` |
+| Mapa | `cgf.point(nazwa)` daje x, y, `cgf.roads()` |
+| Ekran | `cgf.message(tekst, gracz?)`, `cgf.goal(tekst)`, `cgf.line(id, tekst)`, `cgf.menu(gracz, {id, title, options = {{id, text, cost}}, keep})`, `cgf.close_menu(gracz)` |
+| Koniec i przypadek | `cgf.win()`, `cgf.lose()`, `cgf.random(od, do)` |
+
+`hp` i `damage` w `spawn` to procent wartości z katalogu. Złoto za opcję z menu pobiera silnik, a boty też wybierają z menu.
+
+## Bezpieczeństwo
+
+Skrypt innego gracza działa na naszych komputerach, więc:
+
+- nie ma plików, sieci, zegara, procesów ani danych konta; dostaje tylko tabelę `cgf`, podstawowe funkcje tekstu, tablic, bitów i prostej matematyki,
+- paczka niesie sam tekst skryptu, najwyżej 256 KB; skompilowany kod jest odrzucany,
+- ma limit 200 000 kroków na jeden takt meczu i 32 MB pamięci, a na mapie może być 400 jednostek,
+- błąd albo przekroczenie limitu kończy mecz u wszystkich tak samo, z numerem linii.
+
+Limit pamięci może wypaść na telefonie w innym kroku niż na komputerze. Sprawdziliśmy to na emulatorze Androida, reszta wyników była identyczna. Dlatego agent odrzuca mapy, które zajmują ponad 16 MB.
+
+Liczymy kroki, nie czas, więc wolny telefon i szybki komputer przerwą skrypt w tym samym miejscu.
+
+## Ten sam mecz u wszystkich
+
+- Nie ma `math.random`, sinusów ani logarytmów: ich wynik zależy od systemu. Potęgi liczymy mnożeniem.
+- Skrypt nie zobaczy adresu w pamięci, bo `tostring` tabeli daje samo słowo `table`.
+- Suma kontrolna meczu obejmuje liczbę kroków skryptu i każde jego polecenie.
+- Zostaje jedna pułapka: `for k in tabela`, gdy kluczem jest inna tabela albo funkcja. Kolejność może się różnić. Kluczem powinien być numer albo tekst.
+
+## Silnik
+
+Oficjalny Luau 0.751 z małą nakładką w C++: `tools/luau` w repo klienta. `python tools/luau/build.py` buduje biblioteki dla Windows, Linuksa i Androida z jednego, sprawdzonego commitu.
+
+## Próba mapy bez Unity
+
+```text
+python tools/make-script-pack.py <paczka Oblężenia> tools/maps/legion.luau <folder> --id legion --name "Legion Świtu"
+dotnet run -c Release --project tools/sim -- script <folder> 40 7
+dotnet run -c Release --project tools/sim -- script <folder> 40 7 --idle --quiet
+dotnet run -c Release --project tools/sim -- script-safety
+```
+
+Trzecia komenda gra bez ruchu graczy: dobra mapa kończy się wtedy przegraną. Czwarta próbuje wyjść z piaskownicy i zawiesić silnik.

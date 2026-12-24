@@ -128,10 +128,18 @@ def build(work):
     shutil.copy(ROOT / "apps/api/package-lock.json", work)
     subprocess.run(["npm.cmd" if os.name == "nt" else "npm", "ci", "--omit=dev", "--silent"], cwd=work, check=True)
     files = {"index.js": ROOT / "apps/agent/index.js", "worker.js": ROOT / "apps/agent/worker.js", "api/my-maps.js": ROOT / "apps/api/my-maps.js"}
-    for folder, target in ((client / "Assets/StreamingAssets/Packs/tower-defense", "tower-defense"), (work / "node_modules", "node_modules")):
+    packs = client / "Assets/StreamingAssets/Packs"
+    # The engine of map scripts lies next to the program.
+    files["libcgf_luau.so"] = client / "Assets/Plugins/CgfLuau/Linux/libcgf_luau.so"
+    for folder, target in ((packs / "tower-defense", "packs/tower-defense"), (packs / "siege", "packs/siege"), (work / "node_modules", "node_modules")):
         for path in folder.rglob("*"):
             if path.is_file() and path.suffix != ".meta":
                 files[f"{target}/{path.relative_to(folder).as_posix()}"] = path
+    # Of the MOBA only the models that the siege does not have.
+    files["packs/moba/catalog.json"] = packs / "moba/catalog.json"
+    for path in (packs / "moba/models").glob("*.glb"):
+        if not (packs / "siege/models" / path.name).exists():
+            files[f"packs/moba/models/{path.name}"] = path
     package = work / "agent.zip"
     with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, path in files.items():
@@ -149,6 +157,17 @@ def build(work):
 
 
 def ensure_function(role_arn, package):
+    # Lambda takes at most 50 MB in a request, and the models of the games make the package larger. It goes through a private bucket for a moment.
+    code = "deploy/agent.zip"
+    print("sending the package")
+    aws("s3api", "put-object", "--bucket", UPLOADS, "--key", code, "--body", str(package))
+    try:
+        put_function(role_arn, ["--s3-bucket", UPLOADS, "--s3-key", code])
+    finally:
+        aws("s3api", "delete-object", "--bucket", UPLOADS, "--key", code)
+
+
+def put_function(role_arn, code):
     env = json.dumps({"Variables": {"TABLE_NAME": LOBBY, "UPLOADS_BUCKET": UPLOADS, "AGENT_QUEUE_URL": QUEUE_URL}})
     group = "/aws/lambda/" + NAME
     aws("logs", "create-log-group", "--log-group-name", group, missing="ResourceAlreadyExists")
@@ -156,10 +175,10 @@ def ensure_function(role_arn, package):
     # 1769 MB is one whole processor, which the bot matches need.
     settings = ["--role", role_arn, "--handler", "index.handler", "--runtime", "nodejs22.x", "--timeout", str(TIMEOUT), "--memory-size", "1769", "--environment", env]
     if aws("lambda", "get-function", "--function-name", NAME, missing="ResourceNotFoundException") is None:
-        aws("lambda", "create-function", "--function-name", NAME, "--zip-file", f"fileb://{package}", *settings, "--tags", "project=customgamesfactory")
+        aws("lambda", "create-function", "--function-name", NAME, "--code", f"S3Bucket={code[1]},S3Key={code[3]}", *settings, "--tags", "project=customgamesfactory")
         aws("lambda", "wait", "function-active", "--function-name", NAME)
     else:
-        aws("lambda", "update-function-code", "--function-name", NAME, "--zip-file", f"fileb://{package}")
+        aws("lambda", "update-function-code", "--function-name", NAME, *code)
         aws("lambda", "wait", "function-updated", "--function-name", NAME)
         aws("lambda", "update-function-configuration", "--function-name", NAME, *settings)
         aws("lambda", "wait", "function-updated", "--function-name", NAME)

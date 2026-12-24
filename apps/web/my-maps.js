@@ -2,6 +2,12 @@
   const POLL_MS = 2500;
   const DIFFICULTY = { easy: "Łatwa", medium: "Średnia", hard: "Trudna" };
   const MODEL = { "claude-opus-5-6": "Opus 5.6, dokładniejszy", "claude-sonnet-5-6": "Sonnet 5.6, tańszy" };
+  const KIND = { td: "Tower Defense", script: "Gra z własnymi zasadami" };
+  const ROLE = { melee: "wręcz", ranged: "strzelec", boss: "wódz", tower: "wieża" };
+  const EXAMPLE = {
+    td: "Na przykład: bagno pełne pająków, dużo wody, na końcu wielka pajęcza królowa",
+    script: "Na przykład: moja wersja Legion TD, w której stawiamy strażników, a co trzy fale przychodzi wódz",
+  };
   const STATUS = { working: "Agent pracuje", ready: "Szkic", error: "Zatrzymane" };
   const WHO = { player: "Ty", agent: "Agent", bot: "Bot", map: "Nowa wersja", problem: "Problem" };
   const TILE = { g: "#3e6e34", p: "#c4a36a", f: "#1c4020", w: "#244878" };
@@ -57,6 +63,7 @@
   };
   const bill = (from) => (from.seconds ? "koszt " + money(from.usd) + " · czas " + time(from.seconds) : "");
   const mapUrl = (id, rest) => "/my-maps/" + encodeURIComponent(id) + (rest || "");
+  const state = (map) => (map.asking && map.status === "ready" ? "Agent czeka na twoją odpowiedź" : STATUS[map.status]);
   const title = (map) => map.name || map.description;
 
   function renderGate(root) {
@@ -123,19 +130,19 @@
     const card = el("a", "resources-card");
     card.href = mapUrl(map.id);
     card.append(el("strong", "", title(map)));
-    card.append(el("span", map.status === "error" ? "error" : "muted", STATUS[map.status] + (map.version ? " · wersja " + map.version : "")));
-    card.append(el("span", "muted", DIFFICULTY[map.difficulty] + (map.seconds ? " · " + bill(map) : "")));
+    card.append(el("span", map.status === "error" ? "error" : "muted", state(map) + (map.version ? " · wersja " + map.version : "")));
+    card.append(el("span", "muted", (map.kind === "script" ? KIND.script + " · " : "") + DIFFICULTY[map.difficulty] + (map.seconds ? " · " + bill(map) : "")));
     return card;
   }
 
-  async function renderList(root) {
+  async function renderList(root, user) {
     const wrap = el("div", "my-maps");
     wrap.append(el("h1", "", "Moje mapy"), el("p", "muted", "Wczytuję…"));
     root.append(wrap);
     const [{ key }, { maps }] = await Promise.all([window.CGFApp.api("/agent/key"), window.CGFApp.api("/my-maps")]);
 
     const form = el("form", "plate my-maps-new");
-    const text = writing("Na przykład: bagno pełne pająków, dużo wody, na końcu wielka pajęcza królowa", 4);
+    const text = writing(EXAMPLE.td, 4);
     const difficulty = select(DIFFICULTY);
     difficulty.value = "medium";
     const model = select(MODEL);
@@ -144,16 +151,25 @@
     submit.disabled = !key.set;
     const status = el("p", "error");
     status.setAttribute("role", "alert");
-    form.append(el("h2", "", "Nowa mapa Tower Defense"), field("map-text", "Opisz mapę", text));
+    form.append(el("h2", "", "Nowa mapa"), field("map-text", "Opisz mapę", text));
     const choices = el("div", "my-maps-row");
+    const kind = select(KIND);
+    const price = el("p", "muted", "Gra z własnymi zasadami to więcej pracy niż mapa Tower Defense. Agent zatrzymuje się po 3 USD na jedną wiadomość i pyta, czy pracować dalej.");
+    price.hidden = true;
+    kind.addEventListener("change", () => {
+      text.placeholder = EXAMPLE[kind.value];
+      price.hidden = kind.value !== "script";
+    });
+    // The server checks it too.
+    if (user.groups && user.groups.includes("admin")) choices.append(field("map-kind", "Rodzaj", kind));
     choices.append(field("map-difficulty", "Trudność", difficulty), field("map-model", "Model", model), submit);
-    form.append(choices, status);
+    form.append(choices, price, status);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       submit.disabled = true;
       status.textContent = "";
       try {
-        const answer = await window.CGFApp.api("/my-maps", { method: "POST", body: { text: text.value, difficulty: difficulty.value, model: model.value } });
+        const answer = await window.CGFApp.api("/my-maps", { method: "POST", body: { text: text.value, kind: kind.value, difficulty: difficulty.value, model: model.value } });
         window.location.assign(mapUrl(answer.map.id));
       } catch (error) {
         status.textContent = error.message;
@@ -210,7 +226,55 @@
     return scroll;
   }
 
+  function drawGame(canvas, shown) {
+    const { rows, roads, points, buildings, starts } = shown.field;
+    const size = 10;
+    canvas.width = rows[0].length * size;
+    canvas.height = rows.length * size;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Mapa gry " + shown.name);
+    const ctx = canvas.getContext("2d");
+    rows.forEach((row, y) => [...row].forEach((tile, x) => {
+      ctx.fillStyle = TILE[tile] || TILE.g;
+      ctx.fillRect(x * size, y * size, size, size);
+    }));
+    ctx.strokeStyle = "rgba(255, 236, 200, 0.75)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 6]);
+    roads.forEach((road) => {
+      ctx.beginPath();
+      road.forEach((point, index) => ctx[index ? "lineTo" : "moveTo"](point.x * size, point.y * size));
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    const dots = (list, color, wide) => list.forEach((point) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(point.x * size, point.y * size, wide, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    dots(buildings, "#7ec8ff", 9);
+    dots(points, "#f07830", 5);
+    dots(starts, "#ffffff", 4);
+  }
+
+  function previewGame(shown) {
+    const canvas = el("canvas", "my-maps-canvas");
+    drawGame(canvas, shown);
+    const rules = el("details");
+    const code = el("pre", "my-maps-scroll", shown.script);
+    rules.append(el("summary", "", "Skrypt zasad"), code);
+    return [
+      canvas,
+      el("p", "muted", "Niebieskie koła to budynki graczy, białe to start, pomarańczowe to miejsca używane przez skrypt, linie to drogi wrogów."),
+      el("p", "", "Gracze: " + shown.players + " · złoto na start: " + shown.gold),
+      table("Jednostki", ["Nazwa", "Rodzaj", "Życie", "Obrażenia", "Zasięg"], shown.units.map((unit) => [unit.name, ROLE[unit.role] || unit.role, unit.hp, unit.damage + " co " + String(unit.attackMs / 1000).replace(".", ",") + " s", String(unit.range).replace(".", ",")])),
+      rules,
+    ];
+  }
+
   function previewParts(shown) {
+    if (shown.kind === "script") return previewGame(shown);
     const canvas = el("canvas", "my-maps-canvas");
     drawField(canvas, shown);
     const names = {};
@@ -275,7 +339,7 @@
         const { map, log: lines } = await window.CGFApp.api(mapUrl(id));
         working = map.status === "working";
         heading.textContent = title(map);
-        facts.textContent = STATUS[map.status] + (map.version ? " · wersja " + map.version : "") + " · trudność na start: " + DIFFICULTY[map.difficulty].toLowerCase() + (map.seconds ? " · razem " + bill(map) : "");
+        facts.textContent = state(map) + (map.version ? " · wersja " + map.version : "") + " · trudność na start: " + DIFFICULTY[map.difficulty].toLowerCase() + (map.seconds ? " · razem " + bill(map) : "");
         progress.textContent = working ? "Agent pracuje, próba " + Math.min(map.attempt + 1, map.attempts || 5) + " z najwyżej " + (map.attempts || 5) + ". Jedna trwa od pół minuty do kilku minut. Możesz zamknąć stronę." : "";
         send.disabled = working;
         remove.disabled = working;
@@ -340,7 +404,7 @@
     }
     try {
       if (id) await renderMap(root, decodeURIComponent(id), visit);
-      else await renderList(root);
+      else await renderList(root, user);
     } catch (error) {
       root.append(el("p", "error", error.message));
     }

@@ -63,6 +63,9 @@ describe("lobby create and race rules", () => {
     assert.equal(raceAllowed("moba", "Anioły"), false);
     assert.equal(raceAllowed("moba", "Ignar"), false);
     ["Aurelion", "Noctis", "Seraphine", "Ignar", "ignar"].forEach((hero) => assert.equal(raceAllowed("siege", hero), true, hero));
+    // A player map can have heroes too, but nothing outside the known names.
+    assert.equal(raceAllowed("m-abc", "Ignar"), true);
+    assert.equal(raceAllowed("m-abc", "<b>"), false);
     assert.equal(raceAllowed("rts", "Noctis"), false);
     assert.equal(raceAllowed("two-camps", "Aurelion"), false);
   });

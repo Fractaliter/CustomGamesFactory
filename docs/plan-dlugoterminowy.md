@@ -66,7 +66,54 @@ Projekt kroków A–C: `docs/modele-3d.md`. Krok D wymaga skryptów z etapu 2, a
 
 **Krok F, założenia:** eksport jest przewidywalny, gdy zasady gry są w danych i skrypcie, a nie w kliencie. Eksport do Unity to szablon projektu z naszym silnikiem gry i paczką mapy. Do Unreal wymaga drugiego klienta, więc czeka na etap 3. Przed startem trzeba ustalić licencję na nasz kod w pobranym projekcie, prawa do użytych modeli innych graczy oraz to, czy projekt ma multiplayer bez naszych serwerów.
 
-**Baza skryptów, propozycja do potwierdzenia:** zacząć od silnika Oblężenia zamiast Tower Defense. Liczy na liczbach całkowitych, więc łatwiej o zgodny mecz na dwóch komputerach.
+**Baza skryptów:** silnik Oblężenia zamiast Tower Defense. Liczy na liczbach całkowitych, więc łatwiej o zgodny mecz na dwóch komputerach. Pierwsza wersja: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.md`.
+
+## Fortiba: nasza gra MMORPG
+
+Kierunek właściciela z 23 grudnia 2026. Zapisany plan, prace jeszcze się nie zaczęły.
+
+Fortiba to gra w stylu Tibii: świat z góry, prosta grafika, chodzenie po kafelkach, potwory, łupy i rozwój postaci. Grafiki, nazwy, mapa i teksty są nasze. Na start jest jedna duża mapa z jednym miastem i respawnami potworów w okolicy. Mapę rozwijamy potem agentem.
+
+Powstają przy tym dwie rzeczy, które przydadzą się innym grom: **zapis postaci w chmurze** i **uniwersalny serwer świata**.
+
+### Zapis postaci
+
+- Postęp trzymamy na koncie w naszej chmurze: poziom, umiejętności, ekwipunek, złoto, zadania, miejsce w świecie. Postać jest ta sama na komputerze i na telefonie.
+- Zapisuje tylko serwer. Klient nie przysyła poziomu ani złota, bo mógłby je zmyślić.
+- Zapis jest co pewien czas, przy wyjściu i od razu po ważnych zdarzeniach, takich jak handel. Przedmiot nie może się podwoić ani zniknąć po awarii.
+- Zapis ma wersję, żeby stara postać działała po zmianie gry.
+- Mechanizm jest wspólny: każda gra dostaje własne miejsce na postęp gracza. Mapy ze skryptem, które liczą mecz na komputerach graczy, nie mogą zapisywać niczego wartościowego, dopóki wyniku nie potwierdza serwer.
+
+### Uniwersalny serwer
+
+Obecny serwer meczu tylko przekazuje rozkazy, a mecz liczą klienci. Świat MMO działa bez przerwy i musi go liczyć serwer, więc to nowy program. Można w nim wykorzystać bilety z logowania i sposób połączenia z serwera meczu.
+
+| Część wspólna | Część gry (dane i skrypt) |
+|---------------|---------------------------|
+| Logowanie, połączenia, powrót po zerwaniu | Mapa, miasto, respawny |
+| Ruch po kafelkach i to, co gracz widzi w pobliżu | Potwory, przedmioty, czary |
+| Walka, przedmioty, łupy, czat, zapis | Zadania, postacie niezależne, liczby |
+| Limity, dziennik zdarzeń, kopie zapasowe | Zasady szczególne w Luau |
+
+Dzięki temu podziałowi agent dostosowuje serwer do innej gry przez dane i skrypt, bez zmiany kodu serwera. Kandydatem na język zasad jest Luau, bo silnik już mamy.
+
+### Kolejność
+
+| Krok | Co powstaje | Brama do następnego |
+|------|-------------|---------------------|
+| 1. Świat | Serwer, kawałek mapy, chodzenie, czat | Dwie osoby widzą się i chodzą razem przez internet |
+| 2. Postać | Walka, jeden potwór, łup, poziom, zapis w chmurze | Po restarcie serwera i zmianie urządzenia postać jest taka sama |
+| 3. Miasto | Miasto, sklepy, bank, kilka respawnów, śmierć i powrót | Kilka osób gra przez tydzień bez utraty postaci i bez podwojonych przedmiotów |
+| 4. Mapa z agentem | Agent dodaje okolice, respawny i zadania. Zmianę ogląda administrator, potem trafia ona do świata | Nowa okolica z opisu działa bez zmiany kodu |
+| 5. Druga gra | Inna gra na tym samym serwerze | Powstaje z danych i skryptu |
+
+### Do ustalenia przed startem
+
+- **Miejsce w kolejności etapów.** Etap 7 to MMORPG 3D po RPG. Fortiba jest prostsza i może iść osobno, wcześniej. Propozycja: zacząć po agencie gier dla administratora (krok D), bo agent będzie rozwijał jej mapę.
+- **Klient.** Propozycja: Unity z widokiem z góry i prostymi grafikami, żeby działał też na telefonie.
+- **Koszt.** Świat działa całą dobę, więc serwer jest stałym kosztem. Kwotę policzymy po kroku 1, na podstawie zużycia na gracza.
+- **Zasady PvP, utrata przedmiotów po śmierci i sposób zarabiania.** Od nich zależy ekonomia.
+- **Nazwa.** Fortiba brzmi podobnie do Tibii. Przed publicznym startem trzeba sprawdzić znaki towarowe. Z Tibii bierzemy tylko rodzaj gry, bez jej plików, nazw, mapy i tekstów.
 
 ## Etap 2. Skrypty i tryby graczy
 
