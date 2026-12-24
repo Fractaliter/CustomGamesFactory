@@ -8,7 +8,7 @@ const load = (name) => require(require.resolve(name, { paths: [__dirname, path.j
 const { GetObjectCommand, PutObjectCommand } = load("@aws-sdk/client-s3");
 const { DecryptCommand } = load("@aws-sdk/client-kms");
 const { GetCommand, PutCommand, DeleteCommand } = load("@aws-sdk/lib-dynamodb");
-const { KEY_SK, LOCK_SK, STEP_MS, deletePrefix, draftPrefix, mapSk, owner } = require("../api/my-maps");
+const { KEY_SK, LOCK_SK, PACKS_URL, STEP_MS, deletePrefix, draftPrefix, howSk, mapSk, owner } = require("../api/my-maps");
 
 const RUN_MS = 14 * 60 * 1000;
 
@@ -19,6 +19,15 @@ function runSim(command, packs, folder, item, key, extraEnv) {
   const work = item.kind === "script" ? ["game", folder, "--packs", packs] : ["talk", folder, "--template", path.join(packs, "tower-defense")];
   const args = [...command.slice(1), ...work, "--step", "--difficulty", item.difficulty, "--model", item.model];
   if (item.pending) args.push("--say", item.pending);
+  return runProgram(command, args, key, extraEnv);
+}
+
+// The instruction for players. The folder holds the pack, and how.json comes back in it.
+function runHow(command, folder, item, key, extraEnv) {
+  return runProgram(command, [...command.slice(1), "howto", folder, "--model", item.model, "--out", path.join(folder, "how.json")], key, extraEnv);
+}
+
+function runProgram(command, args, key, extraEnv) {
   // The simulation has no business with AWS, so it does not get the access of this function.
   // LD_LIBRARY_PATH of the Node runtime leads to a trimmed libssl, with which .NET does not start.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("AWS_") && name !== "LD_LIBRARY_PATH"));
@@ -43,8 +52,68 @@ function listFiles(folder, base) {
   });
 }
 
-// deps: ddb, table, bucket, s3, kms, queue(job), run(folder, item, key) -> { code, problem }, log(text)
+const RULES = ["manifest.json", "map.json", "catalog.json", "logic.json"];
+
+// Asks for the instruction of one pack. load(name) gives the bytes of its file. Returns { how, error, usd, seconds }.
+async function writeHow(deps, item, key, load) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "cgf-how-"));
+  try {
+    for (const name of RULES) fs.writeFileSync(path.join(folder, name), await load(name));
+    const script = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8")).script;
+    if (script) fs.writeFileSync(path.join(folder, path.basename(script)), await load(path.basename(script)));
+    const done = await deps.how(folder, item, key);
+    const file = path.join(folder, "how.json");
+    if (!fs.existsSync(file)) {
+      deps.log("how to play " + item.id + ": cgf-sim " + done.code + " " + done.problem.trim());
+      return { how: "", error: "Agent się zatrzymał.", usd: 0, seconds: 0 };
+    }
+    const saved = fs.readFileSync(file, "utf8");
+    if (saved.includes(key)) throw new Error("The key is in the instruction.");
+    return JSON.parse(saved);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function openKey(deps, sub, sealed) {
+  const opened = await deps.kms.send(new DecryptCommand({ CiphertextBlob: Buffer.from(sealed.cipher, "base64"), EncryptionContext: { sub } }));
+  return Buffer.from(opened.Plaintext).toString("utf8");
+}
+
+// The instruction of an official map. It waits in the admin's own record, because players may see it only after the admin has read it.
+async function handleHow(job, deps) {
+  const { ddb, table } = deps;
+  const pk = owner(job.sub);
+  const read = async (sk) => (await ddb.send(new GetCommand({ TableName: table, Key: { pk, sk }, ConsistentRead: true }))).Item;
+  const put = async (item, condition) => {
+    try {
+      await ddb.send(new PutCommand({ TableName: table, Item: item, ConditionExpression: condition, ExpressionAttributeValues: { ":step": job.step } }));
+      return true;
+    } catch (error) {
+      if (error.name === "ConditionalCheckFailedException") return false;
+      throw error;
+    }
+  };
+  const item = await read(howSk(job.how));
+  if (!item || item.status !== "working" || item.step !== job.step) return;
+  item.claimed = job.step;
+  if (!(await put(item, "step = :step AND (attribute_not_exists(claimed) OR claimed < :step)"))) return;
+  let made;
+  try {
+    const sealed = await read(KEY_SK);
+    made = sealed ? await writeHow(deps, item, await openKey(deps, job.sub, sealed), (name) => deps.pack(item.hash, name))
+      : { how: "", error: "Nie ma klucza API. Podaj go i ponów próbę." };
+  } catch (error) {
+    deps.log("how to play " + job.how + ": " + error.name);
+    made = { how: "", error: "Agent się zatrzymał. Ponów próbę." };
+  }
+  await put({ ...item, status: made.how ? "ready" : "error", how: made.how, error: made.error || "", usd: made.usd || 0, updatedAt: Date.now() }, "claimed = :step AND step = :step");
+}
+
+// deps: ddb, table, bucket, s3, kms, queue(job), run(folder, item, key) and how(folder, item, key) -> { code, problem },
+// pack(hash, name) -> bytes of a published pack, log(text)
 async function handleJob(job, deps) {
+  if (job.how) return handleHow(job, deps);
   const { ddb, table, bucket, s3 } = deps;
   const pk = owner(job.sub);
   const read = async (sk) => (await ddb.send(new GetCommand({ TableName: table, Key: { pk, sk }, ConsistentRead: true }))).Item;
@@ -102,11 +171,8 @@ async function handleJob(job, deps) {
       item.error = "Nie ma klucza API. Podaj go i ponów próbę.";
       return;
     }
-    const opened = await deps.kms.send(new DecryptCommand({
-      CiphertextBlob: Buffer.from(sealed.cipher, "base64"),
-      EncryptionContext: { sub: job.sub },
-    }));
-    const key = Buffer.from(opened.Plaintext).toString("utf8");
+    const key = await openKey(deps, job.sub, sealed);
+    if (item.writing) return instruction(key);
     const file = path.join(folder, "talk.json");
     if (item.saved) {
       const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: prefix + "talk.json" }));
@@ -138,10 +204,38 @@ async function handleJob(job, deps) {
     item.name = talk.name;
     item.attempt = talk.attempt;
     item.attempts = talk.attempts;
-    item.usd = talk.usage.usd;
-    item.seconds = talk.usage.seconds;
+    item.usd = talk.usage.usd + (item.howUsd || 0);
+    item.seconds = talk.usage.seconds + (item.howSeconds || 0);
     item.entries = talk.log.length;
+    // A version is ready only with its instruction. That is one more question, so it is one more step.
+    if (item.status === "ready" && item.version && !item.asking && item.howVersion !== item.version) {
+      item.status = "working";
+      item.writing = true;
+    }
+  }
+
+  async function instruction(key) {
+    const folderOf = prefix + "versions/" + item.version + "/";
+    const made = await writeHow(deps, item, key, async (name) => {
+      const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: folderOf + name }));
+      return Buffer.from(await object.Body.transformToByteArray());
+    });
+    // The player also pays for a try that failed.
+    item.howUsd = (item.howUsd || 0) + (made.usd || 0);
+    item.howSeconds = (item.howSeconds || 0) + (made.seconds || 0);
+    item.usd = (item.usd || 0) + (made.usd || 0);
+    item.seconds = (item.seconds || 0) + (made.seconds || 0);
+    if (!made.how) {
+      item.status = "error";
+      item.error = "Mapa jest gotowa, ale nie powstała instrukcja „Jak grać”. " + made.error + " Ponów próbę.";
+      return;
+    }
+    item.how = made.how;
+    item.howVersion = item.version;
+    item.status = "ready";
+    item.error = "";
+    delete item.writing;
   }
 }
 
-module.exports = { handleJob, runSim };
+module.exports = { PACKS_URL, handleJob, runHow, runSim };

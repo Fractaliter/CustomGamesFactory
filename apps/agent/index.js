@@ -5,7 +5,7 @@ const { DynamoDBDocumentClient } = require("@aws-sdk/lib-dynamodb");
 const { S3Client } = require("@aws-sdk/client-s3");
 const { KMSClient } = require("@aws-sdk/client-kms");
 const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
-const { handleJob, runSim } = require("./worker");
+const { PACKS_URL, handleJob, runHow, runSim } = require("./worker");
 
 const ROOT = process.env.LAMBDA_TASK_ROOT || __dirname;
 const sqs = new SQSClient({});
@@ -17,6 +17,12 @@ const deps = {
   kms: new KMSClient({}),
   queue: (job) => sqs.send(new SendMessageCommand({ QueueUrl: process.env.AGENT_QUEUE_URL, MessageBody: JSON.stringify(job) })),
   run: (folder, item, key) => runSim([path.join(ROOT, "cgf-sim")], path.join(ROOT, "packs"), folder, item, key),
+  how: (folder, item, key) => runHow([path.join(ROOT, "cgf-sim")], folder, item, key),
+  pack: async (hash, name) => {
+    const response = await fetch(PACKS_URL + "/" + hash + "/" + name);
+    if (!response.ok) throw new Error("pack " + response.status);
+    return Buffer.from(await response.arrayBuffer());
+  },
   log: (text) => console.log(text),
 };
 

@@ -25,6 +25,7 @@ const {
 } = require("@aws-sdk/lib-dynamodb");
 const { isInactiveMapId } = require("./maps");
 const { handleAdminModels } = require("./models");
+const { adminHow, askHow, readDrafts, saveHow } = require("./how");
 const { grant, readCredits, readSettings, saveSettings } = require("./credits");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
@@ -237,7 +238,7 @@ async function writeKey(name, value) {
   }
 }
 
-function adminMap(item) {
+function adminMap(item, draft) {
   return {
     id: item.id,
     name: item.name,
@@ -248,10 +249,12 @@ function adminMap(item) {
     hash: item.hash || "",
     bytes: item.bytes || 0,
     previewUrl: item.previewUrl || "",
+    how: adminHow(item, draft),
   };
 }
 
-async function listAdminMaps(ddb) {
+async function listAdminMaps(ddb, sub) {
+  const drafts = await readDrafts(ddb, TABLE, sub);
   const result = await ddb.send(new QueryCommand({
     TableName: TABLE,
     IndexName: "gsi1",
@@ -260,7 +263,7 @@ async function listAdminMaps(ddb) {
   }));
   return (result.Items || [])
     .filter((item) => item.official && item.hash)
-    .map(adminMap)
+    .map((item) => adminMap(item, drafts.get(item.id)))
     .sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
@@ -382,7 +385,7 @@ async function handleAdmin(event, ddb, claims, body, reply) {
     return reply(200, { users: await listUsers() });
   }
   if (method === "GET" && path === "/api/admin/maps") {
-    return reply(200, { maps: await listAdminMaps(ddb) });
+    return reply(200, { maps: await listAdminMaps(ddb, actor.sub) });
   }
   if (method === "GET" && path === "/api/admin/rooms") {
     return reply(200, { rooms: await listAdminRooms(ddb) });
@@ -426,7 +429,16 @@ async function handleAdmin(event, ddb, claims, body, reply) {
     const listed = mapMatch[2] === "publish";
     await setMapListed(ddb, id, listed);
     await writeAudit(ddb, actor, listed ? "map.publish" : "map.unpublish", id);
-    return reply(200, { maps: await listAdminMaps(ddb) });
+    return reply(200, { maps: await listAdminMaps(ddb, actor.sub) });
+  }
+
+  const howMatch = path.match(/^\/api\/admin\/maps\/([^/]+)\/how$/);
+  if (method === "POST" && howMatch) {
+    const id = decodeURIComponent(howMatch[1]);
+    if (body.write) await askHow(ddb, TABLE, actor.sub, id);
+    else await saveHow(ddb, TABLE, actor.sub, id, body.text);
+    await writeAudit(ddb, actor, body.write ? "map.how.write" : "map.how.save", id);
+    return reply(200, { maps: await listAdminMaps(ddb, actor.sub) });
   }
 
   const roomMatch = path.match(/^\/api\/admin\/rooms\/([^/]+)\/close$/);

@@ -82,6 +82,15 @@ describe("player maps", () => {
   const deps = () => ({
     ...world, table: "test", bucket: "drafts", queue: async (job) => { world.jobs.push(job); }, log: (text) => world.logs.push(text),
     run: (...args) => world.run(...args),
+    // One entry of world.hows is one answer; without it every instruction comes for free.
+    how: async (folder, item, key) => {
+      const rules = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
+      world.howRuns.push({ version: item.version, key, files: fs.readdirSync(folder).sort(), script: rules.script });
+      const next = world.hows.shift() || {};
+      if (next.crash) return { code: 2, problem: "zły zapis" };
+      fs.writeFileSync(path.join(folder, "how.json"), JSON.stringify({ how: next.error ? "" : "Cel: wersja " + (item.version || item.id), error: next.error || "", usd: next.usd || 0, seconds: next.seconds || 0 }));
+      return { code: next.error ? 1 : 0, problem: "" };
+    },
   });
 
   async function work() {
@@ -96,7 +105,7 @@ describe("player maps", () => {
 
   beforeEach(() => {
     process.env.UPLOADS_BUCKET = "drafts";
-    world = { ddb: fakeDdb(), s3: fakeS3(), kms: fakeKms(), jobs: [], done: [], runs: [], logs: [], answers: [] };
+    world = { ddb: fakeDdb(), s3: fakeS3(), kms: fakeKms(), jobs: [], done: [], runs: [], hows: [], howRuns: [], logs: [], answers: [] };
   });
 
   async function firstMap() {
@@ -147,6 +156,64 @@ describe("player maps", () => {
     await work();
     assert.equal((await call("alice", "GET", "/my-maps")).maps[0].version, 2);
     assert.equal(item("alice", "AGENTLOCK"), undefined);
+  });
+
+  it("writes how to play for every version, and a version without it cannot be published", async () => {
+    process.env.PACKS_BUCKET = "packs";
+    const map = await firstMap();
+    world.hows = [{ usd: 0.02, seconds: 5 }];
+    await work();
+    const open = async () => (await call("alice", "GET", "/my-maps/" + map.id)).map;
+    let now = await open();
+    assert.deepEqual([now.status, now.how, now.writing, now.usd.toFixed(2), now.seconds], ["ready", "Cel: wersja 1", false, "0.12", 47]);
+    assert.deepEqual(world.howRuns[0], { version: 1, key: KEY, files: ["catalog.json", "logic.json", "manifest.json", "map.json"], script: undefined });
+
+    // An answer in text keeps the version, so it needs no new instruction.
+    plan({ status: "ready" });
+    await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Dlaczego?" });
+    await work();
+    assert.equal(world.howRuns.length, 1);
+
+    // The old text never stands for a new version. A failed try is paid for too.
+    plan({ status: "ready", version: 2 });
+    world.hows = [{ error: "Limit konta API jest wyczerpany.", usd: 0.01 }];
+    await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Trudniej" });
+    await work();
+    now = await open();
+    assert.deepEqual([now.status, now.version, now.how, now.usd.toFixed(2)], ["error", 2, "", "0.23"]);
+    assert.match(now.error, /Limit konta/);
+    const test = (await call("alice", "POST", `/my-maps/${map.id}/test`)).map;
+    await markPlayed(world.ddb, "test", "alice", test.id, test.hash);
+    assert.match((await call("alice", "POST", `/my-maps/${map.id}/publish`)).error, /Jak grać/);
+    const runs = world.runs.length;
+    assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/messages", { retry: true })).map.writing, true);
+    await work();
+    assert.equal(world.runs.length, runs, "the map is not made again");
+    assert.equal((await open()).how, "Cel: wersja 2");
+    assert.equal((await call("alice", "POST", `/my-maps/${map.id}/publish`)).map.published, 2);
+    assert.equal(world.ddb.items.get("MAP#" + map.id + "\tMETA").how, "Cel: wersja 2");
+  });
+
+  it("gives an instruction to a map from before there were any, and reads the script of a game", async () => {
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    plan({ status: "ready", version: 1, pack: GAME });
+    const { map } = await call("alice", "POST", "/my-maps", { text: "Legion" });
+    await work();
+    const saved = item("alice", "MYMAP#" + map.id);
+    delete saved.how;
+    delete saved.howVersion;
+    const retry = () => call("alice", "POST", "/my-maps/" + map.id + "/messages", { retry: true });
+    world.hows = [{ crash: true }];
+    await retry();
+    await work();
+    assert.equal((await call("alice", "GET", "/my-maps/" + map.id)).map.status, "error");
+    // A message instead of a retry goes to the agent, and the instruction comes after it.
+    plan({ status: "ready" });
+    await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Dzięki" });
+    await work();
+    assert.deepEqual([world.runs.at(-1).pending, (await call("alice", "GET", "/my-maps/" + map.id)).map.how], ["Dzięki", "Cel: wersja 1"]);
+    assert.ok(world.howRuns.at(-1).files.includes("script.luau"));
+    assert.equal((await retry()).status, 400);
   });
 
   it("makes a game with its own rules only for an admin, and shows the question of the agent", async () => {

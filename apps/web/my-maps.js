@@ -295,19 +295,21 @@
   }
 
   // The way of a ready version to the public shelf. The server checks the same order.
-  function publishParts(map, act) {
+  function publishParts(map, act, write) {
     const live = map.published === map.version;
     const played = live || map.played === map.version;
     const steps = el("ol");
     const step = (done, text) => steps.append(el("li", done ? "is-done" : "", (done ? "✓ " : "") + text));
     step(true, "Wersja " + map.version + " jest zapisana. Każda poprawka od agenta zapisuje się sama jako nowa wersja.");
+    step(Boolean(map.how), map.how ? "Instrukcja „Jak grać” jest gotowa. Zobaczą ją gracze na stronie i w grze." : "Agent musi napisać krótką instrukcję „Jak grać”. To kilka centów z twojego klucza.");
     step(played, "Zagraj tę wersję w CGFClient. Wybierz w menu Mapy graczy, a przy tej mapie Testuj. Wystarczy wejść do meczu.");
     step(live, live ? "Wszyscy widzą nazwę, autora i pracę agenta: " + bill(map) + "." : "Opublikuj mapę. Wszyscy zobaczą nazwę, autora i pracę agenta: " + bill(map) + ".");
     const row = el("div", "my-maps-row");
     if (!played && window.CGFClient && (window.CGFClient.isAndroid() || !window.CGFClient.isPhone())) row.append(button("Uruchom CGFClient", "primary", () => window.CGFClient.launch()));
+    if (!map.how) row.append(button("Napisz instrukcję", "primary", write));
     if (!live) {
       const publish = button("Opublikuj wersję " + map.version, played ? "primary" : "", () => act("/publish"));
-      publish.disabled = !played;
+      publish.disabled = !played || !map.how;
       row.append(publish);
     }
     if (map.published) {
@@ -372,7 +374,8 @@
     });
     const columns = el("div", "my-maps-columns");
     columns.append(talk, preview);
-    wrap.append(back, heading, facts, publishing, columns, remove);
+    const howPlace = el("div");
+    wrap.append(back, heading, facts, publishing, howPlace, columns, remove);
     root.append(wrap);
 
     let version = -1;
@@ -388,9 +391,9 @@
         working = map.status === "working";
         heading.textContent = title(map);
         facts.textContent = state(map) + (map.version ? " · wersja " + map.version : "") + " · trudność na start: " + DIFFICULTY[map.difficulty].toLowerCase() + (map.seconds ? " · razem " + bill(map) : "");
-        progress.textContent = working ? "Agent pracuje, próba " + Math.min(map.attempt + 1, map.attempts || 5) + " z najwyżej " + (map.attempts || 5) + ". Jedna trwa od pół minuty do kilku minut. Możesz zamknąć stronę." : "";
+        progress.textContent = map.writing ? "Agent pisze instrukcję „Jak grać”. To trwa do minuty." : working ? "Agent pracuje, próba " + Math.min(map.attempt + 1, map.attempts || 5) + " z najwyżej " + (map.attempts || 5) + ". Jedna trwa od pół minuty do kilku minut. Możesz zamknąć stronę." : "";
         publishing.hidden = working || !map.version;
-        if (!publishing.hidden) publishing.replaceChildren(...publishParts(map, publishAct), publishError);
+        if (!publishing.hidden) publishing.replaceChildren(...publishParts(map, publishAct, () => post({ retry: true })), publishError);
         send.disabled = working;
         remove.disabled = working;
         again.hidden = map.status !== "error";
@@ -407,6 +410,8 @@
           }));
           log.scrollTop = log.scrollHeight;
         }
+        const how = window.CGFMapList.howTo(map.how);
+        howPlace.replaceChildren(...(how ? [how] : []));
         if (map.version !== version) {
           preview.replaceChildren(el("h2", "", map.version ? "Podgląd, wersja " + map.version : "Podgląd"), ...(map.version
             ? previewParts(await window.CGFApp.api(mapUrl(id, "/preview"))) : [el("p", "muted", "Mapa pojawi się tu, gdy agent skończy.")]));

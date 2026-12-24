@@ -767,6 +767,8 @@
       wrap.append(mapPreview(map, "resources-map-hero"));
       const versions = await window.CGFMapList.versionLinks(map, "/resources/maps/", loadMaps).catch(() => null);
       if (versions) wrap.append(versions);
+      const how = window.CGFMapList.howTo(map.how);
+      if (how) wrap.append(how);
       wrap.append(el("p", "", window.CGFMapList.note(map) + " · " + (map.bytes / 1048576).toFixed(1).replace(".", ",") + " MB"));
       if (window.CGFMapList.isPlayerMap(map)) {
         const card = window.CGFMapList.playerCard(map);

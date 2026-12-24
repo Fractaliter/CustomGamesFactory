@@ -24,7 +24,8 @@ const TYPES = {
 
 process.env.UPLOADS_BUCKET = "local";
 const { handleMyMaps } = require("../../apps/api/my-maps");
-const { handleJob, runSim } = require("../../apps/agent/worker");
+const { adminHow, askHow, readDrafts, saveHow } = require("../../apps/api/how");
+const { handleJob, runHow, runSim } = require("../../apps/agent/worker");
 const { handleAdminModels, handleMyModels, handleShelf } = require("../../apps/api/models");
 const { handleAdminCredits } = require("../../apps/api/admin");
 const { handleJob: handleModelJob } = require("../../apps/models/worker");
@@ -50,9 +51,23 @@ function load() {
 
 function save(items, objects) {
   fs.mkdirSync(SAVE, { recursive: true });
-  const kept = [...items.values()].filter((item) => /^(MYMAP#|MODEL|CREDIT)/.test(item.sk));
+  const kept = [...items.values()].filter((item) => /^(MYMAP#|HOW#|MODEL|CREDIT)/.test(item.sk) || item.how);
   fs.writeFileSync(path.join(SAVE, "table.json"), JSON.stringify(kept));
   fs.writeFileSync(path.join(SAVE, "files.json"), JSON.stringify(Object.fromEntries([...objects].map(([key, value]) => [key, value.toString("base64")]))));
+}
+
+// The official maps of this repo, as their records in the table are.
+function officialMaps(items) {
+  const packs = new Map();
+  const folder = path.join(ROOT, "packages/official-maps");
+  for (const id of fs.readdirSync(folder)) {
+    const pack = JSON.parse(fs.readFileSync(path.join(folder, id, "manifest.json"), "utf8"));
+    if (pack.schema !== 2) continue;
+    packs.set(pack.hash, path.join(folder, id));
+    const key = "MAP#" + id + "\tMETA";
+    items.set(key, { ...items.get(key), pk: "MAP#" + id, sk: "META", id, name: pack.displayName, official: true, players: pack.players, view: pack.view, hash: pack.hash, bytes: pack.bytes });
+  }
+  return packs;
 }
 
 function json(response, status, value) {
@@ -91,6 +106,14 @@ function pretendModel(client) {
   });
   return http.createServer(async (request, response) => {
     const { messages, tools } = JSON.parse(await readBody(request));
+    if (tools.some((tool) => tool.name === "write_how")) {
+      const name = messages[0].content.match(/^Mapa: (.*)$/m)[1];
+      const input = {
+        goal: "Wygraj na mapie " + name + ", zanim zrobi to przeciwnik.", play: "Wydawaj złoto od razu, gdy je masz, i patrz, skąd idą wrogowie.",
+        controls: "Komputer: prawy przycisk to ruch i atak. Telefon: stuknij cel.", end: "Wygrywasz, gdy padnie główny budynek przeciwnika. Przegrywasz, gdy stracisz swój.", tip: "Nie zostawiaj bazy bez obrony.",
+      };
+      return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content: [{ type: "tool_use", id: "toolu_how", name: "write_how", input }], usage: { input_tokens: 3000, output_tokens: 500 } }), 1500);
+    }
     if (tools.some((tool) => tool.name === "write_script")) {
       const content = pretendGame(client, messages);
       return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content, usage: { input_tokens: 1500, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }), 500);
@@ -173,6 +196,7 @@ async function main() {
   }
 
   const { items, objects } = load();
+  const official = officialMaps(items);
   const command = ["dotnet", path.join(bin, "bin/cgf-sim.dll")];
   const packs = path.join(client, "Assets/StreamingAssets/Packs");
   const deps = {
@@ -181,8 +205,15 @@ async function main() {
       setImmediate(() => handleJob(job, deps).then(() => save(items, objects), (error) => console.error("worker: " + error.name)));
     },
     run: (folder, item, key) => runSim(command, packs, folder, item, key, extraEnv),
+    how: (folder, item, key) => runHow(command, folder, item, key, extraEnv),
+    pack: async (hash, name) => fs.readFileSync(path.join(official.get(hash), name)),
     log: (text) => console.log(text),
   };
+
+  async function adminMaps(sub) {
+    const drafts = await readDrafts(deps.ddb, "local", sub);
+    return [...items.values()].filter((item) => item.pk.startsWith("MAP#") && item.official).map((item) => ({ id: item.id, name: item.name, players: item.players, listed: true, hash: item.hash, how: adminHow(item, drafts.get(item.id)) }));
+  }
 
   let tripoKey = "";
   const modelDeps = {
@@ -211,6 +242,15 @@ async function main() {
     }
     if (!claims || claims.sub !== "alicja") throw Object.assign(new Error("Ta strona jest tylko dla administratora."), { status: 401 });
     if (url.pathname === "/api/admin/users") return { users: ["alicja", "bartek"].map((name) => ({ username: name, email: name + "@localhost", groups: [] })) };
+    if (url.pathname.startsWith("/api/admin/maps")) {
+      const how = url.pathname.match(/^\/api\/admin\/maps\/([^/]+)\/how$/);
+      if (how && request.method === "POST") {
+        if (body.write) await askHow(deps.ddb, "local", claims.sub, how[1], deps);
+        else await saveHow(deps.ddb, "local", claims.sub, how[1], body.text);
+        save(items, objects);
+      }
+      return { maps: await adminMaps(claims.sub) };
+    }
     if (url.pathname.startsWith("/api/admin/credits")) {
       return handleAdminCredits(request.method, url.pathname, deps.ddb, "local", body, claims.sub, async (name) => name, async () => {});
     }
@@ -248,9 +288,13 @@ async function main() {
         response.writeHead(bytes ? 200 : 404);
         return response.end(bytes);
       }
-      if (/^\/api\/(models$|my-models|admin\/(models|keys|credits|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
+      if (/^\/api\/(models$|my-models|admin\/(models|maps|keys|credits|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
       if (url.pathname === "/api/resources") return json(response, 200, { resources: [] });
-      if (url.pathname === "/api/maps") return json(response, 200, { maps: [] });
+      if (url.pathname === "/api/maps") return json(response, 200, { maps: url.search ? [] : [...items.values()].filter((item) => item.pk.startsWith("MAP#") && item.official) });
+      if (url.pathname.startsWith("/api/maps/")) {
+        const map = items.get("MAP#" + url.pathname.split("/").pop() + "\tMETA");
+        return json(response, map ? 200 : 400, map ? { map } : { error: "Nie ma takiej mapy." });
+      }
       if (url.pathname.startsWith("/api/")) {
         if (!/^\/api\/(agent|my-maps)/.test(url.pathname)) return json(response, 404, { error: "Lokalnie działają tylko mapy graczy." });
         const text = await readBody(request);

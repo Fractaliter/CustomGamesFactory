@@ -176,6 +176,13 @@ def wait_public(pack):
     fail("paczka nie jest jeszcze na CloudFront: " + url)
 
 
+def kept_instruction(map_id):
+    """The instruction for players lives only in the record, so a new pack must not lose it. /admin shows when it is older than the pack."""
+    key = json.dumps({"pk": {"S": "MAP#" + map_id}, "sk": {"S": "META"}})
+    found = json.loads(aws("dynamodb", "get-item", "--table-name", TABLE, "--key", key, "--projection-expression", "how, howHash", "--output", "json").stdout or "{}")
+    return found.get("Item", {})
+
+
 def record(pack):
     item = {
         "pk": {"S": "MAP#" + pack["id"]},
@@ -194,6 +201,7 @@ def record(pack):
         "previewUrl": {"S": pack["previewUrl"]},
         "fileName": {"S": "manifest.json"},
         "createdAt": {"N": str(int(time.time() * 1000))},
+        **kept_instruction(pack["id"]),
     }
     path = Path(__file__).resolve().parent / ".tmp-map-item.json"
     path.write_text(json.dumps(item, ensure_ascii=True), encoding="utf-8")
