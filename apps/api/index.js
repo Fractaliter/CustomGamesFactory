@@ -18,6 +18,7 @@ const { handleMyModels, handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
+const MAX_KICKED = 100;
 const MAX_HOSTED = 5;
 // The first client that can play on the match server.
 const MATCH_CLIENT = "0.9.0";
@@ -103,6 +104,10 @@ exports.handler = async (event) => {
         await requireCurrentGameClient(event, claims);
         return reply(200, { lobby: await setTeam(id, user, body) });
       }
+      if (method === "POST" && action === "kick") {
+        await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await kickPlayer(id, user, body) });
+      }
       if (method === "POST" && action === "chat") return reply(200, { lobby: await sayRoom(id, user, body) });
       if (method === "POST" && action === "start") {
         await requireCurrentGameClient(event, claims);
@@ -116,7 +121,8 @@ exports.handler = async (event) => {
 
     return reply(400, { error: "Nieznana ścieżka." });
   } catch (error) {
-    const status = error.status || 500;
+    // CloudFront answers 403 and 404 with the home page and 200, also for /api. The caller would take it for a success.
+    const status = error.status === 403 || error.status === 404 ? 400 : error.status || 500;
     return reply(status, { error: error.message || "Błąd serwera.", ...(error.extra || {}) });
   }
 };
@@ -345,6 +351,7 @@ async function createLobby(user, body) {
 async function readLobby(id, user) {
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
     const lobby = await loadLobby(id);
+    refuseKicked(lobby, user);
     const touched = touchIfSeated(lobby, user);
     const settled = settleCountdown(lobby);
     if (!touched && !settled) return publicLobby(lobby, user);
@@ -360,6 +367,7 @@ async function joinLobby(id, user) {
       seated(lobby, user);
       return lobby;
     }
+    refuseKicked(lobby, user);
     await requireOfferedMap(lobby.mapId, user);
     if (lobby.players.length >= lobby.slots) fail(400, "Brak wolnego miejsca.");
     lobby.players.push(seat(user, lobby.players));
@@ -377,6 +385,7 @@ async function leaveLobby(id, user) {
     return { left: true, closed: true };
   }
   const next = await mutate(id, async (current) => {
+    if (!current.players.some((player) => player.sub === user.sub)) return current;
     current.players = current.players.filter((player) => player.sub !== user.sub);
     pushChat(current, "Gra", user.name + " wyszedł.");
     current.expiresAt = freshExpiry();
@@ -422,6 +431,29 @@ async function setTeam(id, user, body) {
     lobby.expiresAt = freshExpiry();
     return lobby;
   }), user);
+}
+
+// The host takes a player out of a room that still waits. That player may not come back to this room, only to others.
+async function kickPlayer(id, user, body) {
+  const sub = String(body.sub || "");
+  return publicLobby(await mutate(id, async (lobby) => {
+    if (lobby.hostSub !== user.sub) fail(403, "Wyrzucić gracza może tylko gospodarz.");
+    if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
+    if (sub === user.sub) fail(400, "Nie możesz wyrzucić siebie.");
+    const player = lobby.players.find((item) => item.sub === sub);
+    // They may have left a moment ago.
+    if (!player) return lobby;
+    lobby.players = lobby.players.filter((item) => item !== player);
+    lobby.kicked = [...(lobby.kicked || []), sub].slice(-MAX_KICKED);
+    pushChat(lobby, "Gra", player.name + " wyrzucony przez gospodarza.");
+    lobby.expiresAt = freshExpiry();
+    return lobby;
+  }), user);
+}
+
+// The client leaves the room on this answer and shows the text.
+function refuseKicked(lobby, user) {
+  if ((lobby.kicked || []).includes(user.sub)) fail(403, "Gospodarz usunął Cię z tego pokoju.");
 }
 
 async function sayRoom(id, user, body) {
@@ -537,6 +569,7 @@ function seat(user, players) {
 
 function seated(lobby, user) {
   const player = lobby.players.find((item) => item.sub === user.sub);
+  if (!player) refuseKicked(lobby, user);
   if (!player) fail(400, "Nie jesteś w tym pokoju.");
   player.name = user.name;
   if (lobby.hostSub === user.sub) lobby.hostName = user.name;

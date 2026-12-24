@@ -1,0 +1,413 @@
+-- Texas Hold'em without a limit, one table, the last player with chips wins.
+-- The chips live only in this game. They cannot be bought or taken out of it.
+
+local START = 1000
+local TURN = 30000
+local PAUSE = 4000
+-- The big blind. The small one is a half of it.
+local BLINDS = {20, 30, 50, 80, 120, 200, 300, 500, 800, 1200, 2000}
+local HANDS_ON_LEVEL = 6
+
+local COUNT = cgf.players()
+local SUITS = {"c", "d", "h", "s"}
+local NAMES = {"wysoka karta", "para", "dwie pary", "trójka", "strit", "kolor", "ful", "kareta", "poker"}
+
+local deck = {}
+local chips = {}
+local bet = {}      -- in this round of betting
+local paid = {}     -- in the whole hand
+local folded = {}
+local out = {}
+local acted = {}    -- since the last full raise
+local high = 0
+local raise = 0
+local blind = 0
+local dealer = 0
+local hand = 0
+local street = 0
+
+
+local function hole(player) return "hand" .. player end
+
+local function after(player, good)
+    for step = 1, COUNT do
+        local other = (player + step - 1) % COUNT + 1
+        if good(other) then return other end
+    end
+    return nil
+end
+
+local function inGame(player) return not out[player] end
+local function inHand(player) return not out[player] and not folded[player] end
+
+local function count(good)
+    local all = 0
+    for player = 1, COUNT do if good(player) then all += 1 end end
+    return all
+end
+
+local function show()
+    local pot = 0
+    for player = 1, COUNT do
+        pot += paid[player]
+        local text = tostring(chips[player])
+        if out[player] then text = "odpada"
+        elseif folded[player] then text = text .. " · pas"
+        elseif bet[player] > 0 then text = text .. " · stawia " .. bet[player] end
+        cgf.label(player, text)
+        cgf.note(hole(player), player == dealer and inGame(player) and "Rozdający" or "")
+    end
+    cgf.note("board", "Pula " .. pot)
+end
+
+local function pay(player, amount)
+    amount = math.min(amount, chips[player])
+    chips[player] -= amount
+    bet[player] += amount
+    paid[player] += amount
+end
+
+-- ---- the value of cards
+
+-- A number that is greater for a better hand: the kind first, then the ranks that decide.
+local function value(faces)
+    local ranks, suits = table.create(14, 0), {}
+    for _, face in faces do
+        local rank, suit = tonumber(string.sub(face, 2)), string.sub(face, 1, 1)
+        ranks[rank] += 1
+        suits[suit] = suits[suit] or table.create(14, 0)
+        suits[suit][rank] = 1
+        suits[suit].all = (suits[suit].all or 0) + 1
+    end
+
+    local function straight(have)
+        for top = 14, 5, -1 do
+            local fine = true
+            for step = 0, 4 do
+                local rank = top - step
+                if have[rank == 1 and 14 or rank] == 0 then fine = false break end
+            end
+            if fine then return top end
+        end
+        return nil
+    end
+
+    local function total(kind, list)
+        for at = 1, 5 do kind = kind * 15 + (list[at] or 0) end
+        return kind
+    end
+
+    -- The highest ranks that are not in the main part.
+    local function rest(list, size)
+        for rank = 14, 2, -1 do
+            if #list >= size then break end
+            if ranks[rank] > 0 and not table.find(list, rank) then table.insert(list, rank) end
+        end
+        return list
+    end
+
+    local flush
+    for _, suit in SUITS do if suits[suit] and suits[suit].all >= 5 then flush = suits[suit] end end
+    if flush then
+        local top = straight(flush)
+        if top then return total(9, {top}) end
+    end
+
+    local fours, threes, pairs_ = {}, {}, {}
+    for rank = 14, 2, -1 do
+        if ranks[rank] == 4 then table.insert(fours, rank)
+        elseif ranks[rank] == 3 then table.insert(threes, rank)
+        elseif ranks[rank] == 2 then table.insert(pairs_, rank) end
+    end
+    if fours[1] then return total(8, rest({fours[1]}, 2)) end
+    if threes[1] and (threes[2] or pairs_[1]) then
+        return total(7, {threes[1], math.max(threes[2] or 0, pairs_[1] or 0)})
+    end
+    if flush then
+        local list = {}
+        for rank = 14, 2, -1 do if flush[rank] == 1 and #list < 5 then table.insert(list, rank) end end
+        return total(6, list)
+    end
+    local top = straight(ranks)
+    if top then return total(5, {top}) end
+    if threes[1] then return total(4, rest({threes[1]}, 3)) end
+    if pairs_[2] then return total(3, rest({pairs_[1], pairs_[2]}, 3)) end
+    if pairs_[1] then return total(2, rest({pairs_[1]}, 4)) end
+    return total(1, rest({}, 5))
+end
+
+local function kindOf(number) return math.floor(number / 15 ^ 5) end
+
+local function facesOf(player)
+    local faces = {}
+    for _, piece in cgf.pieces(hole(player)) do table.insert(faces, cgf.face(piece)) end
+    for _, piece in cgf.pieces("board") do table.insert(faces, cgf.face(piece)) end
+    return faces
+end
+
+-- ---- the end of a hand
+
+local newHand
+
+-- Splits what was paid into pots. A player can win from each other player at most as much as they paid themselves.
+local function pots()
+    local list = {}
+    local from = 0
+    while true do
+        local level
+        for player = 1, COUNT do
+            if inHand(player) and paid[player] > from and (level == nil or paid[player] < level) then level = paid[player] end
+        end
+        if level == nil then break end
+        local pot = {amount = 0, players = {}}
+        for player = 1, COUNT do
+            pot.amount += math.min(paid[player], level) - math.min(paid[player], from)
+            if inHand(player) and paid[player] >= level then table.insert(pot.players, player) end
+        end
+        table.insert(list, pot)
+        from = level
+    end
+    -- Chips of players who folded, above everybody who stayed.
+    for player = 1, COUNT do
+        if paid[player] > from then list[#list].amount += paid[player] - from end
+    end
+    return list
+end
+
+local function finishHand()
+    local left = count(inHand)
+    local values, won = {}, table.create(COUNT, 0)
+    if left > 1 then
+        for player = 1, COUNT do
+            if inHand(player) then
+                values[player] = value(facesOf(player))
+                cgf.see(hole(player), "all")
+            end
+        end
+    end
+    for _, pot in pots() do
+        local best = {}
+        for _, player in pot.players do
+            local mine, top = values[player] or 0, best[1] and (values[best[1]] or 0) or -1
+            if mine > top then best = {player} elseif mine == top then table.insert(best, player) end
+        end
+        local share = math.floor(pot.amount / #best)
+        for _, player in best do won[player] += share end
+        -- Chips that cannot be divided go to the first winner after the dealer.
+        won[after(dealer, function(player) return table.find(best, player) ~= nil end)] += pot.amount - share * #best
+    end
+
+    local log = {"hand", hand, dealer}
+    for player = 1, COUNT do
+        table.insert(log, table.concat({paid[player], won[player], inHand(player) and 1 or 0, #cgf.pieces(hole(player)) > 0 and left > 1 and table.concat(facesOf(player), ",") or "-"}, ":"))
+    end
+    print(table.concat(log, " "))
+
+    local total = 0
+    for player = 1, COUNT do
+        chips[player] += won[player]
+        total += chips[player]
+        -- Getting back an own bet that nobody matched is not a win.
+        if won[player] > paid[player] then
+            cgf.message("{" .. player .. "}: wygrana " .. won[player] .. (values[player] and " (" .. NAMES[kindOf(values[player])] .. ")" or ""))
+        end
+        paid[player], bet[player] = 0, 0
+    end
+    assert(total == START * COUNT, "żetony się nie zgadzają")
+    cgf.turn(nil)
+    show()
+    cgf.after(PAUSE, newHand)
+end
+
+-- ---- betting
+
+local function hasChips(player) return inHand(player) and chips[player] > 0 end
+
+-- How much a player has to add. Against players who are all in, only up to their greatest bet.
+local function toCall(player)
+    local goal = high
+    if count(hasChips) == 1 then
+        goal = 0
+        for other = 1, COUNT do if other ~= player then goal = math.max(goal, bet[other]) end end
+    end
+    return math.max(0, goal - bet[player])
+end
+
+local function mustAct(player)
+    if not hasChips(player) then return false end
+    if toCall(player) > 0 then return true end
+    return not acted[player] and count(hasChips) > 1
+end
+
+local function offer(player)
+
+    show()
+    cgf.turn(player, TURN)
+    local need = toCall(player)
+    local list = {}
+    if need > 0 then
+        table.insert(list, {id = "fold", text = "Pas"})
+        table.insert(list, {id = "call", text = need >= chips[player] and "Sprawdzam za wszystko: " .. chips[player] or "Sprawdzam " .. need})
+    else
+        table.insert(list, {id = "call", text = "Czekam"})
+    end
+    local top = bet[player] + chips[player]
+    -- A raise smaller than a full one does not let players who already acted raise again.
+    if not acted[player] and chips[player] > need and count(hasChips) > 1 then
+        local least = high + raise
+        if top > least then table.insert(list, {id = "raise", text = high > 0 and "Podbijam do" or "Stawiam", min = least, max = top, step = math.floor(blind / 2), value = least}) end
+        table.insert(list, {id = "all", text = "Wszystko: " .. top})
+    end
+    cgf.buttons(player, list)
+end
+
+local function deal(player)
+    cgf.move(cgf.top("deck"), player and hole(player) or "board")
+end
+
+local function nextStreet()
+    street += 1
+    if street > 4 then return finishHand() end
+    for player = 1, COUNT do bet[player], acted[player] = 0, false end
+    high, raise = 0, blind
+    for _ = 1, street == 2 and 3 or 1 do deal() end
+    local first = after(dealer, mustAct)
+    if first then return offer(first) end
+    -- Everybody is all in, so the other cards come by themselves.
+    show()
+    cgf.turn(nil)
+    cgf.after(1000, nextStreet)
+end
+
+local function go(player)
+    if count(inHand) == 1 then return finishHand() end
+    local other = after(player, mustAct)
+    if other then return offer(other) end
+    show()
+    cgf.turn(nil)
+    cgf.after(700, nextStreet)
+end
+
+local function raiseTo(player, goal)
+    local more = goal - high
+    pay(player, goal - bet[player])
+    if more >= raise then
+        raise = more
+        for other = 1, COUNT do acted[other] = false end
+    end
+    high = math.max(high, goal)
+end
+
+local function act(player, what, number)
+    if what == "fold" then folded[player] = true
+    elseif what == "call" then pay(player, toCall(player))
+    elseif what == "raise" then raiseTo(player, number)
+    elseif what == "all" then raiseTo(player, bet[player] + chips[player]) end
+    acted[player] = true
+    go(player)
+end
+
+function newHand()
+    for player = 1, COUNT do
+        if chips[player] == 0 and not out[player] then
+            out[player] = true
+            cgf.message("{" .. player .. "}: koniec żetonów")
+        end
+    end
+    local last = after(dealer == 0 and COUNT or dealer, inGame)
+    if count(inGame) == 1 then
+        show()
+        return cgf.win(last)
+    end
+    hand += 1
+    blind = BLINDS[math.min(#BLINDS, math.floor((hand - 1) / HANDS_ON_LEVEL) + 1)]
+    dealer = last
+    street, high, raise = 1, blind, blind
+    for _, piece in deck do cgf.move(piece, "deck") end
+    cgf.shuffle("deck")
+    for player = 1, COUNT do
+        -- Only now, when the old cards are gone.
+        cgf.see(hole(player), "owner")
+        bet[player], paid[player], folded[player], acted[player] = 0, 0, false, false
+    end
+    for _ = 1, 2 do
+        local player = dealer
+        for _ = 1, count(inGame) do
+            player = after(player, inGame)
+            deal(player)
+        end
+    end
+    -- With two players the dealer pays the small blind and begins.
+    local small = count(inGame) == 2 and dealer or after(dealer, inGame)
+    local big = after(small, inGame)
+    pay(small, blind // 2)
+    pay(big, blind)
+    cgf.goal("Rozdanie " .. hand .. " · ciemne " .. blind // 2 .. "/" .. blind)
+    go(big)
+end
+
+-- ---- the computer: looks only at its own cards and the table
+
+-- From 0 to 1, how good the cards look.
+local function strength(player)
+    local own = cgf.pieces(hole(player))
+    local a, b = cgf.face(own[1]), cgf.face(own[2])
+    local ra, rb = tonumber(string.sub(a, 2)), tonumber(string.sub(b, 2))
+    if street == 1 then
+        if ra == rb then return 0.5 + ra / 28 end
+        local points = (ra + rb) / 40
+        if string.sub(a, 1, 1) == string.sub(b, 1, 1) then points += 0.06 end
+        if math.abs(ra - rb) == 1 then points += 0.05 end
+        return points
+    end
+    local mine = value(facesOf(player))
+    local board = {}
+    for _, piece in cgf.pieces("board") do table.insert(board, cgf.face(piece)) end
+    local kind = kindOf(mine)
+    -- A pair that lies on the table belongs to everybody.
+    if #board >= 5 and kind == kindOf(value(board)) then return 0.15 + math.max(ra, rb) / 70 end
+    return math.min(1, ({0.15, 0.45, 0.65, 0.78, 0.86, 0.9, 0.96, 1, 1})[kind] + math.max(ra, rb) / 140)
+end
+
+local function bot(player)
+    local need = toCall(player)
+    local pot = 0
+    for other = 1, COUNT do pot += paid[other] end
+    local feel = strength(player) + cgf.random(-12, 12) / 100
+    local top = bet[player] + chips[player]
+    local mayRaise = not acted[player] and chips[player] > need and count(hasChips) > 1
+    if mayRaise and feel > 0.7 then
+        local least = high + raise
+        local want = least + math.floor(pot * feel / 2 / (blind // 2)) * (blind // 2)
+        if want >= top or feel > 1.02 then return cgf.press(player, "all") end
+        return cgf.press(player, "raise", want)
+    end
+    if need == 0 then return cgf.press(player, "call") end
+    local price = math.min(need, chips[player]) / (pot + need)
+    cgf.press(player, feel >= price + 0.08 and "call" or "fold")
+end
+
+-- ---- the table
+
+cgf.on("start", function()
+    cgf.zone("deck", {kind = "stack", see = "none"})
+    cgf.zone("board", {kind = "row", title = "Stół"})
+    for player = 1, COUNT do
+        cgf.zone(hole(player), {kind = "row", owner = player})
+        chips[player], bet[player], paid[player] = START, 0, 0
+    end
+    for _, suit in SUITS do
+        for rank = 2, 14 do table.insert(deck, cgf.piece(suit .. rank, "deck")) end
+    end
+    if COUNT == 1 then return cgf.win(1) end
+    dealer = cgf.random(1, COUNT)
+    newHand()
+end)
+
+cgf.on("press", act)
+
+cgf.on("timeout", function(player)
+    act(player, toCall(player) > 0 and "fold" or "call")
+end)
+
+cgf.on("bot", bot)

@@ -436,7 +436,7 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, author, inje
   if (!injected && sharedDeps === undefined) sharedDeps = defaultDeps();
   const deps = injected || sharedDeps;
   if (!deps) return reply(503, { error: "Mapy graczy są jeszcze wyłączone." });
-  if (!allowed(claims)) return reply(403, { error: "Mapy graczy są na razie w testach." });
+  if (!allowed(claims)) return reply(400, { error: "Mapy graczy są na razie w testach." });
   const sub = claims.sub;
 
   if (method === "GET" && path === "/api/agent/key") return reply(200, { key: publicKey(await getItem(ddb, table, sub, KEY_SK)) });

@@ -41,7 +41,7 @@
         "Litery możesz wymienić zamiast układać słowo, dopóki w worku jest ich co najmniej siedem.",
       ],
       more: ["Premia", "siedem liter w jednym ruchu to 50 punktów więcej"],
-      facts: ["Pusta płytka zastępuje dowolną literę.", "Gra zna ponad 3,2 mln polskich słów."],
+      facts: ["Pusta płytka zastępuje dowolną literę.", "Możesz użyć każdego z 3,2 mln słów słownika. Komputer układa tylko te powszechnie znane."],
       credit: true,
     },
   ];
@@ -107,7 +107,7 @@
     side.append(more, ...game.facts.map((fact) => el("p", "", fact)));
     if (game.credit) {
       const credit = el("p", "muted", "Lista słów: ");
-      credit.append(link("https://sjp.pl/sl/growy/", "SJP.PL"), document.createTextNode(", licencja "), link("https://creativecommons.org/licenses/by/4.0/deed.pl", "CC BY 4.0"), document.createTextNode(". Zostały słowa od 2 do 15 liter bez q, v i x."));
+      credit.append(link("https://sjp.pl/sl/growy/", "SJP.PL"), document.createTextNode(", licencja "), link("https://creativecommons.org/licenses/by/4.0/deed.pl", "CC BY 4.0"), document.createTextNode(". Zostały słowa od 2 do 15 liter bez q, v i x. Znane słowa: także "), link("https://github.com/hermitdave/FrequencyWords", "FrequencyWords"), document.createTextNode(", licencja "), link("https://creativecommons.org/licenses/by-sa/4.0/deed.pl", "CC BY-SA 4.0"), document.createTextNode("."));
       side.append(credit);
     }
     const rules = el("div", "board-rules");
