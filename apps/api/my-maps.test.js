@@ -5,7 +5,7 @@ const path = require("path");
 const { fakeDdb, fakeKms, fakeS3 } = require("../../tools/local-agent/fakes");
 const { handleMyMaps, markPlayed, releaseMyMaps, STEP_MS } = require("./my-maps");
 const { mapIsPlayable, isTestMapId } = require("./maps");
-const { handleJob } = require("../agent/worker");
+const { handleJob, runSim } = require("../agent/worker");
 
 const KEY = "sk-ant-api03-ThisIsOnlyATestKey-0123456789wxyz";
 const PACK = {
@@ -19,6 +19,20 @@ const PACK = {
     units: [{ id: "peasant", role: "worker" }, { id: "biegacz", role: "wave", label: "Pająk", hp: 9 }],
   },
   "logic.json": { lives: { start: 20 }, economy: { startingGold: 100 }, waves: { list: [{ hpScale: 1, units: [] }] } },
+};
+
+const GAME = {
+  "manifest.json": { displayName: "Legion", hash: "cd".repeat(32), view: "action3d", kind: "strategy", players: 2, bytes: 100 },
+  "map.json": {
+    tiles: ["gggg", "wwww"], roads: [{ id: "a", points: [{ px: 500, py: 500 }, { px: 3500, py: 500 }] }], points: [{ id: "oboz", px: 1500, py: 500 }],
+    structures: [{ id: "aniol-nexus", px: 2000, py: 500 }], starts: [{ x: 0, y: 0 }, { x: 1, y: 0 }],
+  },
+  "catalog.json": {
+    displayName: "Legion", units: [{ id: "ignar", role: "hero" }, { id: "sluga", name: "Sługa", role: "melee", hp: 400, damage: 20, attackMs: 1200, range: 500 }],
+    buildings: [{ id: "aniol-nexus", role: "nexus" }],
+  },
+  "logic.json": { startGold: 600, script: "script.luau" },
+  "script.luau": "cgf.win()",
 };
 
 describe("player maps", () => {
@@ -36,12 +50,13 @@ describe("player maps", () => {
       if (next.version) {
         const pack = path.join(folder, "versions", String(next.version));
         fs.mkdirSync(pack, { recursive: true });
-        for (const [name, value] of Object.entries(PACK)) fs.writeFileSync(path.join(pack, name), JSON.stringify(value));
+        for (const [name, value] of Object.entries(next.pack || PACK)) fs.writeFileSync(path.join(pack, name), JSON.stringify(value));
         talk.name = "Bagno";
         talk.version = next.version;
         talk.log.push({ who: "map", text: "Wersja", version: next.version, usd: 0.1, seconds: 42 });
       }
       Object.assign(talk, { status: next.status, error: next.error || "", attempt: 1 });
+      talk.waiting = next.asks ? [{}] : [];
       talk.usage.usd += 0.05;
       talk.usage.seconds += 21;
       fs.writeFileSync(file, JSON.stringify(talk));
@@ -132,6 +147,41 @@ describe("player maps", () => {
     await work();
     assert.equal((await call("alice", "GET", "/my-maps")).maps[0].version, 2);
     assert.equal(item("alice", "AGENTLOCK"), undefined);
+  });
+
+  it("makes a game with its own rules only for an admin, and shows the question of the agent", async () => {
+    const ask = (groups, body) => handleMyMaps({ requestContext: { http: { method: "POST" } }, rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice", "cognito:groups": groups }, body,
+      (status, value) => ({ status, ...value }), "Ala", { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k" });
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    await assert.rejects(ask("[players]", { text: "Legion", kind: "script" }), { status: 403 });
+    await assert.rejects(ask("[admin]", { text: "Legion", kind: "inne" }), { status: 400 });
+    plan({ status: "ready", asks: true }, { status: "ready", version: 1, pack: GAME });
+    const made = await ask("[players admin]", { text: "Legion", kind: "script" });
+    assert.deepEqual([made.status, made.map.kind, made.map.asking], [200, "script", false]);
+    await work();
+    const asked = (await call("alice", "GET", "/my-maps/" + made.map.id)).map;
+    assert.deepEqual([asked.status, asked.asking, asked.version], ["ready", true, 0]);
+    assert.equal((await call("alice", "POST", "/my-maps/" + made.map.id + "/messages", { text: "Wybierz sam" })).map.asking, false);
+    await work();
+    const preview = await call("alice", "GET", "/my-maps/" + made.map.id + "/preview");
+    assert.deepEqual([preview.kind, preview.players, preview.script], ["script", 2, JSON.stringify("cgf.win()")]);
+    assert.deepEqual(preview.units, [{ name: "Sługa", role: "melee", hp: 400, damage: 20, attackMs: 1200, range: 0.5 }]);
+    assert.deepEqual([preview.field.roads[0][1], preview.field.points], [{ x: 3.5, y: 0.5 }, [{ id: "oboz", x: 1.5, y: 0.5 }]]);
+  });
+
+  it("starts the right agent for each kind of map", async () => {
+    const folder = fs.mkdtempSync(path.join(require("os").tmpdir(), "cgf-run-"));
+    const command = [process.execPath, "-e", "require('fs').writeFileSync(process.argv[2] + '/args.json', JSON.stringify(process.argv.slice(1)))", "--"].filter((part) => part !== "--");
+    const args = async (kind) => {
+      assert.equal((await runSim(command, "packs", folder, { kind, difficulty: "easy", model: "m", pending: "Opis" }, KEY)).code, 0);
+      return JSON.parse(fs.readFileSync(path.join(folder, "args.json"), "utf8"));
+    };
+    try {
+      assert.deepEqual((await args("script")).slice(0, 5), ["game", folder, "--packs", "packs", "--step"]);
+      assert.deepEqual((await args(undefined)).slice(0, 5), ["talk", folder, "--template", path.join("packs", "tower-defense"), "--step"]);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("hides the key, the draft and the talk from another account", async () => {

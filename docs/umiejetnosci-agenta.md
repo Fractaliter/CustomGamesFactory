@@ -95,6 +95,12 @@ Stały zestaw 10 opisów, na przykład „moja wersja obrony legionu”, „prze
 
 Te mecze kosztują tokeny na kluczu administratora, więc cały zestaw uruchamiamy tylko na polecenie. Testy przykładów i wzorców nie używają modelu i są darmowe.
 
+## Stan, 24 grudnia 2026
+
+Gotowe są `plan-gry`, `zasoby`, `skrypt-luau`, `proba-i-poprawki` i `wzor-legion` oraz wszystkie narzędzia. Agent działa z udawanym modelem. Próby z prawdziwym modelem jeszcze nie było, więc nie znamy kosztu jednej gry ani jakości skryptów.
+
+Półka ma na razie jednostki 3D z Oblężenia i MOBA. Modeli zrobionych w generatorze nie da się jeszcze użyć, bo nie mają animacji. Teren to jedna dolina, w której agent zmienia drogi, wieże, start i punkty.
+
 ## Kolejność
 
 1. `skrypt-luau`, `plan-gry`, `zasoby`, `proba-i-poprawki` i `wzor-legion`. To najmniejszy zestaw, z którym agent zrobi pełną grę na mapie Oblężenia.

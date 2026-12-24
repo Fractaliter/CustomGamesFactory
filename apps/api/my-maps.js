@@ -10,6 +10,8 @@ const MAX_TEXT = 2000;
 const MAX_ENTRIES = 300;
 // One step is one question to the model, at most 15 minutes. After this time the worker is gone.
 const STEP_MS = 20 * 60 * 1000;
+// td: Tower Defense from data. script: a game with its own rules, only for admins for now.
+const KINDS = ["td", "script"];
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"];
 const MAX_PUBLISHED_A_DAY = 3;
@@ -112,6 +114,9 @@ function publicMap(item, state) {
     id: item.id,
     name: item.name,
     description: item.description,
+    kind: item.kind || "td",
+    // The agent asked a question and waits for the answer of the player.
+    asking: Boolean(item.asking),
     difficulty: item.difficulty,
     model: item.model,
     status: stopped ? "error" : item.status,
@@ -130,10 +135,15 @@ function publicMap(item, state) {
   };
 }
 
-// Until the tests end only the groups from AGENT_GROUPS get in. The gateway writes groups as "[admin players]".
+// The gateway writes groups as "[admin players]".
+function groupsOf(claims) {
+  return String(claims["cognito:groups"] || "").replace(/[[\]"]/g, "").split(/[\s,]+/);
+}
+
+// Until the tests end only the groups from AGENT_GROUPS get in.
 function allowed(claims) {
   const wanted = (process.env.AGENT_GROUPS || "").split(",").filter(Boolean);
-  const own = String(claims["cognito:groups"] || "").replace(/[[\]"]/g, "").split(/[\s,]+/);
+  const own = groupsOf(claims);
   return !wanted.length || wanted.some((group) => own.includes(group));
 }
 
@@ -195,6 +205,7 @@ async function start(ddb, table, sub, item, deps) {
   await lock(ddb, table, sub, item.id);
   item.status = "working";
   item.error = "";
+  item.asking = false;
   item.step = (item.step || 0) + 1;
   item.updatedAt = Date.now();
   try {
@@ -209,16 +220,19 @@ async function start(ddb, table, sub, item, deps) {
   return publicMap(item);
 }
 
-async function createMap(ddb, table, sub, body, deps) {
+async function createMap(ddb, table, sub, body, deps, admin) {
   const text = readText(body.text);
   const difficulty = String(body.difficulty || "medium");
   const model = String(body.model || MODELS[0]);
+  const kind = String(body.kind || "td");
+  if (!KINDS.includes(kind)) fail(400, "Nieznany rodzaj gry.");
+  if (kind === "script" && !admin) fail(403, "Gry z własnymi zasadami robi na razie tylko administrator.");
   if (!DIFFICULTIES.includes(difficulty)) fail(400, "Nieznana trudność.");
   if (!MODELS.includes(model)) fail(400, "Nieznany model.");
   if ((await ownMaps(ddb, table, sub)).length >= MAX_MAPS) fail(400, "Możesz mieć najwyżej " + MAX_MAPS + " map. Usuń którąś.");
   const id = "m-" + Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
   return start(ddb, table, sub, {
-    pk: owner(sub), sk: mapSk(id), id, name: "", description: text.slice(0, 120), difficulty, model,
+    pk: owner(sub), sk: mapSk(id), id, name: "", description: text.slice(0, 120), kind, difficulty, model,
     version: 0, pending: text, createdAt: Date.now(),
   }, deps);
 }
@@ -247,11 +261,34 @@ async function openMap(ddb, table, sub, id, deps) {
   return { map: publicMap(item, await getItem(ddb, table, sub, pubSk(id))), log };
 }
 
+// A game with its own rules: the ground with roads and places, and who takes part.
+function previewGame(map, catalog, logic) {
+  const at = (point) => ({ x: point.px / 1000, y: point.py / 1000 });
+  const always = new Set(["hero", "summon", "nexus", "prop"]);
+  return {
+    kind: "script",
+    name: catalog.displayName,
+    field: {
+      rows: map.tiles,
+      roads: map.roads.map((road) => road.points.map(at)),
+      points: map.points.map((point) => ({ id: point.id, ...at(point) })),
+      buildings: map.structures.map(at),
+      starts: map.starts.map((start) => ({ x: start.x + 0.5, y: start.y + 0.5 })),
+    },
+    players: map.starts.length,
+    gold: logic.startGold,
+    units: [...catalog.units, ...catalog.buildings].filter((unit) => !always.has(unit.role)).map((unit) => ({
+      name: unit.name, role: unit.role, hp: unit.hp, damage: unit.damage, attackMs: unit.attackMs, range: unit.range / 1000,
+    })),
+  };
+}
+
 async function previewMap(ddb, table, sub, id, deps) {
   const item = await readOwned(ddb, table, sub, id);
   if (!item.version) fail(404, "Ta mapa nie ma jeszcze wersji.");
   const folder = draftPrefix(sub, id) + "versions/" + item.version + "/";
   const [map, catalog, logic] = await Promise.all(["map.json", "catalog.json", "logic.json"].map((name) => readJson(deps.s3, folder + name)));
+  if (item.kind === "script") return { ...previewGame(map, catalog, logic), version: item.version, script: (await readObject(deps.s3, folder + logic.script)).toString("utf8") };
   const zone = map.buildZones[0];
   const at = (point) => ({ x: point.x - zone.x, y: point.y - zone.y });
   return {
@@ -288,7 +325,7 @@ async function copyPack(s3, sub, item) {
     CopySource: process.env.UPLOADS_BUCKET + "/" + Key.split("/").map(encodeURIComponent).join("/"),
     MetadataDirective: "REPLACE",
     TaggingDirective: "REPLACE",
-    ContentType: Key.endsWith(".png") ? "image/png" : Key.endsWith(".json") ? "application/json" : "application/octet-stream",
+    ContentType: Key.endsWith(".png") ? "image/png" : Key.endsWith(".json") ? "application/json" : Key.endsWith(".luau") ? "text/plain; charset=utf-8" : "application/octet-stream",
     CacheControl: "public, max-age=31536000, immutable",
   }))));
   return manifest;
@@ -409,7 +446,7 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, author, inje
     return reply(200, { key: publicKey(null) });
   }
   if (method === "GET" && path === "/api/my-maps") return reply(200, { maps: await listMaps(ddb, table, sub) });
-  if (method === "POST" && path === "/api/my-maps") return reply(200, { map: await createMap(ddb, table, sub, body, deps) });
+  if (method === "POST" && path === "/api/my-maps") return reply(200, { map: await createMap(ddb, table, sub, body, deps, groupsOf(claims).includes("admin")) });
 
   const match = path.match(/^\/api\/my-maps\/([^/]+)(?:\/(messages|preview|delete|test|publish|unpublish))?$/);
   if (match) {

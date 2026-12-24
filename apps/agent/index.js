@@ -16,7 +16,7 @@ const deps = {
   s3: new S3Client({}),
   kms: new KMSClient({}),
   queue: (job) => sqs.send(new SendMessageCommand({ QueueUrl: process.env.AGENT_QUEUE_URL, MessageBody: JSON.stringify(job) })),
-  run: (folder, item, key) => runSim([path.join(ROOT, "cgf-sim")], path.join(ROOT, "tower-defense"), folder, item, key),
+  run: (folder, item, key) => runSim([path.join(ROOT, "cgf-sim")], path.join(ROOT, "packs"), folder, item, key),
   log: (text) => console.log(text),
 };
 

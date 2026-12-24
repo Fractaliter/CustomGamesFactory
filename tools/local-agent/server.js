@@ -66,6 +66,22 @@ async function readBody(request) {
   return Buffer.concat(parts).toString("utf8");
 }
 
+// A game with its own rules: reads a skill, asks about resources, then gives the Legion map. Every later remark tries the same map again.
+function pretendGame(client, messages) {
+  const call = (name, input) => ({ type: "tool_use", id: "toolu_" + name + "_" + messages.length, name, input });
+  const done = messages.filter((message) => message.role === "assistant").flatMap((message) => message.content).filter((part) => part.type === "tool_use").map((part) => part.name);
+  if (!done.includes("open_skill")) return [call("open_skill", { name: "plan-gry" }), call("list_resources", { kind: "units" })];
+  if (!done.includes("ask_player")) {
+    return [call("write_map", {
+      name: "Straż Świtu", players: 4, nexus: true, roads: ["polnoc", "srodek", "poludnie"], points: [{ id: "oboz", x: 30, y: 23 }],
+      towers: [{ x: 27, y: 7.6 }, { x: 28.4, y: 26.6 }, { x: 27, y: 38.4 }, { x: 20, y: 18 }, { x: 20, y: 28 }],
+    }), call("ask_player", { about: "resources", question: "Proponuję: tłum to Pełzacze i Biegacze, wojownicy to Słudzy i Zaklinacze, wódz to Herszt. Których użyć?", options: ["Użyj tej propozycji", "Wybierz sam"] })];
+  }
+  if (!done.includes("write_units")) return [call("write_units", { units: ["pelzacz", "biegacz", "sluga", "zaklinacz", "pancerny", "herszt", "kolos"].map((id) => ({ id, from: id, name: id[0].toUpperCase() + id.slice(1) })) })];
+  if (!done.includes("write_script")) return [call("write_script", { script: fs.readFileSync(path.join(client, "tools/maps/legion.luau"), "utf8") })];
+  return [{ type: "text", text: "Stawiacie wojowników przy drogach, a co falę bronią oni nexusa." }, call("try_map", { difficulty: "easy" })];
+}
+
 // Answers like the Claude API: first a map that is too easy, then harder ones until the bot is pleased. A remark with "?" gets text, "trudn" a harder map.
 function pretendModel(client) {
   const spec = JSON.parse(fs.readFileSync(path.join(client, "tools/sim/example-map.json"), "utf8"));
@@ -74,7 +90,11 @@ function pretendModel(client) {
     waves: { ...spec.waves, list: spec.waves.list.map((wave) => ({ ...wave, hpScale: Math.round(wave.hpScale * scale * 100) / 100 })) },
   });
   return http.createServer(async (request, response) => {
-    const { messages } = JSON.parse(await readBody(request));
+    const { messages, tools } = JSON.parse(await readBody(request));
+    if (tools.some((tool) => tool.name === "write_script")) {
+      const content = pretendGame(client, messages);
+      return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content, usage: { input_tokens: 1500, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }), 500);
+    }
     const spoken = messages.filter((message) => message.role === "user" && typeof message.content === "string");
     const tries = messages.length - 1 - messages.lastIndexOf(spoken.at(-1));
     const said = spoken.at(-1).content.split("Gracz pisze:\n").at(-1);
@@ -154,13 +174,13 @@ async function main() {
 
   const { items, objects } = load();
   const command = ["dotnet", path.join(bin, "bin/cgf-sim.dll")];
-  const template = path.join(client, "Assets/StreamingAssets/Packs/tower-defense");
+  const packs = path.join(client, "Assets/StreamingAssets/Packs");
   const deps = {
     ddb: fakeDdb(items), table: "local", bucket: "local", s3: fakeS3(objects), kms: fakeKms(), kmsKey: "local",
     queue: async (job) => {
       setImmediate(() => handleJob(job, deps).then(() => save(items, objects), (error) => console.error("worker: " + error.name)));
     },
-    run: (folder, item, key) => runSim(command, template, folder, item, key, extraEnv),
+    run: (folder, item, key) => runSim(command, packs, folder, item, key, extraEnv),
     log: (text) => console.log(text),
   };
 
@@ -220,7 +240,7 @@ async function main() {
       if (url.pathname === "/oauth2/token") {
         const name = new URLSearchParams(await readBody(request)).get("code") === "bartek" ? "bartek" : "alicja";
         const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-        const token = [part({ alg: "none" }), part({ sub: name, email: name + "@localhost", exp: Math.floor(Date.now() / 1000) + 86400 }), "x"].join(".");
+        const token = [part({ alg: "none" }), part({ sub: name, email: name + "@localhost", "cognito:groups": name === "alicja" ? ["admin"] : [], exp: Math.floor(Date.now() / 1000) + 86400 }), "x"].join(".");
         return json(response, 200, { id_token: token, access_token: token, expires_in: 86400 });
       }
       if (url.pathname.startsWith("/local-file/models/")) {
@@ -235,7 +255,8 @@ async function main() {
         if (!/^\/api\/(agent|my-maps)/.test(url.pathname)) return json(response, 404, { error: "Lokalnie działają tylko mapy graczy." });
         const text = await readBody(request);
         const event = { requestContext: { http: { method: request.method } }, rawPath: url.pathname };
-        const answer = await handleMyMaps(event, deps.ddb, "local", claimsOf(request), text ? JSON.parse(text) : {}, (status, value) => ({ status, value }), claimsOf(request)?.sub || "", deps);
+        const claims = claimsOf(request);
+        const answer = await handleMyMaps(event, deps.ddb, "local", claims && { ...claims, "cognito:groups": claims.sub === "alicja" ? "[admin]" : "" }, text ? JSON.parse(text) : {}, (status, value) => ({ status, value }), claims?.sub || "", deps);
         if (request.method === "POST") save(items, objects);
         return json(response, answer.status, answer.value);
       }

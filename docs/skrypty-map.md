@@ -44,6 +44,8 @@ Skrypt innego gracza działa na naszych komputerach, więc:
 - ma limit 200 000 kroków na jeden takt meczu i 32 MB pamięci, a na mapie może być 400 jednostek,
 - błąd albo przekroczenie limitu kończy mecz u wszystkich tak samo, z numerem linii.
 
+Limit pamięci może wypaść na telefonie w innym kroku niż na komputerze. Sprawdziliśmy to na emulatorze Androida, reszta wyników była identyczna. Dlatego agent odrzuca mapy, które zajmują ponad 16 MB.
+
 Liczymy kroki, nie czas, więc wolny telefon i szybki komputer przerwą skrypt w tym samym miejscu.
 
 ## Ten sam mecz u wszystkich
