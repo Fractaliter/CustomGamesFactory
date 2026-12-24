@@ -324,7 +324,7 @@
     } else {
       enter.append(
         el("h1", "", "Wejdź do kuźni"),
-        el("p", "muted", "Strategie, MOBA i wspólne Oblężenie: solo z komputerem, 1v1 albo 2v2. Grasz w CGFClient na Windows albo Androidzie, a konto jest to samo co tutaj."),
+        el("p", "muted", "Strategie, MOBA i wspólne Oblężenie: solo z komputerem, 1v1 albo 2v2. Do tego planszówki solo. Grasz w CGFClient na Windows albo Androidzie, a konto jest to samo co tutaj."),
         launch,
         more,
         now,
@@ -336,6 +336,7 @@
     modes.setAttribute("aria-label", "Tryby gry");
     ((window.CGFLobby && window.CGFLobby.modes) || []).forEach((mode) => modes.append(window.CGFLobby.modeCard(mode)));
     home.append(hero, modes);
+    if (window.CGFBoards) home.append(window.CGFBoards.section("home-boards"));
     app.replaceChildren(home);
     if (window.CGFMapList) window.CGFMapList.loadPlayerMaps().then((maps) => {
       if (!maps.length) return;
@@ -677,6 +678,10 @@
     if (path === "/callback") {
       app.innerHTML = "<p class='muted'>Kończę logowanie…</p>";
       finishCallback().catch(() => renderError("Logowanie nie powiodło się."));
+      return;
+    }
+    if (path === "/boards" || path.startsWith("/boards/")) {
+      window.CGFBoards.render(app, path.slice("/boards/".length));
       return;
     }
     if (path === "/account") {

@@ -183,6 +183,22 @@ main > .panel > :is(h1, h2, p, form) { flex-basis: 100%; }
 .home-made { grid-column: 1 / -1; margin: 12px 0 0; }
 .map-versions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
 
+/* Board games: pictures of the real table */
+.modes-boards .mode img, .board-shot { image-rendering: auto; }
+.modes-boards .mode img { filter: brightness(0.9); }
+.board-page { width: 100%; max-width: 1240px; display: grid; gap: 24px; }
+.board-hero { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.5fr); gap: 32px; align-items: center; padding: 32px; }
+.board-intro { display: grid; gap: 16px; }
+.board-shot { display: block; width: 100%; height: auto; border: 2px solid var(--steel); }
+.board-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.board-actions .primary { min-height: 60px; font-size: 22px; }
+.board-rules { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; }
+.board-how, .board-side { display: grid; gap: 14px; align-content: start; }
+.board-goal { font-size: 22px; font-weight: 700; }
+.board-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px; }
+.board-steps li { counter-increment: step; display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; }
+.board-steps li::before { content: counter(step); display: grid; place-items: center; height: 36px; border: 2px solid var(--hot); background: linear-gradient(#4a2412, #1a0c06); color: var(--gold); font-weight: 700; }
+
 /* Room link */
 .play-preview { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; image-rendering: pixelated; border: 2px solid var(--steel); background: #0b1a33; }
 canvas.play-preview { image-rendering: auto; background: #6d675f; }
@@ -504,7 +520,7 @@ body.admin-mode main {
 .admin-shell { background: rgba(12, 10, 9, 0.94); }
 
 @media (max-width: 1000px) {
-  .home-hero, .lobby { grid-template-columns: 1fr; }
+  .home-hero, .lobby, .board-hero, .board-rules { grid-template-columns: minmax(0, 1fr); }
   .logo { max-width: 46vh; }
   .channel { max-height: 520px; }
 }
