@@ -768,6 +768,11 @@
       const versions = await window.CGFMapList.versionLinks(map, "/resources/maps/", loadMaps).catch(() => null);
       if (versions) wrap.append(versions);
       wrap.append(el("p", "", window.CGFMapList.note(map) + " · " + (map.bytes / 1048576).toFixed(1).replace(".", ",") + " MB"));
+      if (window.CGFMapList.isPlayerMap(map)) {
+        const card = window.CGFMapList.playerCard(map);
+        wrap.append(el("p", "", card.text + " · wersja " + map.version), el("p", "resources-map-bill", card.note));
+        wrap.append(el("p", "muted", "Koszt to rachunek autora u dostawcy modelu za całą rozmowę z agentem, także za nieudane próby. Grasz w CGFClient: Tower Defense, przycisk Mapy graczy."));
+      }
       const hash = el("p", "muted resources-map-hash", "Hash: " + map.hash);
       wrap.append(hash);
     } catch (error) {

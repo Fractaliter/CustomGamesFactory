@@ -292,6 +292,7 @@ describe("player maps", () => {
     assert.equal(live.published, 1);
     assert.equal(mapIsPlayable(record(map.id), "bob"), true);
     assert.equal(record(map.id).author, "Ala");
+    assert.equal(record(map.id).game, "td");
     assert.ok(record(map.id).usd > 0 && record(map.id).seconds > 0);
     assert.equal((await call("bob", "POST", `/my-maps/${map.id}/unpublish`)).status, 404);
 

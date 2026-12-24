@@ -14,7 +14,7 @@
     modes: MODES.filter((mode) => !mode.soon),
     modeCard,
     render(root, user) {
-      const state = { maps: [], games: [], chat: [], notice: "", loaded: false };
+      const state = { maps: [], playerMaps: [], games: [], chat: [], notice: "", loaded: false };
       let shown = "";
 
       async function api(path) {
@@ -34,6 +34,7 @@
         const shell = el("div", "lobby");
         const main = el("div", "lobby-main");
         main.append(playPlate(), gamesPlate(), mapsPlate());
+        if (state.playerMaps.length) main.append(playerMapsPlate());
         shell.append(main, channelPlate());
         root.replaceChildren(shell);
         const log = root.querySelector(".bnet-log");
@@ -90,6 +91,15 @@
         return plate;
       }
 
+      function playerMapsPlate() {
+        const plate = el("section", "plate");
+        plate.append(plateHead("Mapy graczy", "zrobione z agentem"));
+        const row = el("div", "modes");
+        state.playerMaps.slice(0, 6).forEach((map) => row.append(modeCard(window.CGFMapList.playerCard(map))));
+        plate.append(row);
+        return plate;
+      }
+
       function channelPlate() {
         const side = el("aside", "plate channel");
         side.append(plateHead("Kanał", state.nickname));
@@ -136,6 +146,10 @@
       state.nickname = playerName(user);
       paint();
       refreshList();
+      window.CGFMapList.loadPlayerMaps().then((maps) => {
+        state.playerMaps = maps;
+        paint();
+      }).catch(() => {});
       const pollTimer = setInterval(refreshList, 2000);
       window.addEventListener("pagehide", () => clearInterval(pollTimer), { once: true });
     },

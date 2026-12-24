@@ -40,7 +40,11 @@ Skrypt: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.
 
 Każda mapa pokazuje koszt i czas generacji: osobno dla każdej wersji i łącznie dla całej rozmowy. Liczą się też nieudane próby, bo gracz za nie płaci. Suma obejmuje również odpowiedzi samym tekstem. Czas to praca agenta (model, składanie paczki, mecze bota), bez czekania na gracza i bez czekania w kolejce. Koszt pochodzi z cennika dostawcy i liczby tokenów, więc rachunek dostawcy może się trochę różnić.
 
-Te dane są w rekordzie mapy, nie w paczce. Publikacja przenosi je na kartę mapy.
+Te dane są w rekordzie mapy, nie w paczce. Publikacja przenosi je na kartę mapy. Opublikowane mapy z autorem, kosztem i czasem widać na stronie głównej, na kanale, na stronie mapy i w kliencie. Formularz nowej mapy podaje koszt trzech ostatnich.
+
+## Publikacja ze strony
+
+Ekran mapy na `/my-maps` pokazuje trzy kroki: zapisana wersja, mecz próbny w CGFClient (Tower Defense, Mapy graczy, Testuj), publikacja. Przycisk publikacji włącza się po meczu próbnym tej wersji. Stamtąd można też zdjąć mapę z półki. Mapę zmienia się wiadomością do agenta, a każda poprawka to nowa wersja.
 
 ## Droga mapy
 
