@@ -241,6 +241,7 @@ function createDom(options) {
 }
 
 function loadScript(env, file) {
+  if (file === "editor.js") loadScript(env, "map-list.js");
   const source = fs.readFileSync(path.join(rootDir, file), "utf8");
   vm.runInContext(source, env.context, { filename: file });
   if (env.context.CGFEditor) env.windowObj.CGFEditor = env.context.CGFEditor;

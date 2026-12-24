@@ -401,15 +401,15 @@
 
   function officialItems(maps, made) {
     const items = [];
-    (maps || []).forEach((map) => {
+    window.CGFMapList.group(maps).forEach((map) => {
       items.push({
         type: "map",
         id: map.id,
         name: map.name,
-        note: (map.players || "?") + " graczy · " + (map.view || "isometric"),
+        note: window.CGFMapList.note(map),
         href: "/resources/maps/" + encodeURIComponent(map.id),
         previewUrl: map.previewUrl || "",
-        search: [map.id, map.name, map.view, "mapa", "map"].join(" "),
+        search: [...map.versions.flatMap((version) => [version.id, version.name]), map.view, "mapa", "map"].join(" "),
       });
     });
     SPRITES.forEach((sprite) => {
@@ -765,7 +765,9 @@
       wrap.append(back);
       wrap.append(el("h1", "", map.name));
       wrap.append(mapPreview(map, "resources-map-hero"));
-      wrap.append(el("p", "", "Widok: " + (map.view || "isometric") + " · " + map.players + " graczy · " + map.bytes + " B"));
+      const versions = await window.CGFMapList.versionLinks(map, "/resources/maps/", loadMaps).catch(() => null);
+      if (versions) wrap.append(versions);
+      wrap.append(el("p", "", window.CGFMapList.note(map) + " · " + (map.bytes / 1048576).toFixed(1).replace(".", ",") + " MB"));
       const hash = el("p", "muted resources-map-hash", "Hash: " + map.hash);
       wrap.append(hash);
     } catch (error) {

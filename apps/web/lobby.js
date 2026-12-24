@@ -81,10 +81,10 @@
         const plate = el("section", "plate");
         plate.append(plateHead("Oficjalne mapy", ""));
         const row = el("div", "modes");
-        const known = MODES.filter((mode) => state.maps.some((map) => map.id === mode.id));
-        known.forEach((mode) => row.append(modeCard(mode)));
-        state.maps.filter((map) => !MODES.some((mode) => mode.id === map.id)).forEach((map) => {
-          row.append(modeCard({ id: map.id, name: map.name, text: "Miejsca: " + map.players, image: map.previewUrl }));
+        window.CGFMapList.group(state.maps).forEach((map) => {
+          const mode = MODES.find((item) => item.id === map.base);
+          const note = window.CGFMapList.note(map);
+          row.append(modeCard(mode ? { ...mode, id: map.id, art: mode.id, note } : { id: map.id, name: map.name, text: note, image: map.previewUrl }));
         });
         plate.append(state.maps.length || !state.loaded ? row : el("p", "muted", "Nie ma jeszcze oficjalnej mapy."));
         return plate;
@@ -144,15 +144,16 @@
   function modeCard(mode) {
     const card = el("a", "mode");
     card.href = "/resources/maps/" + encodeURIComponent(mode.id);
-    const known = MODES.some((item) => item.id === mode.id);
-    if (known || mode.image) {
+    const art = mode.art || (MODES.some((item) => item.id === mode.id) ? mode.id : "");
+    if (art || mode.image) {
       const image = el("img");
-      image.src = known ? "/art/card-" + mode.id + ".jpg" : mode.image;
+      image.src = art ? "/art/card-" + art + ".jpg" : mode.image;
       image.alt = "";
       card.append(image);
     }
     const text = el("span", "mode-text");
     text.append(el("span", "mode-name", mode.name), el("span", "muted", mode.text));
+    if (mode.note) text.append(el("span", "mode-note", mode.note));
     card.append(text);
     return card;
   }
