@@ -239,6 +239,7 @@ function createDom(options) {
 }
 
 function loadResources(env) {
+  vm.runInContext(fs.readFileSync(path.join(rootDir, "map-list.js"), "utf8"), env.context, { filename: "map-list.js" });
   const source = fs.readFileSync(path.join(rootDir, "resources.js"), "utf8");
   vm.runInContext(source, env.context, { filename: "resources.js" });
 }
@@ -334,6 +335,20 @@ describe("factory resources page", () => {
     assert.match(env.app.textContent, /Następna/);
     const items = api.officialItems([{ id: "two-camps", name: "Dwa obozy", players: 2, view: "isometric" }]);
     assert.equal(items.length, 1 + api.SPRITES.length + api.MODELS.length);
+    const pair = api.officialItems([
+      { id: "two-camps", name: "Dwa obozy", players: 2, view: "isometric" },
+      { id: "rts-2v2", name: "RTS 2v2", players: 4, view: "isometric" },
+      { id: "rts", name: "RTS", players: 2, view: "isometric" },
+      { id: "siege", name: "Oblężenie", players: 4, view: "action3d" },
+      { id: "nowa", name: "Nowa", players: 3 },
+    ]).filter((item) => item.type === "map");
+    assert.deepEqual(Array.from(pair, (item) => item.name + ": " + item.note), [
+      "RTS: 1v1 i 2v2 · widok izometryczny",
+      "Oblężenie: 1–4 graczy razem · widok 3D",
+      "Dwa obozy: 1v1 · widok izometryczny",
+      "Nowa: do 3 graczy",
+    ]);
+    assert.equal(api.filterItems(pair, { type: "map", q: "rts 2v2", page: 1 }).length, 1);
     const sprites = api.filterItems(items, { type: "sprite", q: "", page: 1 });
     assert.equal(sprites.length, api.SPRITES.length);
     const mine = api.filterItems(items, { type: "all", q: "kopalnia", page: 1 });

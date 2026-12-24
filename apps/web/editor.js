@@ -82,7 +82,7 @@
     card.href = "/editor/maps/" + encodeURIComponent(map.id);
     card.append(mapPreview(map, "editor-map-preview"));
     card.append(el("strong", "", map.name));
-    card.append(el("span", "muted", (map.players || "?") + " graczy · " + (map.view || "isometric")));
+    card.append(el("span", "muted", window.CGFMapList.note(map)));
     return card;
   }
 
@@ -102,7 +102,7 @@
         return;
       }
       const grid = el("div", "editor-maps");
-      maps.forEach((map) => grid.append(mapCard(map)));
+      window.CGFMapList.group(maps).forEach((map) => grid.append(mapCard(map)));
       wrap.append(grid);
     } catch (error) {
       wrap.replaceChildren();
@@ -127,7 +127,9 @@
       wrap.append(el("h1", "", map.name));
       wrap.append(soonNote());
       wrap.append(mapPreview(map, "editor-map-hero"));
-      wrap.append(el("p", "", "Widok: " + (map.view || "isometric") + " · " + map.players + " graczy · " + map.bytes + " B"));
+      const versions = await window.CGFMapList.versionLinks(map, "/editor/maps/", loadMaps).catch(() => null);
+      if (versions) wrap.append(versions);
+      wrap.append(el("p", "", window.CGFMapList.note(map) + " · " + (map.bytes / 1048576).toFixed(1).replace(".", ",") + " MB"));
       wrap.append(el("p", "muted editor-hash", "Hash: " + map.hash));
     } catch (error) {
       wrap.replaceChildren();

@@ -32,7 +32,7 @@ Administrator wybiera na `/my-maps` rodzaj „Gra z własnymi zasadami”. Droga
 - Boty grają trzy mecze, a czwarty jest bez ruchu graczy. Bezczynni gracze muszą przegrać.
 - Jedna wiadomość to najwyżej 3 USD, 40 zapytań do modelu i 5 prób mapy.
 - `POST /api/my-maps` przyjmuje `kind: "script"` tylko od grupy `admin`, także po otwarciu map dla wszystkich.
-- Mapę testową otwiera klient z silnikiem skryptów. Obecnie wydany klient 0.9.4 go nie ma.
+- Mapę testową otwiera klient od wersji 0.9.5: ma silnik skryptów i pobiera mapę w pokoju.
 
 Skrypt: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.md`.
 
