@@ -1,0 +1,12 @@
+{
+  "id": "poker",
+  "version": 1,
+  "engine": 1,
+  "name": "Texas Hold'em",
+  "note": "2–4 graczy, żetony",
+  "about": "Zbierz najlepszy układ z dwóch swoich kart i pięciu wspólnych. Wygrywa ostatni gracz z żetonami.",
+  "how": "Każdy dostaje dwie własne karty. Na stół trafia pięć wspólnych: najpierw trzy, potem po jednej, a po każdym odkryciu jest licytacja. Wygrywa najlepszy układ pięciu kart albo ten, kto zostanie sam, gdy inni spasują. Od najsłabszego: wysoka karta, para, dwie pary, trójka, strit, kolor, ful, kareta, poker. Ciemne rosną co sześć rozdań. Kto straci żetony, odpada.",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "pieces": "cards"
+}

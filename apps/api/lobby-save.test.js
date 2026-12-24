@@ -108,3 +108,47 @@ test("a read without changes saves nothing", async () => {
   await call("b", "GET", room.path);
   assert.equal(room.row().version, 3);
 });
+
+function open(id) {
+  const room = counting(id);
+  Object.assign(room.row(), { status: "open", countdownEndsAt: 0, slots: 4 });
+  rows.set("MAP#rts|META", { pk: "MAP#rts", sk: "META", id: "rts", name: "RTS", official: true, listed: true, players: 4, hash: "h" });
+  return room;
+}
+
+test("the host takes a player out, and that player cannot come back to this room", async () => {
+  const room = open("kick");
+  const after = await call("a", "POST", room.path + "/kick", { sub: "b" });
+  assert.equal(after.status, 200);
+  assert.deepEqual(after.lobby.players.map((player) => player.sub), ["a"]);
+  assert.equal(after.lobby.kicked, undefined);
+  assert.ok(after.lobby.chat.some((line) => line.text === "b wyrzucony przez gospodarza."));
+  for (const [method, action, body] of [["GET", ""], ["POST", "/join"], ["POST", "/heartbeat"], ["POST", "/chat", { text: "hej" }], ["POST", "/ready", { ready: true }]]) {
+    const refused = await call("b", method, room.path + action, body);
+    assert.equal(refused.status, 400, action);
+    assert.equal(refused.error, "Gospodarz usunął Cię z tego pokoju.");
+  }
+  assert.equal((await call("c", "POST", room.path + "/join")).status, 200);
+  assert.equal((await call("b", "POST", open("other").path + "/join")).status, 200);
+});
+
+test("only the host may take out, not themselves, and not after the countdown began", async () => {
+  const room = open("kick-rules");
+  assert.equal((await call("b", "POST", room.path + "/kick", { sub: "a" })).status, 400);
+  assert.equal((await call("x", "POST", room.path + "/kick", { sub: "a" })).status, 400);
+  assert.equal((await call("a", "POST", room.path + "/kick", { sub: "a" })).status, 400);
+  assert.equal((await call("a", "POST", room.path + "/kick", {})).status, 200);
+  assert.equal(room.row().players.length, 2);
+  room.row().status = "counting";
+  room.row().countdownEndsAt = Date.now() + 60000;
+  assert.equal((await call("a", "POST", room.path + "/kick", { sub: "b" })).status, 400);
+  assert.equal(room.row().players.length, 2);
+});
+
+test("leaving a room twice, or after being taken out, says nothing in the chat", async () => {
+  const room = open("leave");
+  await call("a", "POST", room.path + "/kick", { sub: "b" });
+  const lines = room.row().chat.length;
+  assert.equal((await call("b", "POST", room.path + "/leave")).left, true);
+  assert.equal(room.row().chat.length, lines);
+});

@@ -1,0 +1,13 @@
+{
+  "id": "slowolejka",
+  "version": 2,
+  "engine": 2,
+  "name": "Słowolejka",
+  "note": "2–4 graczy, słowa",
+  "about": "Układaj słowa z liter na wspólnej planszy. Rzadkie litery i kolorowe pola dają więcej punktów.",
+  "how": "Przeciągnij litery ze stojaka na planszę albo dotknij litery, a potem pola. Pierwsze słowo musi przejść przez środek, a każde następne musi się łączyć z tym, co już leży. L×2 i L×3 mnożą literę, S×2 i S×3 całe słowo. Siedem liter naraz to 50 punktów więcej. Pusta płytka zastępuje dowolną literę. Litery do wymiany połóż na polu „Do wymiany”.\n\nKomputer układa tylko powszechnie znane słowa. Ty możesz użyć każdego ze słownika.\n\nLista słów: SJP.PL, licencja CC BY 4.0. Znane słowa: także FrequencyWords, CC BY-SA 4.0.",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "pieces": "letters",
+  "words": "pl"
+}

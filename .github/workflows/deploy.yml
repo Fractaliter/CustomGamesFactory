@@ -17,7 +17,7 @@ jobs:
         working-directory: apps/api
         run: npm install --omit=dev
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/lobby-save.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/api/my-maps.test.js apps/api/models.test.js apps/api/credits.test.js apps/api/ticket.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js apps/web/client.test.js apps/web/boards.test.js packages/pack-schema/validate-pack.test.js
+        run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/lobby-save.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/api/my-maps.test.js apps/api/models.test.js apps/api/credits.test.js apps/api/ticket.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js apps/web/client.test.js apps/web/boards.test.js apps/web/board-packs.test.js packages/pack-schema/validate-pack.test.js
       - name: Check the match server
         working-directory: apps/match
         run: |
@@ -41,6 +41,7 @@ jobs:
           grep -q "/app.js" /tmp/home.html
           curl -fsS http://127.0.0.1:8088/callback | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/boards/rumi | grep -q "Custom Games Factory"
+          curl -fsS http://127.0.0.1:8088/board-packs/index.json | grep -q "slowolejka"
           curl -fsS http://127.0.0.1:8088/account | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/play/g-demo | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/admin | grep -q "Custom Games Factory"

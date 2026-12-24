@@ -1,0 +1,521 @@
+-- Words on a common board. The list of words comes with the game (cgf.word, cgf.fit). A person may lay every word of
+-- the dictionary, the computer only those that people know.
+
+local SIZE = 15
+local CENTER = 8 * SIZE - 7
+local RACK = 7
+local TURN = 180000
+local ALL_LETTERS = 50
+local MOST = 6000       -- words that the computer looks at in one turn
+-- letter = {how many, points}
+local LETTERS = {
+    {"a", 9, 1}, {"ą", 1, 5}, {"b", 2, 3}, {"c", 3, 2}, {"ć", 1, 6}, {"d", 3, 2}, {"e", 7, 1}, {"ę", 1, 5},
+    {"f", 1, 5}, {"g", 2, 3}, {"h", 2, 3}, {"i", 8, 1}, {"j", 2, 3}, {"k", 3, 2}, {"l", 3, 2}, {"ł", 2, 3},
+    {"m", 3, 2}, {"n", 5, 1}, {"ń", 1, 7}, {"o", 6, 1}, {"ó", 1, 5}, {"p", 3, 2}, {"r", 4, 1}, {"s", 4, 1},
+    {"ś", 1, 5}, {"t", 3, 2}, {"u", 2, 3}, {"w", 4, 1}, {"y", 4, 2}, {"z", 5, 1}, {"ź", 1, 9}, {"ż", 1, 5},
+}
+local BLANKS = 2
+local CAPITAL = {["ą"] = "Ą", ["ć"] = "Ć", ["ę"] = "Ę", ["ł"] = "Ł", ["ń"] = "Ń", ["ó"] = "Ó", ["ś"] = "Ś", ["ź"] = "Ź", ["ż"] = "Ż"}
+local SMALL = {}
+
+local COUNT = cgf.players()
+local POINTS = {}
+local bonus = {}        -- place = {what it multiplies, how many times}
+local score = {}
+local current = 0
+local laid = {}         -- pieces put on the board in this turn
+local wish = {}         -- what the computer wants its blanks to be
+local choices = nil     -- when a blank may be more than one letter
+local shown = {}        -- places of the last word
+local quiet = 0         -- turns in a row without points
+local first = true
+
+for _, one in LETTERS do POINTS[one[1]] = one[3] end
+for small, big in CAPITAL do SMALL[big] = small end
+
+local function rack(player) return "rack" .. player end
+local function swap(player) return "swap" .. player end
+local function lettersOf(text)
+    local list = {}
+    local at = 1
+    while at <= #text do
+        -- A Polish letter takes two bytes.
+        local size = string.byte(text, at) >= 128 and 2 or 1
+        table.insert(list, string.sub(text, at, at + size - 1))
+        at += size
+    end
+    return list
+end
+local function upper(text)
+    local list = lettersOf(text)
+    for at, one in list do list[at] = CAPITAL[one] or string.upper(one) end
+    return table.concat(list)
+end
+
+-- A face is the letter and its points: ą5. A blank that became a letter has 0.
+local function read(piece)
+    local face = cgf.face(piece)
+    if face == "blank" then return nil, 0 end
+    return string.sub(face, 1, -2), tonumber(string.sub(face, -1))
+end
+
+local function slotOf(row, column) return (row - 1) * SIZE + column end
+
+local function grid()
+    local cells = {}
+    for _, piece in cgf.pieces("board") do
+        local _, slot = cgf.where(piece)
+        local letter, points = read(piece)
+        cells[slot] = {piece = piece, letter = letter, points = points, new = laid[piece]}
+    end
+    return cells
+end
+
+-- The neighbour of a place, or nil outside of the board. Across is 1, down is SIZE.
+local function beside(slot, step)
+    if step == 1 and slot % SIZE == 0 or step == -1 and slot % SIZE == 1 then return nil end
+    local other = slot + step
+    return other >= 1 and other <= SIZE * SIZE and other or nil
+end
+
+-- All places of the word that goes through this one.
+local function wordAt(cells, slot, step)
+    while true do
+        local before = beside(slot, -step)
+        if not before or not cells[before] then break end
+        slot = before
+    end
+    local list = {}
+    while slot and cells[slot] do
+        table.insert(list, slot)
+        slot = beside(slot, step)
+    end
+    return list
+end
+
+local function pointsOf(cells, places)
+    local sum, times = 0, 1
+    for _, slot in places do
+        local cell = cells[slot]
+        local extra = cell.new and bonus[slot]
+        sum += cell.points * (extra and extra[1] == "letter" and extra[2] or 1)
+        if extra and extra[1] == "word" then times *= extra[2] end
+    end
+    return sum * times
+end
+
+-- The words that the letters of this turn make, the main one first, or nil and what is wrong.
+local function look(cells)
+    local new = {}
+    for slot in cells do if cells[slot].new then table.insert(new, slot) end end
+    table.sort(new)
+    if #new == 0 then return nil, "Połóż litery na planszy." end
+    local row, column = true, true
+    for _, slot in new do
+        if (slot - 1) // SIZE ~= (new[1] - 1) // SIZE then row = false end
+        if (slot - new[1]) % SIZE ~= 0 then column = false end
+    end
+    if not row and not column then return nil, "Litery muszą leżeć w jednej linii." end
+    local step = row and 1 or SIZE
+    if #new == 1 and #wordAt(cells, new[1], 1) == 1 then step = SIZE end
+    local main = wordAt(cells, new[1], step)
+    for _, slot in new do
+        if not table.find(main, slot) then return nil, "Między literami jest przerwa." end
+    end
+    if #main < 2 then return nil, "Słowo musi mieć co najmniej dwie litery." end
+    local words = {main}
+    local touches = #main > #new
+    for _, slot in new do
+        local other = wordAt(cells, slot, step == 1 and SIZE or 1)
+        if #other > 1 then
+            table.insert(words, other)
+            touches = true
+        end
+    end
+    if first then
+        if not cells[CENTER] then return nil, "Pierwsze słowo musi przejść przez środek planszy." end
+    elseif not touches then return nil, "Słowo musi się łączyć z tym, co już leży." end
+    local total = #new == RACK and ALL_LETTERS or 0
+    for _, places in words do total += pointsOf(cells, places) end
+    return words, total
+end
+
+local function textOf(cells, places, blanks)
+    local text = ""
+    for _, slot in places do text ..= cells[slot].letter or blanks[cells[slot].piece] or "?" end
+    return text
+end
+
+local function scores()
+    for player = 1, COUNT do cgf.label(player, score[player] .. " pkt") end
+    cgf.goal("W worku: " .. #cgf.pieces("bag"))
+end
+
+local nextTurn
+
+local function finish(closer)
+    -- Letters that are left take points away, and the player who has none gets them.
+    local left = 0
+    for player = 1, COUNT do
+        local sum = 0
+        for _, piece in cgf.pieces(rack(player)) do
+            local _, points = read(piece)
+            sum += points
+        end
+        score[player] -= sum
+        left += sum
+    end
+    if closer then score[closer] += left end
+    scores()
+    print("end " .. table.concat(score, " "))
+    local best = math.max(unpack(score))
+    local winners = {}
+    for player = 1, COUNT do if score[player] == best then table.insert(winners, player) end end
+    cgf.win(unpack(winners))
+end
+
+local function draw(player)
+    while #cgf.pieces(rack(player)) < RACK do
+        local piece = cgf.top("bag")
+        if not piece then break end
+        cgf.move(piece, rack(player))
+    end
+end
+
+-- ---- the turn of a player
+
+local function offer(player)
+    local list = {}
+    if choices then
+        for at, one in choices do table.insert(list, {id = "w" .. at, text = upper(one.text)}) end
+        table.insert(list, {id = "back", text = "Wróć"})
+        return cgf.buttons(player, list)
+    end
+    local swapping = #cgf.pieces(swap(player))
+    if next(laid) then
+        local words, total = look(grid())
+        table.insert(list, {id = "play", text = words and "Zagraj: " .. total .. " pkt" or "Zagraj"})
+        table.insert(list, {id = "undo", text = "Cofnij"})
+    elseif swapping > 0 then
+        table.insert(list, {id = "swap", text = "Wymień: " .. swapping})
+        table.insert(list, {id = "undo", text = "Cofnij"})
+    else
+        table.insert(list, {id = "mix", text = "Wymieszaj"})
+        table.insert(list, {id = "pass", text = "Pas"})
+    end
+    cgf.buttons(player, list)
+end
+
+local function undo(player)
+    choices = nil
+    for piece in laid do cgf.move(piece, rack(player)) end
+    for _, piece in cgf.pieces(swap(player)) do cgf.move(piece, rack(player)) end
+    laid = {}
+end
+
+local function begin(player)
+    current = player
+    laid, wish, choices = {}, {}, nil
+    scores()
+    cgf.turn(player, TURN)
+    for other = 1, COUNT do
+        -- Everybody may put their own letters in order while they wait.
+        local zones = {rack(other)}
+        if other == player then
+            table.insert(zones, "board")
+            if #cgf.pieces("bag") >= RACK then table.insert(zones, swap(player)) end
+        end
+        cgf.allow(other, {take = zones, put = zones})
+    end
+    offer(player)
+end
+
+function nextTurn()
+    if quiet >= 2 * COUNT then return finish(nil) end
+    begin(current % COUNT + 1)
+end
+
+local function commit(player, blanks)
+    for piece, letter in blanks do cgf.paint(piece, letter .. "0") end
+    local cells = grid()
+    local words, total = look(cells)
+    local texts, log = {}, {}
+    for _, places in words do table.insert(texts, textOf(cells, places, {})) end
+    for _, slot in shown do cgf.mark("board", slot) end
+    shown = {}
+    for slot, cell in cells do
+        if cell.new then
+            table.insert(shown, slot)
+            cgf.mark("board", slot, "", "gold")
+        end
+    end
+    table.sort(shown)
+    for _, slot in shown do table.insert(log, slot .. ":" .. cgf.face(cells[slot].piece)) end
+    print("play " .. player .. " " .. total .. " " .. table.concat(texts, ",") .. " " .. table.concat(log, " "))
+    score[player] += total
+    quiet, first, laid = 0, false, {}
+    cgf.message("{" .. player .. "}: " .. upper(texts[1]) .. ", " .. total .. " pkt")
+    -- A letter that was waiting to be changed goes back first.
+    for _, piece in cgf.pieces(swap(player)) do cgf.move(piece, rack(player)) end
+    draw(player)
+    if #cgf.pieces(rack(player)) == 0 then return finish(player) end
+    nextTurn()
+end
+
+local function play(player)
+    local cells = grid()
+    local words, wrong = look(cells)
+    if not words then return cgf.message(wrong, player) end
+    local blanks = {}
+    for _, cell in cells do if not cell.letter then table.insert(blanks, cell.piece) end end
+    table.sort(blanks)
+    if #blanks == 0 then
+        for _, places in words do
+            local text = textOf(cells, places, {})
+            if not cgf.word(text) then return cgf.message("Nie ma słowa " .. upper(text) .. ".", player) end
+        end
+        return commit(player, {})
+    end
+    local planned = {}
+    for _, piece in blanks do planned[piece] = wish[piece] end
+    -- Every letter that a blank may be here.
+    local found = {}
+    local function try(at, chosen)
+        if at > #blanks then
+            for _, places in words do if not cgf.word(textOf(cells, places, chosen)) then return end end
+            local text = textOf(cells, words[1], chosen)
+            for other = 2, #words do text ..= " " .. textOf(cells, words[other], chosen) end
+            table.insert(found, {text = text, blanks = table.clone(chosen)})
+            return
+        end
+        if planned[blanks[at]] then
+            chosen[blanks[at]] = planned[blanks[at]]
+            return try(at + 1, chosen)
+        end
+        for _, one in LETTERS do
+            chosen[blanks[at]] = one[1]
+            try(at + 1, chosen)
+        end
+        chosen[blanks[at]] = nil
+    end
+    try(1, {})
+    if #found == 0 then return cgf.message("Żadna litera nie tworzy tu słowa.", player) end
+    if #found == 1 then return commit(player, found[1].blanks) end
+    choices = {}
+    for at = 1, math.min(#found, 35) do choices[at] = found[at] end
+    cgf.message("Wybierz, czym jest pusta płytka.", player)
+    offer(player)
+end
+
+cgf.on("move", function(player, piece, zone, slot)
+    local from = cgf.where(piece)
+    if player ~= current then
+        if from == rack(player) and zone == from then cgf.move(piece, zone, slot) end
+        return
+    end
+    -- Letters of earlier turns stay where they are.
+    if from == "board" and not laid[piece] then return end
+    if choices then choices = nil end
+    cgf.move(piece, zone, slot)
+    laid[piece] = zone == "board" or nil
+    offer(player)
+end)
+
+cgf.on("press", function(player, what)
+    if player ~= current then return end
+    if what == "play" then return play(player) end
+    if what == "undo" then undo(player) return offer(player) end
+    if what == "back" then choices = nil return offer(player) end
+    if what == "mix" then cgf.shuffle(rack(player)) return offer(player) end
+    if what == "pass" then
+        undo(player)
+        cgf.message("{" .. player .. "}: pas")
+        print("pass " .. player)
+        quiet += 1
+        return nextTurn()
+    end
+    if what == "swap" then
+        local back = cgf.pieces(swap(player))
+        draw(player)
+        for _, piece in back do cgf.move(piece, "bag") end
+        cgf.shuffle("bag")
+        cgf.message("{" .. player .. "}: wymiana, " .. #back)
+        print("swap " .. player .. " " .. #back)
+        quiet += 1
+        return nextTurn()
+    end
+    local choice = choices and choices[tonumber(string.sub(what, 2))]
+    if choice then commit(player, choice.blanks) end
+end)
+
+cgf.on("timeout", function(player)
+    undo(player)
+    cgf.message("{" .. player .. "}: koniec czasu")
+    print("pass " .. player)
+    quiet += 1
+    nextTurn()
+end)
+
+-- ---- the computer: every word that fits and that everybody knows, and from them one that suits its mood
+
+local function bot(player)
+    local cells = grid()
+    local hand, pieces, free = "", {}, 0
+    for _, piece in cgf.pieces(rack(player)) do
+        local letter = read(piece) or "?"
+        -- One blank fits almost everywhere. Two would mean tens of thousands of words to count.
+        if letter ~= "?" or not pieces[letter] then hand ..= letter end
+        pieces[letter] = pieces[letter] or {}
+        table.insert(pieces[letter], piece)
+        free += 1
+    end
+    -- It does not always find the best word. A person could not win with a machine that knows them all.
+    local mood = cgf.random(12, 34)
+    local best, bestRank
+    local counted = 0
+
+    for _, step in {1, SIZE} do
+        local side = step == 1 and SIZE or 1
+        -- What a letter on an empty place would make in the other direction.
+        local cross = {}
+        local function crossOf(slot)
+            if cross[slot] then return cross[slot] end
+            local before, after, sum = "", "", 0
+            local at = beside(slot, -side)
+            while at and cells[at] do
+                before = cells[at].letter .. before
+                sum += cells[at].points
+                at = beside(at, -side)
+            end
+            at = beside(slot, side)
+            while at and cells[at] do
+                after ..= cells[at].letter
+                sum += cells[at].points
+                at = beside(at, side)
+            end
+            cross[slot] = {before = before, after = after, sum = sum, open = before == "" and after == "", known = {}}
+            return cross[slot]
+        end
+
+        for line = 1, SIZE do
+            local function slotAt(at) return step == 1 and slotOf(line, at) or slotOf(at, line) end
+            local text, anchor, busy = "", {}, false
+            for at = 1, SIZE do
+                local slot = slotAt(at)
+                local cell = cells[slot]
+                text ..= cell and cell.letter or "."
+                anchor[at] = cell ~= nil or (first and slot == CENTER) or (not first and not crossOf(slot).open)
+                busy = busy or anchor[at]
+            end
+            if busy then
+                for from = 1, SIZE - 1 do
+                    if from == 1 or not cells[slotAt(from - 1)] then
+                        -- The word has to reach the first place that joins it with the board.
+                        local to, need = from, 0
+                        while to <= SIZE and not anchor[to] and not cells[slotAt(to)] do
+                            to += 1
+                            need += 1
+                        end
+                        -- A word that ends right before a letter goes on over it, so that letter is the place to reach.
+                        if to <= SIZE and need < free + 1 and counted < MOST then
+                            for _, word in cgf.fit(text, hand, from, to, true) do
+                                counted += 1
+                                local list = lettersOf(word)
+                                local sum, times, others, used, fine = 0, 1, 0, 0, #list > 1
+                                for at, one in list do
+                                    local slot = slotAt(from + at - 1)
+                                    local cell = cells[slot]
+                                    if cell then sum += cell.points
+                                    else
+                                        used += 1
+                                        local small = SMALL[one] or string.lower(one)
+                                        local worth = small == one and POINTS[one] or 0
+                                        local extra = bonus[slot]
+                                        local own, more = worth, 1
+                                        if extra and extra[1] == "letter" then own *= extra[2] end
+                                        if extra and extra[1] == "word" then more = extra[2] end
+                                        sum += own
+                                        times *= more
+                                        local other = crossOf(slot)
+                                        if not other.open then
+                                            if other.known[small] == nil then other.known[small] = cgf.word(other.before .. small .. other.after, true) end
+                                            if not other.known[small] then
+                                                fine = false
+                                                break
+                                            end
+                                            others += (other.sum + own) * more
+                                        end
+                                    end
+                                end
+                                if fine then
+                                    local total = sum * times + others + (used == RACK and ALL_LETTERS or 0)
+                                    -- Up to the mood more is better, and above it less.
+                                    local rank = total <= mood and total or mood - total * 0.5
+                                    if not best or rank > bestRank then best, bestRank = {list = list, from = from, line = line, step = step}, rank end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if not best then
+        if #cgf.pieces("bag") >= RACK then
+            for _, piece in cgf.pieces(rack(player)) do cgf.drag(player, piece, swap(player)) end
+            return cgf.press(player, "swap")
+        end
+        return cgf.press(player, "pass")
+    end
+    for at, one in best.list do
+        local place = best.from + at - 1
+        local slot = best.step == 1 and slotOf(best.line, place) or slotOf(place, best.line)
+        if not cells[slot] then
+            local small = SMALL[one] or string.lower(one)
+            local piece = table.remove(pieces[small == one and one or "?"])
+            if small ~= one then wish[piece] = small end
+            cgf.drag(player, piece, "board", slot)
+        end
+    end
+    cgf.press(player, "play")
+end
+
+cgf.on("bot", bot)
+
+-- ---- the table
+
+cgf.on("start", function()
+    cgf.zone("board", {kind = "grid", columns = SIZE, rows = SIZE})
+    cgf.zone("bag", {kind = "stack", see = "none"})
+    for player = 1, COUNT do
+        cgf.zone(rack(player), {kind = "row", owner = player})
+        cgf.zone(swap(player), {kind = "row", owner = player, title = "Do wymiany"})
+        score[player] = 0
+    end
+    for row = 1, SIZE do
+        for column = 1, SIZE do
+            -- The board looks the same from every side.
+            local a, b = math.abs(row - 8), math.abs(column - 8)
+            local far, near = math.max(a, b), math.min(a, b)
+            local key = far * 10 + near
+            local slot = slotOf(row, column)
+            local set
+            if key == 74 then set = {"word", 3, "S×3", "red"}
+            elseif key == 0 or key == 66 or key == 55 or key == 30 then set = {"word", 2, "S×2", "orange"}
+            elseif key == 51 or key == 33 then set = {"letter", 3, "L×3", "blue"}
+            elseif key == 70 or key == 62 or key == 41 or key == 21 then set = {"letter", 2, "L×2", "green"} end
+            if set then
+                bonus[slot] = set
+                cgf.mark("board", slot, key == 0 and "Start" or set[3], set[4])
+            end
+        end
+    end
+    for _, one in LETTERS do
+        for _ = 1, one[2] do cgf.piece(one[1] .. one[3], "bag") end
+    end
+    for _ = 1, BLANKS do cgf.piece("blank", "bag") end
+    cgf.shuffle("bag")
+    for player = 1, COUNT do draw(player) end
+    begin(cgf.random(1, COUNT))
+end)

@@ -1,0 +1,571 @@
+-- Tiles from 1 to 13 in four colours, twice, and two stars that stand for any tile.
+-- A player puts groups and runs on a common table and may move everything that lies there.
+
+local COLUMNS, ROWS = 24, 8
+local HAND = 14
+local TURN = 120000
+local OPENING = 30
+local STAR = 30         -- what a star costs in the hand of a loser
+local COLORS = {"r", "b", "y", "k"}
+local PLACE = {r = 1, b = 2, y = 3, k = 4}
+
+local COUNT = cgf.players()
+local current = 0
+local opened = {}
+local laid = {}         -- pieces from the rack that lie on the table in this turn
+local start = {}        -- where every piece of the table lay when the turn began
+local shown = {}        -- marked places
+local passes = 0
+local byNumber = {}
+
+local function rack(player) return "rack" .. player end
+
+-- The colour from 1 to 4 and the number, or nil for a star.
+local function read(piece)
+    local face = cgf.face(piece)
+    if face == "star" then return nil, nil end
+    return PLACE[string.sub(face, 1, 1)], tonumber(string.sub(face, 2))
+end
+
+-- ---- what lies on the table
+
+-- Pieces that lie next to each other in one row.
+local function sets()
+    local at = {}
+    for _, piece in cgf.pieces("table") do
+        local _, slot = cgf.where(piece)
+        at[slot] = piece
+    end
+    local list, now = {}, nil
+    for slot = 1, COLUMNS * ROWS do
+        if at[slot] then
+            if not now then
+                now = {from = slot, pieces = {}}
+                table.insert(list, now)
+            end
+            table.insert(now.pieces, at[slot])
+        else now = nil end
+        if slot % COLUMNS == 0 then now = nil end
+    end
+    return list
+end
+
+-- The points of a good set, or nil.
+local function worth(pieces)
+    local size = #pieces
+    if size < 3 then return nil end
+    local color, number, from
+    local group, run = size <= 4, size <= 13
+    local seen = {}
+    for at, piece in pieces do
+        local c, n = read(piece)
+        if c then
+            if number and number ~= n or seen[c] then group = false end
+            seen[c] = true
+            number = number or n
+            if color and color ~= c or from and from ~= n - at + 1 then run = false end
+            color, from = color or c, from or n - at + 1
+        end
+    end
+    -- Two stars and a tile, or stars alone, are a group first of all.
+    if not number then return nil end
+    if group then return number * size end
+    if run and from >= 1 and from + size - 1 <= 13 then return (from + from + size - 1) * size // 2 end
+    return nil
+end
+
+local function touched()
+    for piece, slot in start do
+        local _, now = cgf.where(piece)
+        if now ~= slot then return true end
+    end
+    return false
+end
+
+-- Nil when the table is good, or what is wrong.
+local function wrong(player)
+    local points = 0
+    for _, set in sets() do
+        local value = worth(set.pieces)
+        if not value then return "Zaznaczony układ nie jest poprawną grupą ani serią." end
+        local own, old = false, false
+        for _, piece in set.pieces do if laid[piece] then own = true else old = true end end
+        if own and old and not opened[player] then return "Pierwsze wyłożenie musi być tylko z twoich kości." end
+        if own then points += value end
+    end
+    if not opened[player] and points < OPENING then return "Pierwsze wyłożenie ma " .. points .. " z " .. OPENING .. " punktów." end
+    return nil
+end
+
+local function mark(slot, color)
+    cgf.mark("table", slot, "", color)
+    table.insert(shown, slot)
+end
+
+local function clearMarks()
+    for _, slot in shown do cgf.mark("table", slot) end
+    shown = {}
+end
+
+local function markWrong()
+    clearMarks()
+    for _, set in sets() do
+        local color = not worth(set.pieces) and "red" or nil
+        for at, piece in set.pieces do
+            if color or laid[piece] then mark(set.from + at - 1, color or "green") end
+        end
+    end
+end
+
+local function sum(player)
+    local all = 0
+    for _, piece in cgf.pieces(rack(player)) do
+        local _, number = read(piece)
+        all += number or STAR
+    end
+    return all
+end
+
+local function tell()
+    for player = 1, COUNT do
+        cgf.label(player, "Kości: " .. #cgf.pieces(rack(player)) .. (opened[player] and "" or " · przed wyłożeniem"))
+    end
+    cgf.goal("W woreczku: " .. #cgf.pieces("bag"))
+end
+
+-- ---- the turn
+
+local function offer(player)
+    local list = {}
+    if next(laid) then table.insert(list, {id = "done", text = "Gotowe"}) end
+    if next(laid) or touched() then table.insert(list, {id = "undo", text = "Cofnij"})
+    else table.insert(list, {id = "draw", text = #cgf.pieces("bag") > 0 and "Dobieram kość" or "Pas"}) end
+    table.insert(list, {id = "sort", text = byNumber[player] and "Ułóż kolorami" or "Ułóż liczbami"})
+    cgf.buttons(player, list)
+end
+
+local function sortRack(player)
+    local list = cgf.pieces(rack(player))
+    local function key(piece)
+        local color, number = read(piece)
+        if not color then return 1000 end
+        return byNumber[player] and number * 10 + color or color * 20 + number
+    end
+    table.sort(list, function(a, b) return key(a) < key(b) end)
+    for _, piece in list do cgf.move(piece, rack(player)) end
+end
+
+local function undo(player)
+    for piece in laid do cgf.move(piece, rack(player)) end
+    -- Everything goes away first, so no place is taken by another piece.
+    for piece in start do cgf.move(piece, "side") end
+    for piece, slot in start do cgf.move(piece, "table", slot) end
+    laid = {}
+    sortRack(player)
+    clearMarks()
+end
+
+local function begin(player)
+    current = player
+    laid, start = {}, {}
+    for _, piece in cgf.pieces("table") do
+        local _, slot = cgf.where(piece)
+        start[piece] = slot
+    end
+    tell()
+    cgf.turn(player, TURN)
+    for other = 1, COUNT do
+        local zones = {rack(other)}
+        if other == player then table.insert(zones, "table") end
+        cgf.allow(other, {take = zones, put = zones})
+    end
+    offer(player)
+end
+
+local function finish(winner)
+    local log, best = {}, nil
+    for player = 1, COUNT do
+        table.insert(log, sum(player))
+        if not best or sum(player) < best then best = sum(player) end
+    end
+    tell()
+    for player = 1, COUNT do
+        cgf.see(rack(player), "all")
+        cgf.label(player, "Zostało punktów: " .. sum(player))
+    end
+    print("end " .. table.concat(log, " "))
+    if winner then return cgf.win(winner) end
+    local winners = {}
+    for player = 1, COUNT do if sum(player) == best then table.insert(winners, player) end end
+    cgf.win(unpack(winners))
+end
+
+local function nextTurn()
+    -- With an empty bag the game ends when nobody has anything to put.
+    if passes >= COUNT then return finish(nil) end
+    begin(current % COUNT + 1)
+end
+
+local function take(player)
+    undo(player)
+    local piece = cgf.top("bag")
+    if piece then
+        cgf.move(piece, rack(player))
+        passes = 0
+        sortRack(player)
+        cgf.message("{" .. player .. "}: dobiera kość")
+    else
+        passes += 1
+        cgf.message("{" .. player .. "}: pas")
+    end
+    print("take " .. player)
+    nextTurn()
+end
+
+local function done(player)
+    local bad = wrong(player)
+    if bad then return cgf.message(bad, player) end
+    local count = 0
+    clearMarks()
+    for piece in laid do
+        count += 1
+        local _, slot = cgf.where(piece)
+        mark(slot, "gold")
+    end
+    local log = {}
+    for _, set in sets() do
+        local faces = {}
+        for _, piece in set.pieces do table.insert(faces, (laid[piece] and "+" or "") .. cgf.face(piece)) end
+        table.insert(log, table.concat(faces, ","))
+    end
+    print("done " .. player .. " " .. (opened[player] and 1 or 0) .. " " .. table.concat(log, " "))
+    opened[player] = true
+    passes = 0
+    cgf.message("{" .. player .. "}: wykłada " .. count)
+    if #cgf.pieces(rack(player)) == 0 then return finish(player) end
+    nextTurn()
+end
+
+cgf.on("move", function(player, piece, zone, slot)
+    local from = cgf.where(piece)
+    if from == rack(player) and zone == from then return cgf.move(piece, zone, slot) end
+    if player ~= current then return end
+    if from == "table" and not laid[piece] then
+        -- What was on the table stays there, and before the first own set it does not move at all.
+        if zone ~= "table" then return cgf.message("Kości ze stołu nie można zabrać na stojak.", player) end
+        if not opened[player] then return cgf.message("Kości na stole możesz ruszać po swoim pierwszym wyłożeniu.", player) end
+    end
+    cgf.move(piece, zone, slot)
+    if from ~= "table" then laid[piece] = true elseif zone ~= "table" then laid[piece] = nil end
+    markWrong()
+    offer(player)
+end)
+
+cgf.on("press", function(player, what)
+    if player ~= current then return end
+    if what == "done" then return done(player) end
+    if what == "draw" then return take(player) end
+    if what == "undo" then undo(player)
+    elseif what == "sort" then
+        byNumber[player] = not byNumber[player]
+        sortRack(player)
+    end
+    offer(player)
+end)
+
+cgf.on("timeout", take)
+
+-- ---- the computer: the best way to lay everything again
+--
+-- It goes from number 1 to 13 and colour after colour. A state says how long the open runs of every colour are (up to two,
+-- and more than 3 is the same as 3) and how many stars are used. Tiles that do not go to a run make groups.
+
+local WIDTH = 60        -- how many states it keeps; more is slower and seldom better
+
+local PAIRS, CODE = {}, {}
+for a = 0, 3 do
+    for b = 0, a do
+        table.insert(PAIRS, {a, b})
+        CODE[a * 4 + b] = #PAIRS - 1
+    end
+end
+
+local function best(states, most)
+    if #states <= most then return states end
+    table.sort(states, function(x, y) return x.score > y.score end)
+    return {unpack(states, 1, most)}
+end
+
+-- must and may: how many tiles of a colour and a number lie on the table and in the hand.
+-- Returns a list of sets, each a list of {colour, number} or "star", or nil.
+local function solve(must, may, starsMust, starsMay, points)
+    local stars = starsMust + starsMay
+    local states = {{0, 0, 0, 0, stars = 0, score = 0}}
+    for number = 1, 13 do
+        for color = 1, 4 do
+            local need, extra = must[color][number], may[color][number]
+            local found, byKey = {}, {}
+            for _, state in states do
+                local pair = PAIRS[state[color] + 1]
+                for longer = 0, 3 do
+                    -- 1 makes the first run longer, 2 the second one, 3 both.
+                    local one, two = longer % 2 == 1, longer >= 2
+                    local fine = (one or pair[1] == 0 or pair[1] == 3) and (two or pair[2] == 0 or pair[2] == 3)
+                    if longer == 2 and pair[1] == pair[2] then fine = false end
+                    if fine then
+                        local a, b = one and math.min(3, pair[1] + 1) or 0, two and math.min(3, pair[2] + 1) or 0
+                        local runs = (one and 1 or 0) + (two and 1 or 0)
+                        local code = CODE[math.max(a, b) * 4 + math.min(a, b)]
+                        for star = 0, math.min(runs, stars - state.stars) do
+                            local real = runs - star
+                            for group = math.max(0, need - real), math.min(2, need + extra - real) do
+                                local fresh = real + group - need
+                                if fresh >= 0 then
+                                    local score = state.score + fresh * (points and number or 10) + star * (points and number or 0)
+                                    local g = (state.groups or 0) * 3 + group
+                                    local key = code
+                                    for other = 1, 4 do if other ~= color then key = key * 10 + state[other] end end
+                                    key = (key * 3 + state.stars + star) * 81 + g
+                                    local old = byKey[key]
+                                    if not old then
+                                        local new = {state[1], state[2], state[3], state[4], stars = state.stars + star, score = score, groups = g, before = state, longer = longer, star = star, group = group, swap = b > a}
+                                        new[color] = code
+                                        byKey[key] = new
+                                        table.insert(found, new)
+                                    elseif score > old.score then
+                                        old.stars, old.score, old.before, old.longer, old.star, old.group, old.swap = state.stars + star, score, state, longer, star, group, b > a
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            states = best(found, WIDTH * 4)
+        end
+        -- The tiles that were left for groups must really make them.
+        local found, byKey = {}, {}
+        for _, state in states do
+            local all, twice, rest = 0, false, state.groups
+            for _ = 1, 4 do
+                all += rest % 3
+                twice = twice or rest % 3 == 2
+                rest //= 3
+            end
+            local least, most = 0, 0
+            if all > 0 then
+                least = math.max(0, (twice and 6 or 3) - all)
+                most = (twice and 8 or 4) - all
+            end
+            for star = least, math.min(most, stars - state.stars) do
+                local score = state.score + star * (points and number or 0)
+                local key = (((state[1] * 10 + state[2]) * 10 + state[3]) * 10 + state[4]) * 3 + state.stars + star
+                local new = {state[1], state[2], state[3], state[4], stars = state.stars + star, score = score, before = state, groupStars = star}
+                local old = byKey[key]
+                if not old then
+                    byKey[key] = new
+                    table.insert(found, new)
+                elseif score > old.score then
+                    old.score, old.before, old.groupStars = score, state, star
+                end
+            end
+        end
+        states = best(found, WIDTH)
+    end
+
+    local top
+    for _, state in states do
+        local fine = state.stars >= starsMust
+        for color = 1, 4 do
+            local pair = PAIRS[state[color] + 1]
+            if pair[1] % 3 ~= 0 or pair[2] % 3 ~= 0 then fine = false end
+        end
+        if fine and (not top or state.score > top.score) then top = state end
+    end
+    if not top then return nil end
+
+    -- Goes back to the beginning, and then lays the sets in order.
+    local path = {}
+    local state = top
+    while state.before do
+        table.insert(path, 1, state)
+        state = state.before
+    end
+    local result = {}
+    local open = {{{}, {}}, {{}, {}}, {{}, {}}, {{}, {}}}
+    local left = {}
+    local at = 0
+    for number = 1, 13 do
+        local groups = {}
+        for color = 1, 4 do
+            at += 1
+            local step = path[at]
+            local star = step.star
+            local pair = open[color]
+            for which = 1, 2 do
+                local longer = which == 1 and step.longer % 2 == 1 or which == 2 and step.longer >= 2
+                if longer then
+                    if #pair[which] == 0 then table.insert(result, pair[which]) end
+                    if star > 0 then
+                        star -= 1
+                        table.insert(pair[which], "star")
+                    else table.insert(pair[which], {color, number}) end
+                else pair[which] = {} end
+            end
+            if step.swap then pair[1], pair[2] = pair[2], pair[1] end
+            groups[color] = step.group
+        end
+        at += 1
+        local star = path[at].groupStars
+        local two = table.find(groups, 2) ~= nil
+        local a, b = {}, {}
+        for color = 1, 4 do if groups[color] == 2 then table.insert(a, {color, number}) table.insert(b, {color, number}) end end
+        for color = 1, 4 do
+            if groups[color] == 1 then table.insert(two and #b < #a and b or a, {color, number}) end
+        end
+        for _ = 1, star do table.insert(two and #b < #a and b or a, "star") end
+        if #a > 0 then table.insert(result, a) end
+        if #b > 0 then table.insert(result, b) end
+    end
+    return result, top.score
+end
+
+local function nothing()
+    local all = {}
+    for color = 1, 4 do all[color] = table.create(13, 0) end
+    return all
+end
+
+-- Counts the tiles in a list and keeps them by what they are.
+local function countOf(list)
+    local counts, known, stars = nothing(), {}, {}
+    for _, piece in list do
+        local color, number = read(piece)
+        if color then
+            counts[color][number] += 1
+            local key = color * 20 + number
+            known[key] = known[key] or {}
+            table.insert(known[key], piece)
+        else table.insert(stars, piece) end
+    end
+    return counts, known, stars
+end
+
+-- A row of free places with one more on each side.
+local function room(size)
+    for row = 0, ROWS - 1 do
+        local free = 0
+        for column = 1, COLUMNS do
+            if cgf.at("table", row * COLUMNS + column) then free = -1
+            else free += 1 end
+            -- One place stays empty on the left, unless the row begins there, and one on the right.
+            if free >= size and (column == COLUMNS or not cgf.at("table", row * COLUMNS + column + 1)) then
+                return row * COLUMNS + column - size + 1
+            end
+        end
+    end
+    return nil
+end
+
+local function lay(sets)
+    for _, set in sets do
+        local slot = room(#set)
+        if not slot then return false end
+        for at, piece in set do cgf.move(piece, "table", slot + at - 1) end
+    end
+    return true
+end
+
+local function bot(player)
+    local mine = cgf.pieces(rack(player))
+    local onTable = cgf.pieces("table")
+    -- Now and then it does not think about the whole table, like a person who is tired.
+    local whole = opened[player] and cgf.random(1, 4) > 1
+    local may, hand, handStars = countOf(mine)
+    local must, old, oldStars = countOf(whole and onTable or {})
+    local result, score = solve(must, may, #oldStars, #handStars, not opened[player])
+    if not result or score == 0 or not opened[player] and score < OPENING then
+        -- Without its own sets it may still add something to the table.
+        if not opened[player] or whole then return cgf.press(player, "draw") end
+        must, old, oldStars = countOf(onTable)
+        whole = true
+        result, score = solve(must, may, #oldStars, #handStars, false)
+        if not result or score == 0 then return cgf.press(player, "draw") end
+    end
+
+    -- Sets that stay the same keep their places.
+    local keep = {}
+    if whole then
+        for _, set in sets() do
+            local faces = {}
+            for _, piece in set.pieces do table.insert(faces, cgf.face(piece)) end
+            local key = table.concat(faces, " ")
+            keep[key] = keep[key] or {}
+            table.insert(keep[key], set.pieces)
+        end
+    end
+    local plan = {}
+    for _, set in result do
+        local faces = {}
+        for _, one in set do table.insert(faces, one == "star" and "star" or COLORS[one[1]] .. one[2]) end
+        local key = table.concat(faces, " ")
+        local same = keep[key] and table.remove(keep[key])
+        if same then
+            for _, piece in same do
+                local color, number = read(piece)
+                local list = color and old[color * 20 + number] or oldStars
+                table.remove(list, table.find(list, piece))
+            end
+        else table.insert(plan, set) end
+    end
+    local laying = {}
+    for _, set in plan do
+        local pieces = {}
+        for _, one in set do
+            local first, second = one == "star" and oldStars or old[one[1] * 20 + one[2]], one == "star" and handStars or hand[one[1] * 20 + one[2]]
+            local piece = first and table.remove(first) or table.remove(second)
+            if not start[piece] then laid[piece] = true end
+            table.insert(pieces, piece)
+        end
+        table.insert(laying, pieces)
+    end
+    for _, set in laying do for _, piece in set do if start[piece] then cgf.move(piece, "side") end end end
+    if not lay(laying) then
+        -- No room: everything is laid again, close together.
+        for _, set in sets() do
+            local again = true
+            for _, piece in set.pieces do
+                for _, other in laying do if table.find(other, piece) then again = false end end
+            end
+            if again then table.insert(laying, set.pieces) end
+        end
+        for _, set in laying do for _, piece in set do cgf.move(piece, "side") end end
+        if not lay(laying) then
+            undo(player)
+            return cgf.press(player, "draw")
+        end
+    end
+    offer(player)
+    cgf.press(player, "done")
+end
+
+cgf.on("bot", bot)
+
+cgf.on("start", function()
+    cgf.zone("table", {kind = "grid", columns = COLUMNS, rows = ROWS})
+    cgf.zone("bag", {kind = "stack", see = "none"})
+    cgf.zone("side", {kind = "stack", see = "none"})
+    for _ = 1, 2 do
+        for _, color in COLORS do
+            for number = 1, 13 do cgf.piece(color .. number, "bag") end
+        end
+        cgf.piece("star", "bag")
+    end
+    cgf.shuffle("bag")
+    for player = 1, COUNT do
+        cgf.zone(rack(player), {kind = "row", owner = player})
+        for _ = 1, HAND do cgf.move(cgf.top("bag"), rack(player)) end
+        sortRack(player)
+    end
+    begin(cgf.random(1, COUNT))
+end)

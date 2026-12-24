@@ -1,0 +1,12 @@
+{
+  "id": "rumi",
+  "version": 1,
+  "engine": 1,
+  "name": "Rumi",
+  "note": "2–4 graczy, kości",
+  "about": "Wykładaj serie i grupy kości. Wygrywa ten, kto pierwszy opróżni swój stojak.",
+  "how": "Grupa to 3 lub 4 kości z tą samą liczbą w różnych kolorach. Seria to co najmniej 3 kolejne liczby w jednym kolorze. Pierwsze wyłożenie musi mieć co najmniej 30 punktów z własnych kości. Potem możesz dokładać do stołu i przestawiać to, co na nim leży, byle na koniec tury każdy układ był poprawny. Między układami zostaw puste pole. Gwiazda zastępuje dowolną kość. Nie masz ruchu? Dobierz kość.",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "pieces": "tiles"
+}

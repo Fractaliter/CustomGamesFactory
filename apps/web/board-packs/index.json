@@ -1,0 +1,75 @@
+{
+  "boards": [
+    {
+      "id": "poker",
+      "version": 1,
+      "engine": 1,
+      "files": [
+        {
+          "path": "poker/board.json",
+          "sha256": "93ea9c5dfe1a2301398b8a98a504c620ea241ed5eeef008e4afd42f496d72ee6",
+          "size": 680
+        },
+        {
+          "path": "poker/script.luau",
+          "sha256": "b0c4204956d65084d26ddc446ff6d9a6517a3de0e3f30ff89347ac14d2ce5867",
+          "size": 14403
+        }
+      ]
+    },
+    {
+      "id": "rumi",
+      "version": 1,
+      "engine": 1,
+      "files": [
+        {
+          "path": "rumi/board.json",
+          "sha256": "3251b8176f1e9d280099a0fe224ec637359989bfac4a90b5f66ef0dd82c98067",
+          "size": 692
+        },
+        {
+          "path": "rumi/script.luau",
+          "sha256": "6608d75beb11a7e5e320a2f75146764d4aa5395ce4c36390cbc782d0651bb4a8",
+          "size": 21626
+        }
+      ]
+    },
+    {
+      "id": "slowolejka",
+      "version": 2,
+      "engine": 2,
+      "files": [
+        {
+          "path": "slowolejka/board.json",
+          "sha256": "1fce4ee5a471b9fb83f1b5c5da93f2eeccf61ead7037f72a144ce5d8640876c0",
+          "size": 888
+        },
+        {
+          "path": "slowolejka/script.luau",
+          "sha256": "25bb7e18afad0f4a2cb0e7199dbc6fa7d60919316683bf0ae0ec4874aac360d6",
+          "size": 20858
+        },
+        {
+          "path": "words/pl-common.bin",
+          "sha256": "7588e3f715889501bd8fb95c1e91cccebe00c49a74aacd7026b942c849ad8edf",
+          "size": 233214
+        },
+        {
+          "path": "words/pl-common.txt",
+          "sha256": "74fa4bb1541067e782c6a14a1e6fab2b5e9b9235268c5b934edc4b5681db335a",
+          "size": 581
+        },
+        {
+          "path": "words/pl.bin",
+          "sha256": "9faee1b0211654077f8d2a20d80732cb0d6e3d256ffb5a39cb5c6e609751f57a",
+          "size": 1765774
+        },
+        {
+          "path": "words/pl.txt",
+          "sha256": "8a009ddcbbe4311321250477a5ded46fee7343f0eb8bcb8fb23c8e0717dcccfd",
+          "size": 313
+        }
+      ]
+    }
+  ]
+}

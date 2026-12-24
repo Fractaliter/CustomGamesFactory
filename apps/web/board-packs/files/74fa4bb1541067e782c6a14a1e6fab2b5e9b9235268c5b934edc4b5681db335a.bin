@@ -1,0 +1,4 @@
+pl-common.bin: słowa, które zna każdy. Komputer w Słowolejce układa tylko z nich.
+Źródła: lista słów do gier Słownika SJP.PL (https://sjp.pl/sl/growy/, CC BY 4.0) i częstość słów w napisach filmowych, FrequencyWords 2018 (https://github.com/hermitdave/FrequencyWords, z OpenSubtitles 2018).
+Licencja: Creative Commons Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/).
+Zmiany: tylko słowa z obu list, używane często, bez angielskich i wulgarnych; słowa dwu- i trzyliterowe wybrane ręcznie (tools/make-common-words.py).
