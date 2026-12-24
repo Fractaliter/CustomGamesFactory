@@ -359,6 +359,11 @@ end)
 -- ---- the computer: every word that fits and that everybody knows, and from them one that suits its mood
 
 local function bot(player)
+    -- Somebody may have left in the middle of the turn, with their letters on the board.
+    if next(laid) or choices or #cgf.pieces(swap(player)) > 0 then
+        undo(player)
+        offer(player)
+    end
     local cells = grid()
     local hand, pieces, free = "", {}, 0
     for _, piece in cgf.pieces(rack(player)) do

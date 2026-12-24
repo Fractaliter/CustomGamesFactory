@@ -4,6 +4,9 @@
       "id": "poker",
       "version": 1,
       "engine": 1,
+      "name": "Texas Hold'em",
+      "minPlayers": 2,
+      "maxPlayers": 4,
       "files": [
         {
           "path": "poker/board.json",
@@ -19,35 +22,41 @@
     },
     {
       "id": "rumi",
-      "version": 1,
+      "version": 2,
       "engine": 1,
+      "name": "Rumi",
+      "minPlayers": 2,
+      "maxPlayers": 4,
       "files": [
         {
           "path": "rumi/board.json",
-          "sha256": "3251b8176f1e9d280099a0fe224ec637359989bfac4a90b5f66ef0dd82c98067",
+          "sha256": "574d4bb5e3eb31813fd9f9e919a495c72dc64522c9e2d8bcdba1a484632ffdff",
           "size": 692
         },
         {
           "path": "rumi/script.luau",
-          "sha256": "6608d75beb11a7e5e320a2f75146764d4aa5395ce4c36390cbc782d0651bb4a8",
-          "size": 21626
+          "sha256": "11eb99b3b0030d2578bbffc1c34e97c7bb65b89330d936506918c216530c337f",
+          "size": 21801
         }
       ]
     },
     {
       "id": "slowolejka",
-      "version": 2,
+      "version": 3,
       "engine": 2,
+      "name": "Słowolejka",
+      "minPlayers": 2,
+      "maxPlayers": 4,
       "files": [
         {
           "path": "slowolejka/board.json",
-          "sha256": "1fce4ee5a471b9fb83f1b5c5da93f2eeccf61ead7037f72a144ce5d8640876c0",
+          "sha256": "61160290866d1fc7e6c7761116b644cc1fddaa8688f9fff714f364ec72b5ca9e",
           "size": 888
         },
         {
           "path": "slowolejka/script.luau",
-          "sha256": "25bb7e18afad0f4a2cb0e7199dbc6fa7d60919316683bf0ae0ec4874aac360d6",
-          "size": 20858
+          "sha256": "72e620381817f0e839978471207e484ca86fa338408818200f1b11c3c389daed",
+          "size": 21066
         },
         {
           "path": "words/pl-common.bin",

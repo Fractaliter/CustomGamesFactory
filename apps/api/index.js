@@ -16,10 +16,12 @@ const { handleResources } = require("./resources");
 const { handleMyMaps, markPlayed } = require("./my-maps");
 const { handleMyModels, handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
+const { boardOf, findBoard, pickTableServer } = require("./boards");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_KICKED = 100;
 const MAX_HOSTED = 5;
+const TABLES_CLOSED = "Stoły do gry z ludźmi są teraz zamknięte. Z komputerem zagrasz od razu.";
 // The first client that can play on the match server.
 const MATCH_CLIENT = "0.9.0";
 const COUNTDOWN_MS = 5000;
@@ -262,6 +264,11 @@ async function readMap(id) {
 }
 
 async function requireOfferedMap(mapId, user) {
+  if (boardOf(mapId)) {
+    const board = await findBoard(mapId);
+    if (!board) fail(400, "Nie ma takiej planszówki.");
+    return { ...board, view: "board", hash: "", players: board.maxPlayers };
+  }
   if (isInactiveMapId(mapId) && !isPlayerMapId(mapId)) fail(400, "Ta mapa jest teraz nieaktywna.");
   const map = await getItem("MAP#" + mapId, "META");
   if (!mapIsPlayable(map, user.sub)) fail(400, isTestMapId(mapId) ? "Tę wersję testuje tylko jej autor." : "Nie ma takiej mapy.");
@@ -302,9 +309,12 @@ async function createLobby(user, body) {
   const mapId = String(body.mapId || "");
   const slots = Number(body.slots);
   if (!name) fail(400, "Podaj nazwę gry.");
-  if (!allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
+  if (!boardOf(mapId) && !allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
   const map = await requireOfferedMap(mapId, user);
-  if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
+  if (boardOf(mapId)) {
+    if (!Number.isInteger(slots) || slots < Math.max(2, map.minPlayers) || slots > map.maxPlayers) fail(400, "Przy tym stole siada od " + Math.max(2, map.minPlayers) + " do " + map.maxPlayers + " graczy.");
+    if (!(await pickTableServer(ddb, TABLE))) fail(400, TABLES_CLOSED);
+  } else if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
   const open = await listLobbies();
   if (openLobbyNameTaken(name, open)) fail(409, "Ta nazwa pokoju jest już zajęta.");
@@ -409,6 +419,7 @@ async function setReady(id, user, body, net) {
 async function setRace(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
+    if (boardOf(lobby.mapId)) fail(400, "W planszówkach nie ma ras.");
     const race = String(body.race || "");
     if (!raceAllowed(lobby.mapId, race)) fail(400, "Nieznana rasa.");
     const player = seated(lobby, user);
@@ -422,6 +433,7 @@ async function setRace(id, user, body) {
 async function setTeam(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
+    if (boardOf(lobby.mapId)) fail(400, "W planszówkach nie ma drużyn.");
     const team = Number(body.team);
     const player = seated(lobby, user);
     if (player.team === team) return lobby;
@@ -478,6 +490,10 @@ async function startLobby(id, user) {
       lobby.expiresAt = freshExpiry();
       return lobby;
     }
+    if (boardOf(lobby.mapId)) {
+      lobby.server = await pickTableServer(ddb, TABLE);
+      if (!lobby.server) fail(400, TABLES_CLOSED);
+    }
     if (isTestMapId(lobby.mapId)) await markPlayed(ddb, TABLE, user.sub, lobby.mapId, lobby.mapHash);
     lobby.status = "counting";
     lobby.countdownEndsAt = Date.now() + COUNTDOWN_MS;
@@ -508,8 +524,10 @@ function settleCountdown(lobby) {
   if (lobby.status !== "counting") return false;
   const ticksChanged = applyCountdownTicks(lobby, Date.now());
   if (Date.now() < lobby.countdownEndsAt) return ticksChanged;
-  if (isInactiveMapId(lobby.mapId) && !isPlayerMapId(lobby.mapId)) return ticksChanged;
+  if (isInactiveMapId(lobby.mapId) && !isPlayerMapId(lobby.mapId) && !boardOf(lobby.mapId)) return ticksChanged;
   lobby.status = "started";
+  // Somebody may leave the room later, and the places at the table must not move then: a place shows its cards.
+  if (boardOf(lobby.mapId)) lobby.seats = lobby.players.map(({ sub, name }) => ({ sub, name }));
   lobby.gsi1pk = "CLOSED";
   lobby.gsi1sk = String(lobby.createdAt).padStart(16, "0") + "#" + lobby.id;
   if (!lobby.chat.some((line) => line.text === "Start.")) pushChat(lobby, "Gra", "Start.");

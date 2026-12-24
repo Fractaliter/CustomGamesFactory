@@ -31,6 +31,9 @@ TYPE = "t4g.micro"
 BUCKET = f"customgamesfactory-uploads-{ACCOUNT}"
 CODE = "server/match.zip"
 PARAMETER = "/customgamesfactory/match-ticket-key"
+# The table server lives on the same machine: provision-tables.py.
+TABLES_CODE = "server/tables.zip"
+TABLES_PARAMETER = "/customgamesfactory/table-ticket-key"
 LOBBY = "customgamesfactory-lobby"
 IMAGE = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
 CADDY = "2.11.9"
@@ -97,6 +100,7 @@ WantedBy=multi-user.target
 """
 
 CADDYFILE = f"""{HOST} {{
+	reverse_proxy /table 127.0.0.1:8091
 	reverse_proxy 127.0.0.1:8090
 }}
 """
@@ -171,12 +175,12 @@ def ensure_role():
         print("role created")
         time.sleep(15)
     aws("iam", "attach-role-policy", "--role-name", NAME, "--policy-arn", "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore")
-    # The managed policy reads every parameter and could read other secrets of the account, so all but this one are denied.
+    # The managed policy reads every parameter and could read other secrets of the account, so all but these two are denied.
     aws("iam", "put-role-policy", "--role-name", NAME, "--policy-name", "match", "--policy-document", json.dumps({
         "Version": "2012-10-17", "Statement": [
-            {"Effect": "Allow", "Action": "s3:GetObject", "Resource": f"arn:aws:s3:::{BUCKET}/{CODE}"},
+            {"Effect": "Allow", "Action": "s3:GetObject", "Resource": [f"arn:aws:s3:::{BUCKET}/{name}" for name in (CODE, TABLES_CODE)]},
             {"Effect": "Deny", "Action": ["ssm:GetParameter", "ssm:GetParameters"],
-             "NotResource": f"arn:aws:ssm:{REGION}:{ACCOUNT}:parameter{PARAMETER}"},
+             "NotResource": [f"arn:aws:ssm:{REGION}:{ACCOUNT}:parameter{name}" for name in (PARAMETER, TABLES_PARAMETER)]},
         ]}))
 
 
