@@ -66,6 +66,7 @@ Rozkaz `!left` z `id` 0 pochodzi od serwera: gracz odszedł. Przychodzi w turze,
 - Start, gdy wszyscy wejdą. Po 60 s nieobecni odpadają.
 - Zerwane połączenie: mecz czeka 45 s, potem gracz odpada.
 - Gracz spóźniony o ponad 30 tur zatrzymuje mecz, a po 60 s odpada.
+- Jeden gracz może wstrzymać mecz łącznie na 3 minuty, licząc wszystkie przerwy. Potem odpada.
 - Mecz trwa najwyżej 3 godziny. Serwer przyjmuje 200 pokoi (`MATCH_MAX_ROOMS`).
 
 ## Testy

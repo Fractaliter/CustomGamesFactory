@@ -8,6 +8,9 @@ const LIMITS = {
   // The match waits for a player who is this many turns behind, and drops them after slowMs.
   maxLag: 30,
   slowMs: 60_000,
+  // All the time one player may hold the match, over every break together. Without it a player could
+  // leave and return just before returnMs forever.
+  pauseTotalMs: 180_000,
   maxTurns: 3 * 60 * 60 * 10,
   commandLength: 200,
   chatLength: 120,
@@ -29,8 +32,9 @@ class Room {
     this.hashes = new Map();
     this.desyncAt = 0;
     this.waiting = [];
+    this.tickedAt = now;
     this.seats = Array.from({ length: seats }, () => ({
-      sub: "", name: "", conn: null, ack: 0, lastId: 0, awaySince: now, slowSince: 0, gone: false,
+      sub: "", name: "", conn: null, ack: 0, lastId: 0, awaySince: now, slowSince: 0, heldMs: 0, gone: false,
     }));
   }
 
@@ -147,6 +151,9 @@ class Room {
 
   tick(now) {
     if (this.phase === "over") return;
+    // A stall of the server itself is not the fault of a player.
+    const passed = Math.min(Math.max(0, now - this.tickedAt), 1000);
+    this.tickedAt = now;
     if (this.phase === "waiting") {
       const late = now - this.createdAt >= this.limits.startWaitMs;
       this.seats.forEach((seat, i) => {
@@ -156,11 +163,16 @@ class Room {
       this.phase = "running";
     }
     const waiting = [];
+    const hold = (seat, i) => {
+      seat.heldMs += passed;
+      if (seat.heldMs >= this.limits.pauseTotalMs) this.drop(i);
+      else waiting.push(i);
+    };
     this.seats.forEach((seat, i) => {
       if (seat.gone) return;
       if (!seat.conn) {
         if (now - seat.awaySince >= this.limits.returnMs) this.drop(i);
-        else waiting.push(i);
+        else hold(seat, i);
         return;
       }
       if (this.turn - seat.ack <= this.limits.maxLag) {
@@ -169,7 +181,7 @@ class Room {
       }
       if (!seat.slowSince) seat.slowSince = now;
       if (now - seat.slowSince >= this.limits.slowMs) this.drop(i);
-      else waiting.push(i);
+      else hold(seat, i);
     });
     if (this.seats.every((seat) => seat.gone) || this.turn >= this.limits.maxTurns) {
       this.end("over");

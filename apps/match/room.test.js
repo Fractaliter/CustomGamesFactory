@@ -115,6 +115,38 @@ test("a slow player stops the match, then is dropped", () => {
   assert.equal(room.turn, 5);
 });
 
+test("a player who keeps leaving and returning runs out of pauses", () => {
+  const { room, players } = started(2, { returnMs: 1000, pauseTotalMs: 3000 });
+  let mine = players[1];
+  let now = 0;
+  while (!room.seats[1].gone && now < 20000) {
+    now += 100;
+    room.message(0, { t: "ack", n: room.turn }, now);
+    if (now % 900 === 0) {
+      mine = conn();
+      room.join(claims(1), mine, room.turn, now);
+      room.disconnect(1, mine, now);
+    } else if (now === 100) room.disconnect(1, mine, now);
+    room.tick(now);
+  }
+  assert.ok(now >= 3000 && now < 4000, "dropped at " + now);
+  assert.equal(room.join(claims(1), conn(), room.turn, now), "left");
+});
+
+test("pauses of one player do not count for another", () => {
+  const { room, players } = started(2, { returnMs: 1000, pauseTotalMs: 1500 });
+  const seats = [...players];
+  let now = 0;
+  for (const seat of [0, 1]) {
+    room.disconnect(seat, seats[seat], now);
+    for (let i = 0; i < 9; i += 1) room.tick(now += 100);
+    seats[seat] = conn();
+    assert.equal(room.join(claims(seat), seats[seat], room.turn, now), "");
+    room.tick(now += 100);
+  }
+  assert.deepEqual(room.seats.map((seat) => seat.gone), [false, false]);
+});
+
 test("different checksums are reported once", () => {
   const { room, players } = started();
   room.message(0, { t: "hash", n: 1, h: "aa" }, 0);
