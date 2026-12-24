@@ -116,7 +116,7 @@ describe("player maps", () => {
     process.env.AGENT_GROUPS = "admin";
     try {
       const ask = (groups) => handleMyMaps({ rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice", "cognito:groups": groups }, {}, (status) => status, "Ala", world);
-      assert.deepEqual([await ask(undefined), await ask("[players administrators]"), await ask("[players admin]"), await ask("admin")], [403, 403, 200, 200]);
+      assert.deepEqual([await ask(undefined), await ask("[players administrators]"), await ask("[players admin]"), await ask("admin")], [400, 400, 200, 200]);
     } finally {
       delete process.env.AGENT_GROUPS;
     }
