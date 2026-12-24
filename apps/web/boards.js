@@ -1,0 +1,150 @@
+(function () {
+  // Board games come with CGFClient. The same names and rules are in its StreamingAssets/Boards.
+  const GAMES = [
+    {
+      id: "poker",
+      name: "Texas Hold'em",
+      text: "Zbierz najlepszy układ z dwóch swoich kart i pięciu wspólnych. Wygrywa ostatni gracz z żetonami.",
+      goal: "Zdobądź żetony wszystkich przy stole.",
+      steps: [
+        "Dostajesz dwie własne karty. Na stół trafia pięć wspólnych: najpierw trzy, potem po jednej.",
+        "Po rozdaniu i po każdym odkryciu jest licytacja: pas, czekam, sprawdzam, podbijam albo wszystko.",
+        "Wygrywa najlepszy układ pięciu kart albo ten, kto zostanie sam, gdy inni spasują.",
+        "Ciemne rosną co sześć rozdań. Kto straci żetony, odpada.",
+      ],
+      more: ["Układy od najsłabszego", "wysoka karta, para, dwie pary, trójka, strit, kolor, ful, kareta, poker"],
+      facts: ["Karty innych poznasz dopiero, gdy trzeba je pokazać.", "Żetony istnieją tylko w tej grze. Nie można ich kupić ani wymienić."],
+    },
+    {
+      id: "rumi",
+      name: "Rumi",
+      text: "Wykładaj serie i grupy kości. Wygrywa ten, kto pierwszy opróżni swój stojak.",
+      goal: "Pozbądź się wszystkich kości ze stojaka.",
+      steps: [
+        "Grupa to 3 lub 4 kości z tą samą liczbą w różnych kolorach. Seria to co najmniej 3 kolejne liczby w jednym kolorze.",
+        "Pierwsze wyłożenie musi mieć co najmniej 30 punktów z własnych kości.",
+        "Potem możesz dokładać do stołu i przestawiać to, co na nim leży. Na koniec tury każdy układ musi być poprawny.",
+        "Nie masz ruchu? Dobierz kość.",
+      ],
+      more: ["Gwiazda", "zastępuje dowolną kość, a na końcu gry kosztuje 30 punktów, jeśli zostanie na stojaku"],
+      facts: ["Między układami zostaw puste pole.", "Błędny układ gra zaznacza na czerwono."],
+    },
+    {
+      id: "slowolejka",
+      name: "Słowolejka",
+      text: "Układaj słowa z liter na wspólnej planszy. Rzadkie litery i kolorowe pola dają więcej punktów.",
+      goal: "Zbierz najwięcej punktów za słowa.",
+      steps: [
+        "Masz siedem liter. Pierwsze słowo musi przejść przez środek planszy.",
+        "Każde następne słowo musi się łączyć z tym, co już leży.",
+        "Pola L×2 i L×3 mnożą literę, a S×2 i S×3 całe słowo.",
+        "Litery możesz wymienić zamiast układać słowo, dopóki w worku jest ich co najmniej siedem.",
+      ],
+      more: ["Premia", "siedem liter w jednym ruchu to 50 punktów więcej"],
+      facts: ["Pusta płytka zastępuje dowolną literę.", "Gra zna ponad 3,2 mln polskich słów."],
+      credit: true,
+    },
+  ];
+  const NOTE = "1 gracz i 1–3 komputery";
+
+  function card(game) {
+    return window.CGFLobby.modeCard({ id: game.id, name: game.name, text: game.text, note: NOTE, image: "/art/card-board-" + game.id + ".jpg", href: "/boards/" + game.id });
+  }
+
+  function cards() {
+    return GAMES.map(card);
+  }
+
+  function section(titleId) {
+    const part = el("section", "modes modes-boards");
+    part.setAttribute("aria-labelledby", titleId);
+    const title = el("h2", "home-made", "Planszówki");
+    title.id = titleId;
+    part.append(title, ...cards());
+    return part;
+  }
+
+  function playButtons() {
+    const row = el("div", "board-actions");
+    if (window.CGFClient && window.CGFClient.isAndroid()) {
+      window.CGFClient.androidActions().then((items) => row.append(...items)).catch(() => {
+        row.append(el("p", "", "Nie można teraz sprawdzić wersji na Androida. Odśwież stronę."));
+      });
+      return row;
+    }
+    const launch = el("button", "primary", "Uruchom CGFClient");
+    launch.type = "button";
+    launch.addEventListener("click", () => {
+      if (window.CGFClient) window.CGFClient.launch();
+    });
+    const download = el("a", "button", "Pobierz CGFClient");
+    download.href = "/download";
+    row.append(launch, download);
+    return row;
+  }
+
+  function page(game) {
+    const root = el("article", "board-page");
+    const hero = el("section", "panel seam board-hero");
+    const text = el("div", "board-intro");
+    text.append(el("p", "mode-note", "Planszówka · " + NOTE), el("h1", "", game.name), el("p", "", game.text), playButtons(), el("p", "muted", "W kliencie wybierz Planszówki, potem " + game.name + ". Gra z ludźmi jest w przygotowaniu."));
+    const image = el("img", "board-shot");
+    image.src = "/art/board-" + game.id + ".jpg";
+    image.alt = game.name + ": stół w trakcie gry";
+    image.width = 1600;
+    image.height = 900;
+    hero.append(text, image);
+
+    const how = el("section", "plate board-how");
+    how.append(el("h2", "", "Jak grać"), el("p", "board-goal", game.goal));
+    const steps = el("ol", "board-steps");
+    game.steps.forEach((step) => steps.append(el("li", "", step)));
+    how.append(steps);
+    const side = el("section", "plate board-side");
+    side.append(el("h2", "", "Warto wiedzieć"));
+    const more = el("p");
+    more.append(el("strong", "", game.more[0] + ": "), document.createTextNode(game.more[1] + "."));
+    side.append(more, ...game.facts.map((fact) => el("p", "", fact)));
+    if (game.credit) {
+      const credit = el("p", "muted", "Lista słów: ");
+      credit.append(link("https://sjp.pl/sl/growy/", "SJP.PL"), document.createTextNode(", licencja "), link("https://creativecommons.org/licenses/by/4.0/deed.pl", "CC BY 4.0"), document.createTextNode(". Zostały słowa od 2 do 15 liter bez q, v i x."));
+      side.append(credit);
+    }
+    const rules = el("div", "board-rules");
+    rules.append(how, side);
+
+    const others = el("section", "modes modes-boards");
+    others.setAttribute("aria-labelledby", "board-others");
+    const title = el("h2", "home-made", "Inne planszówki");
+    title.id = "board-others";
+    others.append(title, ...GAMES.filter((other) => other !== game).map(card));
+    root.append(hero, rules, others);
+    return root;
+  }
+
+  function render(root, id) {
+    const game = GAMES.find((item) => item.id === id);
+    if (game) {
+      root.replaceChildren(page(game));
+      return;
+    }
+    const list = el("div", "board-page");
+    list.append(section("boards-title"));
+    root.replaceChildren(list);
+  }
+
+  function link(href, text) {
+    const node = el("a", "", text);
+    node.href = href;
+    return node;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  window.CGFBoards = { games: GAMES, cards, section, render };
+})();

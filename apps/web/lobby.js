@@ -34,6 +34,7 @@
         const shell = el("div", "lobby");
         const main = el("div", "lobby-main");
         main.append(playPlate(), gamesPlate(), mapsPlate());
+        if (window.CGFBoards) main.append(boardsPlate());
         if (state.playerMaps.length) main.append(playerMapsPlate());
         shell.append(main, channelPlate());
         root.replaceChildren(shell);
@@ -88,6 +89,15 @@
           row.append(modeCard(mode ? { ...mode, id: map.id, art: mode.id, note } : { id: map.id, name: map.name, text: note, image: map.previewUrl }));
         });
         plate.append(state.maps.length || !state.loaded ? row : el("p", "muted", "Nie ma jeszcze oficjalnej mapy."));
+        return plate;
+      }
+
+      function boardsPlate() {
+        const plate = el("section", "plate");
+        plate.append(plateHead("Planszówki", "solo z komputerem"));
+        const row = el("div", "modes modes-boards");
+        row.append(...window.CGFBoards.cards());
+        plate.append(row);
         return plate;
       }
 
@@ -157,7 +167,7 @@
 
   function modeCard(mode) {
     const card = el("a", "mode");
-    card.href = "/resources/maps/" + encodeURIComponent(mode.id);
+    card.href = mode.href || "/resources/maps/" + encodeURIComponent(mode.id);
     const art = mode.art || (MODES.some((item) => item.id === mode.id) ? mode.id : "");
     if (art || mode.image) {
       const image = el("img");
