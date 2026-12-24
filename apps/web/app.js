@@ -337,6 +337,15 @@
     ((window.CGFLobby && window.CGFLobby.modes) || []).forEach((mode) => modes.append(window.CGFLobby.modeCard(mode)));
     home.append(hero, modes);
     app.replaceChildren(home);
+    if (window.CGFMapList) window.CGFMapList.loadPlayerMaps().then((maps) => {
+      if (!maps.length) return;
+      const made = el("section", "modes");
+      made.setAttribute("aria-labelledby", "home-player-maps");
+      const title = el("h2", "home-made", "Mapy graczy");
+      title.id = "home-player-maps";
+      made.append(title, ...maps.slice(0, 6).map((map) => window.CGFLobby.modeCard(window.CGFMapList.playerCard(map))));
+      home.append(made);
+    }).catch(() => {});
     fetch(apiBase() + "/lobbies").then((response) => (response.ok ? response.json() : Promise.reject())).then((data) => {
       const games = data.lobbies || [];
       now.textContent = games.length ? "Otwarte gry na kanale: " + games.length + "." : "Na kanale nie ma teraz otwartych gier.";

@@ -559,7 +559,7 @@ function publicMap(item) {
     bytes: item.bytes || 0,
     previewUrl: item.previewUrl || "",
     fileName: item.fileName || "",
-    ...(isPlayerMapId(item.id) ? { author: item.author || "", version: item.version, usd: item.usd || 0, seconds: item.seconds || 0 } : {}),
+    ...(isPlayerMapId(item.id) ? { author: item.author || "", game: item.game || "td", version: item.version, usd: item.usd || 0, seconds: item.seconds || 0 } : {}),
   };
 }
 

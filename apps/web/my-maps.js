@@ -55,15 +55,15 @@
     return node;
   }
 
-  const money = (usd) => "około " + Number(usd || 0).toFixed(2).replace(".", ",") + " USD";
-  // Minutes and seconds of work, without the time the map waited for the player.
-  const time = (seconds) => {
-    const all = Math.max(1, Math.round(seconds || 0));
-    return all < 60 ? all + " s" : Math.floor(all / 60) + " min " + (all % 60) + " s";
-  };
-  const bill = (from) => (from.seconds ? "koszt " + money(from.usd) + " · czas " + time(from.seconds) : "");
+  const bill = (from) => window.CGFMapList.bill(from);
   const mapUrl = (id, rest) => "/my-maps/" + encodeURIComponent(id) + (rest || "");
-  const state = (map) => (map.asking && map.status === "ready" ? "Agent czeka na twoją odpowiedź" : STATUS[map.status]);
+  function state(map) {
+    if (map.status !== "ready") return STATUS[map.status];
+    if (map.asking) return "Agent czeka na twoją odpowiedź";
+    if (!map.version) return STATUS.ready;
+    if (map.published === map.version) return "Opublikowana";
+    return map.played === map.version ? "Gotowa do publikacji" : STATUS.ready;
+  }
   const title = (map) => map.name || map.description;
 
   function renderGate(root) {
@@ -118,7 +118,7 @@
       submit.disabled = false;
     });
     panel.append(
-      el("p", "", "Agent pracuje na twoim kluczu i to ty płacisz dostawcy. Jedna mapa kosztuje zwykle kilka do kilkunastu centów."),
+      el("p", "", "Agent pracuje na twoim kluczu i to ty płacisz dostawcy. Mapa Tower Defense kosztuje zwykle kilka do kilkunastu centów, gra z własnymi zasadami więcej."),
       form,
       status,
       el("p", "muted", "Klucz zapisujemy zaszyfrowany i nikt nie odczyta go przez stronę, ty też nie. Nasz serwer odszyfrowuje go tylko na czas pytania do modelu. Załóż osobny klucz z limitem wydatków, żeby w każdej chwili móc go wyłączyć."),
@@ -139,7 +139,9 @@
     const wrap = el("div", "my-maps");
     wrap.append(el("h1", "", "Moje mapy"), el("p", "muted", "Wczytuję…"));
     root.append(wrap);
-    const [{ key }, { maps }] = await Promise.all([window.CGFApp.api("/agent/key"), window.CGFApp.api("/my-maps")]);
+    const [{ key }, { maps }, shelf] = await Promise.all([
+      window.CGFApp.api("/agent/key"), window.CGFApp.api("/my-maps"), window.CGFMapList.loadPlayerMaps().catch(() => []),
+    ]);
 
     const form = el("form", "plate my-maps-new");
     const text = writing(EXAMPLE.td, 4);
@@ -163,7 +165,9 @@
     // The server checks it too.
     if (user.groups && user.groups.includes("admin")) choices.append(field("map-kind", "Rodzaj", kind));
     choices.append(field("map-difficulty", "Trudność", difficulty), field("map-model", "Model", model), submit);
-    form.append(choices, price, status);
+    form.append(choices, price);
+    if (shelf.length) form.append(el("p", "muted", "Opublikowane mapy: " + shelf.slice(0, 3).map((map) => map.name + " (" + bill(map) + ")").join(", ") + "."));
+    form.append(status);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       submit.disabled = true;
@@ -290,6 +294,34 @@
     ];
   }
 
+  // The way of a ready version to the public shelf. The server checks the same order.
+  function publishParts(map, act) {
+    const live = map.published === map.version;
+    const played = live || map.played === map.version;
+    const steps = el("ol");
+    const step = (done, text) => steps.append(el("li", done ? "is-done" : "", (done ? "✓ " : "") + text));
+    step(true, "Wersja " + map.version + " jest zapisana. Każda poprawka od agenta zapisuje się sama jako nowa wersja.");
+    step(played, "Zagraj tę wersję w CGFClient. Wybierz Tower Defense, przycisk Mapy graczy, a przy tej mapie Testuj. Wystarczy wejść do meczu.");
+    step(live, live ? "Wszyscy widzą nazwę, autora i pracę agenta: " + bill(map) + "." : "Opublikuj mapę. Wszyscy zobaczą nazwę, autora i pracę agenta: " + bill(map) + ".");
+    const row = el("div", "my-maps-row");
+    if (!played && window.CGFClient && (window.CGFClient.isAndroid() || !window.CGFClient.isPhone())) row.append(button("Uruchom CGFClient", "primary", () => window.CGFClient.launch()));
+    if (!live) {
+      const publish = button("Opublikuj wersję " + map.version, played ? "primary" : "", () => act("/publish"));
+      publish.disabled = !played;
+      row.append(publish);
+    }
+    if (map.published) {
+      const link = el("a", "button", "Strona mapy");
+      link.href = "/resources/maps/" + encodeURIComponent(map.id);
+      row.append(link, button("Zdejmij z półki", "", () => {
+        if (window.confirm("Zdjąć mapę z półki? Szkic i rozmowa zostaną, a gracze nie założą nowych pokoi.")) act("/unpublish");
+      }));
+    }
+    const parts = [el("h2", "", live ? "Mapa jest opublikowana" : "Publikacja"), steps];
+    if (map.published && !live) parts.push(el("p", "muted", "Gracze widzą teraz wersję " + map.published + "."));
+    return [...parts, row];
+  }
+
   async function renderMap(root, id, here) {
     const wrap = el("div", "my-maps my-maps-open");
     const back = el("a", "", "Wszystkie moje mapy");
@@ -302,19 +334,35 @@
     const progress = el("p", "my-maps-progress");
     const status = el("p", "error");
     status.setAttribute("role", "alert");
-    const text = writing("Na przykład: daj trudniejsze fale", 3);
+    const text = writing("Na przykład: daj trudniejsze fale albo zmień nazwę na Bagno", 3);
     const send = button("Wyślij", "primary");
     send.type = "submit";
     const again = button("Ponów", "", () => post({ retry: true }));
     const form = document.createElement("form");
     const actions = el("div", "my-maps-row");
     actions.append(send, again);
-    form.append(field("map-remark", "Uwaga albo pytanie do agenta", text), actions);
+    form.append(field("map-remark", "Napisz agentowi, co zmienić w mapie, albo o coś zapytaj", text), actions);
     const talk = el("section", "plate my-maps-talk");
-    talk.append(el("h2", "", "Rozmowa z agentem"), log, progress, status, form);
+    talk.append(el("h2", "", "Zmiany i rozmowa z agentem"), log, progress, status, form);
     const preview = el("section", "plate my-maps-preview");
+    const publishing = el("section", "plate my-maps-publish");
+    publishing.hidden = true;
+    const publishError = el("p", "error");
+    publishError.setAttribute("role", "alert");
+    async function publishAct(action) {
+      publishError.textContent = "";
+      publishing.querySelectorAll("button").forEach((node) => { node.disabled = true; });
+      let problem = "";
+      try {
+        await window.CGFApp.api(mapUrl(id, action), { method: "POST", body: {} });
+      } catch (error) {
+        problem = error.message;
+      }
+      await refresh();
+      publishError.textContent = problem;
+    }
     const remove = button("Usuń mapę", "", async () => {
-      if (!window.confirm("Usunąć mapę razem z rozmową? Tego nie da się cofnąć.")) return;
+      if (!window.confirm("Usunąć mapę razem z rozmową? Zniknie też z półki dla graczy. Tego nie da się cofnąć.")) return;
       try {
         await window.CGFApp.api(mapUrl(id, "/delete"), { method: "POST", body: {} });
         window.location.assign("/my-maps");
@@ -324,7 +372,7 @@
     });
     const columns = el("div", "my-maps-columns");
     columns.append(talk, preview);
-    wrap.append(back, heading, facts, columns, remove);
+    wrap.append(back, heading, facts, publishing, columns, remove);
     root.append(wrap);
 
     let version = -1;
@@ -341,6 +389,8 @@
         heading.textContent = title(map);
         facts.textContent = state(map) + (map.version ? " · wersja " + map.version : "") + " · trudność na start: " + DIFFICULTY[map.difficulty].toLowerCase() + (map.seconds ? " · razem " + bill(map) : "");
         progress.textContent = working ? "Agent pracuje, próba " + Math.min(map.attempt + 1, map.attempts || 5) + " z najwyżej " + (map.attempts || 5) + ". Jedna trwa od pół minuty do kilku minut. Możesz zamknąć stronę." : "";
+        publishing.hidden = working || !map.version;
+        if (!publishing.hidden) publishing.replaceChildren(...publishParts(map, publishAct), publishError);
         send.disabled = working;
         remove.disabled = working;
         again.hidden = map.status !== "error";
@@ -351,7 +401,7 @@
           entries = lines.length;
           log.replaceChildren(...lines.map((line) => {
             const row = el("div", "my-maps-line is-" + line.who);
-            row.append(el("strong", "", WHO[line.who] || line.who), el("p", "", line.who === "bot" ? line.text.replace(/ Życia na początku[^.]*\./, "") : line.text));
+            row.append(el("strong", "", WHO[line.who] || line.who), el("p", "", line.who === "bot" ? line.text.replace(/ Życia na początku[^.]*\./, "") : line.text.replace(/\*\*(.+?)\*\*/g, "$1")));
             if (line.seconds) row.append(el("p", "muted", "Ta wersja: " + bill(line)));
             return row;
           }));
@@ -367,6 +417,7 @@
         if (version < 0) {
           heading.textContent = "Nie ma tej mapy";
           columns.remove();
+          publishing.remove();
           remove.remove();
           wrap.append(status);
           return;
@@ -391,6 +442,10 @@
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       post({ text: text.value });
+    });
+    // The author comes back here from a match in the client.
+    window.addEventListener("focus", () => {
+      if (here === visit) refresh();
     });
     await refresh();
   }

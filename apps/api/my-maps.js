@@ -335,7 +335,7 @@ function mapRecord(item, manifest, sub, author, id) {
   return {
     pk: "MAP#" + id, sk: "META", id, ownerSub: sub, author, official: false, listed: false,
     name: String(item.name || manifest.displayName).slice(0, 40),
-    view: manifest.view, kind: manifest.kind, players: manifest.players, hash: manifest.hash, bytes: manifest.bytes,
+    view: manifest.view, kind: manifest.kind, game: item.kind || "td", players: manifest.players, hash: manifest.hash, bytes: manifest.bytes,
     previewUrl: PACKS_URL + "/" + manifest.hash + "/preview.png", fileName: "manifest.json",
     version: item.version, usd: item.usd || 0, seconds: item.seconds || 0, createdAt: Date.now(),
   };

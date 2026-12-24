@@ -179,7 +179,8 @@ main > .panel > :is(h1, h2, p, form) { flex-basis: 100%; }
 .mode-text { display: grid; gap: 2px; padding: 12px 16px 16px; }
 .mode-name { font-size: 24px; font-weight: 700; }
 .mode:hover .mode-name { color: var(--gold); }
-.mode-note { color: var(--gold); }
+.mode-note, .resources-map-bill { color: var(--gold); }
+.home-made { grid-column: 1 / -1; margin: 12px 0 0; }
 .map-versions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
 
 /* Room link */
@@ -527,6 +528,8 @@ body.my-maps-mode main { justify-content: flex-start; }
 .my-maps textarea { width: 100%; padding: 10px 14px; border: 2px solid var(--steel); background: var(--field); color: var(--cream); font: inherit; resize: vertical; }
 .my-maps textarea::placeholder { color: #857c71; }
 .my-maps [hidden] { display: none; }
+.my-maps-publish ol { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }
+.my-maps-publish li.is-done { color: var(--ready); }
 .my-maps-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .my-maps-log { max-height: 60vh; overflow: auto; display: grid; gap: 12px; align-content: start; }
 .my-maps-line { padding-left: 12px; border-left: 3px solid var(--line); }

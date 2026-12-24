@@ -23,7 +23,13 @@
     }).sort((a, b) => place(a.base) - place(b.base));
   }
 
+  function isPlayerMap(map) {
+    return /^m-/.test(String(map.id || ""));
+  }
+
   function size(map) {
+    // Players of such a map may be rivals or one team, only its rules know.
+    if (isPlayerMap(map)) return "do " + (map.players || "?") + " graczy";
     if (map.id === "siege") return "1–4 graczy razem";
     if (map.players === 2) return "1v1";
     if (/-2v2$/.test(map.id)) return "2v2";
@@ -33,6 +39,30 @@
   function note(game) {
     const sizes = (game.versions || [game]).map(size).join(" i ");
     return VIEWS[game.view] ? sizes + " · " + VIEWS[game.view] : sizes;
+  }
+
+  const money = (usd) => "około " + Number(usd || 0).toFixed(2).replace(".", ",") + " USD";
+  // Minutes and seconds of work, without the time the map waited for the player.
+  function time(seconds) {
+    const all = Math.max(1, Math.round(seconds || 0));
+    return all < 60 ? all + " s" : Math.floor(all / 60) + " min " + (all % 60) + " s";
+  }
+
+  // The price of the whole talk with the agent, up to the published version.
+  function bill(map) {
+    return map.seconds ? "koszt " + money(map.usd) + " · czas " + time(map.seconds) : "";
+  }
+
+  // The card of a map made by a player with the agent.
+  function playerCard(map) {
+    const kind = map.game === "script" ? "Gra z własnymi zasadami" : "Tower Defense";
+    return { id: map.id, name: map.name, text: kind + " · " + size(map) + " · autor: " + (map.author || "gracz"), note: "Praca agenta: " + bill(map), image: map.previewUrl };
+  }
+
+  async function loadPlayerMaps() {
+    const response = await fetch("/api/maps?source=players");
+    if (!response.ok) throw new Error("Nie udało się wczytać map graczy.");
+    return (await response.json()).maps || [];
   }
 
   // Links between the versions of the open map. Null for a map with one version.
@@ -52,5 +82,5 @@
     return row;
   }
 
-  window.CGFMapList = { baseOf, group, size, note, versionLinks };
+  window.CGFMapList = { baseOf, group, isPlayerMap, size, note, bill, playerCard, loadPlayerMaps, versionLinks };
 })();
