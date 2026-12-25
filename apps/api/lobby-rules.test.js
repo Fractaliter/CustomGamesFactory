@@ -36,6 +36,11 @@ describe("lobby create and race rules", () => {
     assert.equal(teamHasRoom({ slots: 2, players: [{ team: 1 }] }, 2), true);
   });
 
+  it("lets a player's map have races or heroes", () => {
+    for (const race of ["Ork", "Anioły", "demony", "Seraphine"]) assert.equal(raceAllowed("m-0123456789abcdef", race), true, race);
+    assert.equal(raceAllowed("m-0123456789abcdef", "Smok"), false);
+  });
+
   it("keeps Dwa obozy races unchanged", () => {
     assert.deepEqual(racesForMap("two-camps"), ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"]);
     assert.equal(raceAllowed("two-camps", "Losowa"), true);

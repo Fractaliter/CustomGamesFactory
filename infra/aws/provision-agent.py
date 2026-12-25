@@ -131,7 +131,8 @@ def build(work):
     packs = client / "Assets/StreamingAssets/Packs"
     # The engine of map scripts lies next to the program.
     files["libcgf_luau.so"] = client / "Assets/Plugins/CgfLuau/Linux/libcgf_luau.so"
-    for folder, target in ((packs / "tower-defense", "packs/tower-defense"), (packs / "siege", "packs/siege"), (work / "node_modules", "node_modules")):
+    for folder, target in ((packs / "tower-defense", "packs/tower-defense"), (packs / "siege", "packs/siege"),
+                           *((packs / name, f"packs/{name}") for name in ("rts", "castle-fight", "rts-2v2", "tower-defense-2v2", "two-camps-2v2")), (work / "node_modules", "node_modules")):
         for path in folder.rglob("*"):
             if path.is_file() and path.suffix != ".meta":
                 files[f"{target}/{path.relative_to(folder).as_posix()}"] = path

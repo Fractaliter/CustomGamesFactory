@@ -1,0 +1,2054 @@
+{
+  "schema": 2,
+  "id": "siege",
+  "name": "Oblężenie Świtu",
+  "width": 74,
+  "height": 46,
+  "tiles": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggggggggggggggwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwgggggpppppggggggggggggww",
+    "wwwwwwwwwwwwgggggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwgggggpppppppppppppppppppggw",
+    "wwwwwwwwwgggggggggggggwwwwwwwwwwwwwwwwwwwwwwgggggpppppppppppppppppppppppgw",
+    "wwwwwwwwgggggggggggggggwwwwwwwwgggggggggggggggppppppppppppppppppppppppppgw",
+    "wwwwwwgggggggggggggggggggwwwggggggggggggppppppppppppppggggggggggggpppppggw",
+    "wwwwwggggggggggggggggggggggggppppppppppppppppppppppgggggwgggggggggggggggww",
+    "wwwwggggggggggggggggggggggggppppppppppppppppppppgggggwwwwwwwwwwwwwwwwwwwww",
+    "wwwwggggggggggggggggggggggpppppppppppppppppppgggggwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwggggggggggggggggggggggpppppppppgggggggggggggwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwggggggggggggggggggggggppppppgggggggggggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwggggggggggggggggggggppppppgggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wggggggggggggggggggggppppppgggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wgggggggggggggggggggppppppggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wggggggggggggggggggppppppgggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wggggggggggggggggppppppggggggggwwwwwwwwwggggggwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wgggggggggggggggppppppgggggggggwggggggggggggggggggwwwwwwwwwwwwwwwwwwwwwwww",
+    "wggggggggggggggppppppggggggggggggggggppppppppppgggggggwwwwwwwgggggggggggww",
+    "wggggggggggggggppppppppppppppppppppppppppppppppppppggggggggggggggggppppggw",
+    "wgggggggggggggggpppppppppppppppppppppppppppppppppppppppgggppppppppppppppgw",
+    "wgggggggggggggggppppppppppppppppppppppppppgggpppppppppppppppppppppppppppgw",
+    "wggggggggggggggpppppppppppppppppppgggggggggggggggppppppppppppppppppppppggw",
+    "wggggggggggggggppppppggggggggggggggggggwwwwwwwgggggggpppppppppppggggggggww",
+    "wgggggggggggggggppppppgggggggggwwwwwwwwwwwwwwwwwwwgggggggggggggggggggwwwww",
+    "wggggggggggggggggppppppggggggggwwwwwwwwwwwwwwwwwwwwwwwggggggwwwwwwwwwwwwww",
+    "wggggggggggggggggggppppppgggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wgggggggggggggggggggppppppggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wggggggggggggggggggggppppppgggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwggggggggggggggggggggppppppgggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwggggggggggggggggggggggppppppgggggggggggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwggggggggggggggggggggggpppppppppgggggggggggggwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwggggggggggggggggggggggpppppppppppppppppppgggggwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwggggggggggggggggggggggggppppppppppppppppppppgggggwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwggggggggggggggggggggggggppppppppppppppppppppppgggggwgggggggggggggggww",
+    "wwwwwwgggggggggggggggggggwwwggggggggggggppppppppppppppggggggggggggpppppggw",
+    "wwwwwwwwgggggggggggggggwwwwwwwwgggggggggggggggppppppppppppppppppppppppppgw",
+    "wwwwwwwwwgggggggggggggwwwwwwwwwwwwwwwwwwwwwwgggggpppppppppppppppppppppppgw",
+    "wwwwwwwwwwwwgggggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwgggggpppppppppppppppppppggw",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwgggggpppppggggggggggggww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggggggggggggggwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+  ],
+  "placements": [],
+  "starts": [
+    {
+      "id": "obronca-1",
+      "team": 1,
+      "x": 6,
+      "y": 22
+    },
+    {
+      "id": "obronca-2",
+      "team": 1,
+      "x": 6,
+      "y": 24
+    },
+    {
+      "id": "obronca-3",
+      "team": 1,
+      "x": 4,
+      "y": 21
+    },
+    {
+      "id": "obronca-4",
+      "team": 1,
+      "x": 4,
+      "y": 25
+    }
+  ],
+  "structures": [
+    {
+      "id": "aniol-wieza",
+      "team": 1,
+      "px": 27000,
+      "py": 7600,
+      "turn": 90,
+      "scale": 100
+    },
+    {
+      "id": "aniol-wieza",
+      "team": 1,
+      "px": 28400,
+      "py": 26600,
+      "turn": 90,
+      "scale": 100
+    },
+    {
+      "id": "aniol-wieza",
+      "team": 1,
+      "px": 27000,
+      "py": 38400,
+      "turn": 90,
+      "scale": 100
+    },
+    {
+      "id": "aniol-wieza",
+      "team": 1,
+      "px": 20000,
+      "py": 18000,
+      "turn": 90,
+      "scale": 100
+    },
+    {
+      "id": "aniol-wieza",
+      "team": 1,
+      "px": 20000,
+      "py": 28000,
+      "turn": 90,
+      "scale": 100
+    },
+    {
+      "id": "aniol-nexus",
+      "team": 1,
+      "px": 14000,
+      "py": 23000,
+      "turn": 90,
+      "scale": 100
+    }
+  ],
+  "roads": [
+    {
+      "id": "polnoc",
+      "name": "Północna droga",
+      "points": [
+        {
+          "px": 70000,
+          "py": 7000
+        },
+        {
+          "px": 56000,
+          "py": 6000
+        },
+        {
+          "px": 44000,
+          "py": 10000
+        },
+        {
+          "px": 30000,
+          "py": 11000
+        },
+        {
+          "px": 17000,
+          "py": 21000
+        }
+      ]
+    },
+    {
+      "id": "srodek",
+      "name": "Środkowa droga",
+      "points": [
+        {
+          "px": 70000,
+          "py": 23000
+        },
+        {
+          "px": 56000,
+          "py": 24500
+        },
+        {
+          "px": 44000,
+          "py": 21500
+        },
+        {
+          "px": 31000,
+          "py": 23000
+        },
+        {
+          "px": 18000,
+          "py": 23000
+        }
+      ]
+    },
+    {
+      "id": "poludnie",
+      "name": "Południowa droga",
+      "points": [
+        {
+          "px": 70000,
+          "py": 39000
+        },
+        {
+          "px": 56000,
+          "py": 40000
+        },
+        {
+          "px": 44000,
+          "py": 36000
+        },
+        {
+          "px": 30000,
+          "py": 35000
+        },
+        {
+          "px": 17000,
+          "py": 25000
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 31630,
+      "py": 27969,
+      "turn": 84,
+      "scale": 80
+    },
+    {
+      "id": "kolumna",
+      "team": 0,
+      "px": 23850,
+      "py": 39627,
+      "turn": 214,
+      "scale": 80
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 19822,
+      "py": 41545,
+      "turn": 353,
+      "scale": 80
+    },
+    {
+      "id": "kolumna",
+      "team": 0,
+      "px": 15500,
+      "py": 42200,
+      "turn": 214,
+      "scale": 80
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 11177,
+      "py": 41545,
+      "turn": 325,
+      "scale": 80
+    },
+    {
+      "id": "kolumna",
+      "team": 0,
+      "px": 7150,
+      "py": 39627,
+      "turn": 144,
+      "scale": 80
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 3691,
+      "py": 36576,
+      "turn": 245,
+      "scale": 80
+    },
+    {
+      "id": "kolumna",
+      "team": 0,
+      "px": 1037,
+      "py": 32599,
+      "turn": 110,
+      "scale": 80
+    },
+    {
+      "id": "kolumna",
+      "team": 0,
+      "px": 1037,
+      "py": 13399,
+      "turn": 243,
+      "scale": 80
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 3691,
+      "py": 9423,
+      "turn": 262,
+      "scale": 80
+    },
+    {
+      "id": "kolumna",
+      "team": 0,
+      "px": 7149,
+      "py": 6372,
+      "turn": 93,
+      "scale": 80
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 11177,
+      "py": 4454,
+      "turn": 258,
+      "scale": 80
+    },
+    {
+      "id": "kolumna",
+      "team": 0,
+      "px": 15499,
+      "py": 3800,
+      "turn": 270,
+      "scale": 80
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 19822,
+      "py": 4454,
+      "turn": 120,
+      "scale": 80
+    },
+    {
+      "id": "kolumna",
+      "team": 0,
+      "px": 23850,
+      "py": 6372,
+      "turn": 1,
+      "scale": 80
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 31630,
+      "py": 18030,
+      "turn": 7,
+      "scale": 80
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 70000,
+      "py": 2000,
+      "turn": 189,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 70000,
+      "py": 12000,
+      "turn": 299,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 67400,
+      "py": 2000,
+      "turn": 219,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 67400,
+      "py": 12000,
+      "turn": 35,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 64800,
+      "py": 2000,
+      "turn": 74,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 64800,
+      "py": 12000,
+      "turn": 118,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 62200,
+      "py": 2000,
+      "turn": 119,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 62200,
+      "py": 12000,
+      "turn": 355,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 59600,
+      "py": 2000,
+      "turn": 21,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 59600,
+      "py": 12000,
+      "turn": 223,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 70000,
+      "py": 18000,
+      "turn": 208,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 70000,
+      "py": 28000,
+      "turn": 315,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 67400,
+      "py": 18000,
+      "turn": 226,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 67400,
+      "py": 28000,
+      "turn": 17,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 64800,
+      "py": 18000,
+      "turn": 168,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 64800,
+      "py": 28000,
+      "turn": 276,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 62200,
+      "py": 18000,
+      "turn": 254,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 62200,
+      "py": 28000,
+      "turn": 355,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 59600,
+      "py": 18000,
+      "turn": 59,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 70000,
+      "py": 34000,
+      "turn": 332,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 70000,
+      "py": 44000,
+      "turn": 188,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 67400,
+      "py": 34000,
+      "turn": 11,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 67400,
+      "py": 44000,
+      "turn": 79,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 64800,
+      "py": 34000,
+      "turn": 45,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 64800,
+      "py": 44000,
+      "turn": 63,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 62200,
+      "py": 34000,
+      "turn": 10,
+      "scale": 90
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 62200,
+      "py": 44000,
+      "turn": 232,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 59600,
+      "py": 34000,
+      "turn": 82,
+      "scale": 90
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 59600,
+      "py": 44000,
+      "turn": 282,
+      "scale": 90
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 53677,
+      "py": 18560,
+      "turn": 240,
+      "scale": 87
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 55599,
+      "py": 34825,
+      "turn": 62,
+      "scale": 89
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 21815,
+      "py": 43452,
+      "turn": 197,
+      "scale": 80
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 72214,
+      "py": 627,
+      "turn": 113,
+      "scale": 118
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 42220,
+      "py": 14838,
+      "turn": 342,
+      "scale": 70
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 44098,
+      "py": 14297,
+      "turn": 219,
+      "scale": 70
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 72705,
+      "py": 43764,
+      "turn": 259,
+      "scale": 80
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 18911,
+      "py": 43649,
+      "turn": 108,
+      "scale": 65
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 28412,
+      "py": 6164,
+      "turn": 166,
+      "scale": 122
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 30109,
+      "py": 43642,
+      "turn": 48,
+      "scale": 69
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 4637,
+      "py": 42313,
+      "turn": 290,
+      "scale": 77
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 23394,
+      "py": 2386,
+      "turn": 257,
+      "scale": 103
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 69634,
+      "py": 31095,
+      "turn": 262,
+      "scale": 81
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 36035,
+      "py": 28932,
+      "turn": 245,
+      "scale": 66
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 38633,
+      "py": 28398,
+      "turn": 85,
+      "scale": 68
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 33649,
+      "py": 40750,
+      "turn": 221,
+      "scale": 83
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 39147,
+      "py": 2712,
+      "turn": 125,
+      "scale": 120
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 42991,
+      "py": 4119,
+      "turn": 77,
+      "scale": 97
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 44775,
+      "py": 28412,
+      "turn": 138,
+      "scale": 69
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 47217,
+      "py": 915,
+      "turn": 95,
+      "scale": 89
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 37858,
+      "py": 31010,
+      "turn": 30,
+      "scale": 107
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 50207,
+      "py": 29653,
+      "turn": 199,
+      "scale": 74
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 51364,
+      "py": 17013,
+      "turn": 135,
+      "scale": 124
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 73358,
+      "py": 25468,
+      "turn": 122,
+      "scale": 67
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 42871,
+      "py": 1683,
+      "turn": 108,
+      "scale": 91
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 54267,
+      "py": 33387,
+      "turn": 201,
+      "scale": 94
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 35978,
+      "py": 39644,
+      "turn": 28,
+      "scale": 86
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 9619,
+      "py": 40746,
+      "turn": 157,
+      "scale": 67
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 73236,
+      "py": 10961,
+      "turn": 275,
+      "scale": 81
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 46943,
+      "py": 29107,
+      "turn": 227,
+      "scale": 77
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 57790,
+      "py": 2044,
+      "turn": 246,
+      "scale": 122
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 57164,
+      "py": 32886,
+      "turn": 174,
+      "scale": 103
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 53145,
+      "py": 14530,
+      "turn": 346,
+      "scale": 86
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 27814,
+      "py": 39434,
+      "turn": 242,
+      "scale": 85
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 12572,
+      "py": 43866,
+      "turn": 230,
+      "scale": 85
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 66394,
+      "py": 29835,
+      "turn": 125,
+      "scale": 66
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 72362,
+      "py": 35001,
+      "turn": 107,
+      "scale": 86
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 48974,
+      "py": 13769,
+      "turn": 70,
+      "scale": 66
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 35056,
+      "py": 3852,
+      "turn": 298,
+      "scale": 117
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 46139,
+      "py": 14567,
+      "turn": 271,
+      "scale": 69
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 25685,
+      "py": 42630,
+      "turn": 46,
+      "scale": 70
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 16058,
+      "py": 1640,
+      "turn": 293,
+      "scale": 105
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 52856,
+      "py": 27829,
+      "turn": 157,
+      "scale": 88
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 45607,
+      "py": 40992,
+      "turn": 315,
+      "scale": 70
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 32492,
+      "py": 2758,
+      "turn": 284,
+      "scale": 90
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 53247,
+      "py": 1901,
+      "turn": 0,
+      "scale": 125
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 46488,
+      "py": 3319,
+      "turn": 293,
+      "scale": 90
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 41797,
+      "py": 29271,
+      "turn": 72,
+      "scale": 89
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 4228,
+      "py": 4050,
+      "turn": 174,
+      "scale": 114
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 39978,
+      "py": 43682,
+      "turn": 135,
+      "scale": 70
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 37147,
+      "py": 4415,
+      "turn": 59,
+      "scale": 125
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 12929,
+      "py": 1003,
+      "turn": 121,
+      "scale": 125
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 47254,
+      "py": 31934,
+      "turn": 133,
+      "scale": 110
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 71199,
+      "py": 19302,
+      "turn": 322,
+      "scale": 101
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 49037,
+      "py": 18377,
+      "turn": 30,
+      "scale": 99
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 7747,
+      "py": 44616,
+      "turn": 334,
+      "scale": 90
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 50458,
+      "py": 1676,
+      "turn": 340,
+      "scale": 89
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 45603,
+      "py": 43113,
+      "turn": 213,
+      "scale": 71
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 20386,
+      "py": 1379,
+      "turn": 282,
+      "scale": 116
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 50611,
+      "py": 12289,
+      "turn": 21,
+      "scale": 88
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 57727,
+      "py": 11787,
+      "turn": 272,
+      "scale": 72
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 62793,
+      "py": 14622,
+      "turn": 178,
+      "scale": 85
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 40205,
+      "py": 15865,
+      "turn": 135,
+      "scale": 75
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 31651,
+      "py": 6105,
+      "turn": 156,
+      "scale": 100
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 34858,
+      "py": 30809,
+      "turn": 324,
+      "scale": 114
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 53225,
+      "py": 30157,
+      "turn": 227,
+      "scale": 68
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 4882,
+      "py": 6928,
+      "turn": 307,
+      "scale": 125
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 2197,
+      "py": 39606,
+      "turn": 199,
+      "scale": 71
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 48600,
+      "py": 44628,
+      "turn": 169,
+      "scale": 74
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 38652,
+      "py": 17265,
+      "turn": 239,
+      "scale": 111
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 29848,
+      "py": 4084,
+      "turn": 37,
+      "scale": 93
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 33786,
+      "py": 26942,
+      "turn": 213,
+      "scale": 90
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 17247,
+      "py": 41897,
+      "turn": 251,
+      "scale": 74
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 24964,
+      "py": 4344,
+      "turn": 153,
+      "scale": 110
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 13386,
+      "py": 3126,
+      "turn": 46,
+      "scale": 104
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 60915,
+      "py": 15975,
+      "turn": 24,
+      "scale": 100
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 48233,
+      "py": 41810,
+      "turn": 37,
+      "scale": 74
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 5140,
+      "py": 40039,
+      "turn": 236,
+      "scale": 74
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 40622,
+      "py": 39979,
+      "turn": 227,
+      "scale": 65
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 43175,
+      "py": 31062,
+      "turn": 113,
+      "scale": 92
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 57801,
+      "py": 44360,
+      "turn": 297,
+      "scale": 68
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 42713,
+      "py": 17210,
+      "turn": 351,
+      "scale": 86
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 72762,
+      "py": 30654,
+      "turn": 224,
+      "scale": 72
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 35633,
+      "py": 43783,
+      "turn": 269,
+      "scale": 68
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 42519,
+      "py": 43171,
+      "turn": 337,
+      "scale": 72
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 32242,
+      "py": 15935,
+      "turn": 265,
+      "scale": 86
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 30007,
+      "py": 39749,
+      "turn": 114,
+      "scale": 80
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 55115,
+      "py": 13338,
+      "turn": 162,
+      "scale": 80
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 9102,
+      "py": 4963,
+      "turn": 13,
+      "scale": 90
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 73063,
+      "py": 2392,
+      "turn": 262,
+      "scale": 111
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 36706,
+      "py": 18061,
+      "turn": 118,
+      "scale": 103
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 56328,
+      "py": 16954,
+      "turn": 237,
+      "scale": 109
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 55595,
+      "py": 44843,
+      "turn": 285,
+      "scale": 77
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 1969,
+      "py": 10387,
+      "turn": 117,
+      "scale": 122
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 37223,
+      "py": 41842,
+      "turn": 190,
+      "scale": 87
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 31968,
+      "py": 39686,
+      "turn": 51,
+      "scale": 71
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 46242,
+      "py": 26782,
+      "turn": 37,
+      "scale": 69
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 57118,
+      "py": 20202,
+      "turn": 309,
+      "scale": 123
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 56755,
+      "py": 29084,
+      "turn": 39,
+      "scale": 66
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 42015,
+      "py": 26761,
+      "turn": 231,
+      "scale": 83
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 32945,
+      "py": 43191,
+      "turn": 124,
+      "scale": 80
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 40637,
+      "py": 4521,
+      "turn": 169,
+      "scale": 114
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 73221,
+      "py": 41720,
+      "turn": 9,
+      "scale": 85
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 59567,
+      "py": 29469,
+      "turn": 107,
+      "scale": 67
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 6623,
+      "py": 3010,
+      "turn": 304,
+      "scale": 109
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 53288,
+      "py": 44122,
+      "turn": 225,
+      "scale": 88
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 26528,
+      "py": 6665,
+      "turn": 344,
+      "scale": 100
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 47966,
+      "py": 26745,
+      "turn": 330,
+      "scale": 78
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 66002,
+      "py": 19292,
+      "turn": 197,
+      "scale": 110
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 35014,
+      "py": 16438,
+      "turn": 45,
+      "scale": 81
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 47287,
+      "py": 17927,
+      "turn": 193,
+      "scale": 87
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 7014,
+      "py": 42481,
+      "turn": 329,
+      "scale": 85
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 36063,
+      "py": 6079,
+      "turn": 105,
+      "scale": 105
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 33734,
+      "py": 5670,
+      "turn": 254,
+      "scale": 102
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 70300,
+      "py": 15269,
+      "turn": 71,
+      "scale": 119
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 15157,
+      "py": 45315,
+      "turn": 135,
+      "scale": 76
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 63100,
+      "py": 30369,
+      "turn": 11,
+      "scale": 68
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 34085,
+      "py": 18083,
+      "turn": 190,
+      "scale": 100
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 72270,
+      "py": 13989,
+      "turn": 327,
+      "scale": 86
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 51220,
+      "py": 45332,
+      "turn": 74,
+      "scale": 76
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 57809,
+      "py": 34792,
+      "turn": 339,
+      "scale": 87
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 49354,
+      "py": 32795,
+      "turn": 34,
+      "scale": 102
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 66274,
+      "py": 14329,
+      "turn": 282,
+      "scale": 87
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 17279,
+      "py": 4218,
+      "turn": 143,
+      "scale": 107
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 59975,
+      "py": 20232,
+      "turn": 112,
+      "scale": 124
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 72684,
+      "py": 16501,
+      "turn": 94,
+      "scale": 115
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 9863,
+      "py": 1569,
+      "turn": 141,
+      "scale": 113
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 51740,
+      "py": 3152,
+      "turn": 219,
+      "scale": 97
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 43160,
+      "py": 41059,
+      "turn": 102,
+      "scale": 70
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 1896,
+      "py": 6739,
+      "turn": 275,
+      "scale": 103
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 974,
+      "py": 35772,
+      "turn": 304,
+      "scale": 68
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 72827,
+      "py": 28092,
+      "turn": 53,
+      "scale": 85
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 49225,
+      "py": 3007,
+      "turn": 180,
+      "scale": 124
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 73357,
+      "py": 19485,
+      "turn": 200,
+      "scale": 109
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 51445,
+      "py": 32946,
+      "turn": 35,
+      "scale": 87
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 50739,
+      "py": 43479,
+      "turn": 310,
+      "scale": 66
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 40111,
+      "py": 26005,
+      "turn": 147,
+      "scale": 80
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 25762,
+      "py": 39358,
+      "turn": 152,
+      "scale": 67
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 38040,
+      "py": 15198,
+      "turn": 275,
+      "scale": 67
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 55718,
+      "py": 994,
+      "turn": 57,
+      "scale": 94
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 2306,
+      "py": 12085,
+      "turn": 72,
+      "scale": 100
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 32758,
+      "py": 31186,
+      "turn": 204,
+      "scale": 99
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 71326,
+      "py": 42822,
+      "turn": 72,
+      "scale": 84
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 39131,
+      "py": 6126,
+      "turn": 30,
+      "scale": 104
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 55861,
+      "py": 10659,
+      "turn": 278,
+      "scale": 71
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 18655,
+      "py": 2481,
+      "turn": 307,
+      "scale": 105
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 44732,
+      "py": 32006,
+      "turn": 21,
+      "scale": 108
+    },
+    {
+      "id": "drzewo-zielone",
+      "team": 0,
+      "px": 21987,
+      "py": 4675,
+      "turn": 204,
+      "scale": 114
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 48885,
+      "py": 16336,
+      "turn": 20,
+      "scale": 123
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 4725,
+      "py": 38213,
+      "turn": 51,
+      "scale": 87
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 54555,
+      "py": 28865,
+      "turn": 270,
+      "scale": 66
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 26588,
+      "py": 37785,
+      "turn": 35,
+      "scale": 84
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 53600,
+      "py": 35012,
+      "turn": 281,
+      "scale": 91
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 73172,
+      "py": 4207,
+      "turn": 207,
+      "scale": 85
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 3212,
+      "py": 34912,
+      "turn": 114,
+      "scale": 85
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 23029,
+      "py": 41847,
+      "turn": 235,
+      "scale": 69
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 10171,
+      "py": 43889,
+      "turn": 246,
+      "scale": 69
+    },
+    {
+      "id": "kolce",
+      "team": 0,
+      "px": 52592,
+      "py": 12379,
+      "turn": 249,
+      "scale": 71
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 37310,
+      "py": 27080,
+      "turn": 112,
+      "scale": 79
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 13630,
+      "py": 42192,
+      "turn": 0,
+      "scale": 78
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 27437,
+      "py": 4067,
+      "turn": 235,
+      "scale": 107
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 54029,
+      "py": 10736,
+      "turn": 98,
+      "scale": 71
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 44833,
+      "py": 25654,
+      "turn": 283,
+      "scale": 84
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 40927,
+      "py": 31180,
+      "turn": 159,
+      "scale": 96
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 50906,
+      "py": 27841,
+      "turn": 249,
+      "scale": 88
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 41281,
+      "py": 6302,
+      "turn": 276,
+      "scale": 93
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 31062,
+      "py": 29810,
+      "turn": 343,
+      "scale": 84
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 58336,
+      "py": 14347,
+      "turn": 207,
+      "scale": 73
+    },
+    {
+      "id": "drzewo-martwe",
+      "team": 0,
+      "px": 71915,
+      "py": 32823,
+      "turn": 108,
+      "scale": 107
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 37992,
+      "py": 39624,
+      "turn": 45,
+      "scale": 75
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 45778,
+      "py": 5245,
+      "turn": 171,
+      "scale": 92
+    },
+    {
+      "id": "krysztal-mroku",
+      "team": 0,
+      "px": 55091,
+      "py": 31285,
+      "turn": 36,
+      "scale": 76
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 44937,
+      "py": 16574,
+      "turn": 249,
+      "scale": 125
+    },
+    {
+      "id": "skala-jasna",
+      "team": 0,
+      "px": 31231,
+      "py": 41674,
+      "turn": 75,
+      "scale": 78
+    },
+    {
+      "id": "drzewo-zlote",
+      "team": 0,
+      "px": 28034,
+      "py": 42110,
+      "turn": 343,
+      "scale": 67
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 52009,
+      "py": 19060,
+      "turn": 21,
+      "scale": 95
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 54724,
+      "py": 19983,
+      "turn": 302,
+      "scale": 101
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 21379,
+      "py": 40701,
+      "turn": 14,
+      "scale": 82
+    },
+    {
+      "id": "skala-ciemna",
+      "team": 0,
+      "px": 71283,
+      "py": 10792,
+      "turn": 119,
+      "scale": 76
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 61052,
+      "py": 31732,
+      "turn": 278,
+      "scale": 87
+    },
+    {
+      "id": "krysztal-swiatla",
+      "team": 0,
+      "px": 30349,
+      "py": 7119,
+      "turn": 28,
+      "scale": 117
+    },
+    {
+      "id": "kolumna-zlamana",
+      "team": 0,
+      "px": 34275,
+      "py": 14870,
+      "turn": 95,
+      "scale": 66
+    },
+    {
+      "id": "drzewo-mroczne",
+      "team": 0,
+      "px": 60957,
+      "py": 35239,
+      "turn": 126,
+      "scale": 106
+    }
+  ],
+  "ground": "textures/ground.png",
+  "groundColumns": 4,
+  "groundParts": [
+    "textures/ground-1.png",
+    "textures/ground-2.png",
+    "textures/ground-3.png",
+    "textures/ground-4.png",
+    "textures/ground-5.png",
+    "textures/ground-6.png",
+    "textures/ground-7.png",
+    "textures/ground-8.png",
+    "textures/ground-9.png",
+    "textures/ground-10.png",
+    "textures/ground-11.png",
+    "textures/ground-12.png"
+  ]
+}

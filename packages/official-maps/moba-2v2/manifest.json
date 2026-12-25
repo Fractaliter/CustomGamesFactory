@@ -6,9 +6,9 @@
   "view": "action3d",
   "license": "official",
   "kind": "strategy",
-  "mode": "moba",
+  "mode": "script",
   "players": 4,
   "preview": "preview.png",
-  "hash": "8618fe8152e882997a8612ae62dead1f532db17711210ff3072bc6f1bee060f6",
-  "bytes": 13343354
+  "hash": "2cec3d5086c7befa2143a84fb35627dba11a89847e200c865c7e29f4ebac3ceb",
+  "bytes": 13344904
 }

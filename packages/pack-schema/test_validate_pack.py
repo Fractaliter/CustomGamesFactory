@@ -26,6 +26,14 @@ MOBA = ROOT / "packages" / "official-maps" / "moba"
 ASH_VALLEY = ROOT / "packages" / "official-maps" / "ash-valley"
 
 
+def old_pack(name):
+    """The official maps have scripts. Older maps of players keep the rules that are built into the client."""
+    folder = copy_pack(ROOT / "packages" / "official-maps" / name)
+    (folder / "script.luau").unlink()
+    shutil.copytree(ROOT / "packages" / "pack-schema" / "old-rules" / name, folder, dirs_exist_ok=True)
+    return folder
+
+
 def copy_pack(source):
     folder = Path(tempfile.mkdtemp(prefix="cgf-pack-"))
     shutil.copytree(source, folder, dirs_exist_ok=True)
@@ -112,7 +120,7 @@ class PackContractTests(unittest.TestCase):
             self.assertEqual(game_map["width"], 42)
             self.assertEqual(game_map["height"], 34)
             self.assertEqual(logic["win"], "survive-waves")
-            self.assertEqual(logic["waves"]["count"], 10)
+            self.assertEqual(logic["script"], "script.luau")
             self.assertEqual(logic["march"]["rule"], "maze")
             self.assertIn("place-tower", logic["verbs"])
         finally:
@@ -142,7 +150,7 @@ class PackContractTests(unittest.TestCase):
         try:
             reseal(folder)
             result = validate_folder(folder)
-            self.assertEqual(result["mode"], "moba")
+            self.assertEqual(result["mode"], "script")
             catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
             heroes = [unit for unit in catalog["units"] if unit["role"] == "hero"]
             self.assertEqual([hero["id"] for hero in heroes], ["aurelion", "noctis"])
@@ -152,7 +160,7 @@ class PackContractTests(unittest.TestCase):
 
     def test_broken_moba_pack_fails(self):
         def edit(name, change):
-            folder = copy_pack(MOBA)
+            folder = old_pack("moba")
             try:
                 data = json.loads((folder / name).read_text(encoding="utf-8"))
                 change(data)
@@ -169,8 +177,38 @@ class PackContractTests(unittest.TestCase):
         self.assertIn("logic.waveMs", edit("logic.json", lambda data: data.update(waveMs=0)))
         self.assertIn("nieznane pola", edit("logic.json", lambda data: data.update(script="x")))
 
+    def test_scripts_of_the_official_packs(self):
+        for name in ("siege", "moba", "rts", "tower-defense", "two-camps"):
+            folder = copy_pack(ROOT / "packages" / "official-maps" / name)
+            try:
+                validate_folder(folder)
+                script, logic = folder / "script.luau", folder / "logic.json"
+                rules, text = logic.read_text(encoding="utf-8"), script.read_bytes()
+                script.write_bytes(b"cgf.win(1)\n")
+                with self.assertRaises(PackError, msg=name) as caught:
+                    validate_folder(folder)
+                self.assertIn("hash", "; ".join(caught.exception.errors))
+                script.unlink()
+                with self.assertRaises(PackError, msg=name) as caught:
+                    validate_folder(folder, check_hash=False)
+                self.assertIn("wymaga pliku", "; ".join(caught.exception.errors))
+                script.write_bytes(text)
+                logic.write_text(json.dumps({**json.loads(rules), "scriptApi": 99}), encoding="utf-8")
+                with self.assertRaises(PackError, msg=name) as caught:
+                    validate_folder(folder, check_hash=False)
+                self.assertIn("scriptApi", "; ".join(caught.exception.errors))
+            finally:
+                shutil.rmtree(folder)
+
+    def test_old_tower_defense_rules(self):
+        folder = old_pack("tower-defense")
+        try:
+            validate_folder(folder, check_hash=False)
+        finally:
+            shutil.rmtree(folder)
+
     def test_siege_pack(self):
-        folder = copy_pack(ROOT / "packages" / "official-maps" / "siege")
+        folder = old_pack("siege")
         try:
             reseal(folder)
             self.assertEqual(validate_folder(folder)["mode"], "siege")
