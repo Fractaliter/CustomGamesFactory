@@ -47,12 +47,12 @@
   const MATCH_MODES = ["two-camps", "tower-defense", "rts"];
   const MATCH_SCRIPT_API = 1;
   const SCRIPT_BYTES = 256 * 1024;
-  const SCRIPT_API = 4;
+  const SCRIPT_API = 5;
   // The client paints the ground of these by itself, so such a map brings no pictures of it.
   const SCRIPT_THEMES = new Set(["las", "popiol", "snieg", "pustynia"]);
   const SCRIPT_HEROES = ["aurelion", "noctis", "seraphine", "ignar"];
   // A room of these official maps offers only two heroes.
-  const TWO_HERO_MAPS = new Set(["moba", "moba-2v2"]);
+  const TWO_HERO_MAPS = new Set(["moba", "moba-2v2", "moba-4v4"]);
   // What stands at the top of the screen: the wave and the nexus, or the score of two teams.
   const SCRIPT_PANELS = new Set(["wave", "score"]);
   const MOBA_POSITIVE = new Set(["maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"]);
@@ -218,7 +218,7 @@
     if (schema >= 2) {
       if (typeof manifest.mode !== "string" || !ID_RE.test(manifest.mode)) errors.push("schema 2 wymaga pola mode");
       else if (!KNOWN_MODES.has(manifest.mode)) errors.push("nieznany mode " + manifest.mode);
-      if (KNOWN_MODES.has(manifest.mode) && manifest.players !== 2 && manifest.players !== 4) errors.push("mode " + manifest.mode + " wymaga 2 albo 4 graczy");
+      if (KNOWN_MODES.has(manifest.mode) && ![2, 4, 6, 8].includes(manifest.players)) errors.push("mode " + manifest.mode + " wymaga 2, 4, 6 albo 8 graczy");
     }
     (manifest.models || []).forEach((model) => {
       if (!model || !MODEL_RE.test(String(model.path || ""))) errors.push("manifest.models ma złą ścieżkę");
@@ -594,6 +594,13 @@
     // One lane goes from the base of one team to the base of the other.
     if (logic.laneRules === true && (logic.overseer === true || !objects(gameMap.roads).length || !objects(gameMap.starts).some((start) => start.team === 2))) errors.push("logic.laneRules: wymaga dwóch drużyn z bohaterami i drogi");
     if ((logic.panel !== undefined || logic.laneRules !== undefined) && logic.scriptApi < 4) errors.push("logic.scriptApi: panel i laneRules wymagają wersji 4");
+    // A tower of one of several lanes. An older client would put all towers in one row.
+    const lanes = objects(gameMap.structures).filter((place) => place.road !== undefined).map((place) => place.road);
+    if (lanes.length) {
+      if (lanes.some((road) => !isInt(road) || road < 1 || road > objects(gameMap.roads).length)) errors.push("map.structures: road wskazuje nieznaną drogę");
+      if (logic.laneRules !== true) errors.push("map.structures: road działa tylko z laneRules");
+      if (logic.scriptApi < 5) errors.push("logic.scriptApi: kilka ścieżek wymaga wersji 5");
+    }
     SCRIPT_HEROES.slice(0, TWO_HERO_MAPS.has(gameMap.id) ? 2 : 4).forEach((id) => {
       if ((byId.get(id) || {}).role !== "hero") errors.push("mode script wymaga bohatera " + id);
     });

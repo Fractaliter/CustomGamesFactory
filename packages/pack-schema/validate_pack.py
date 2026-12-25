@@ -74,12 +74,12 @@ SCRIPT_FILE = "script.luau"
 MATCH_MODES = ("two-camps", "tower-defense", "rts")
 MATCH_SCRIPT_API = 1
 SCRIPT_BYTES = 256 * 1024
-SCRIPT_API = 4
+SCRIPT_API = 5
 # The client paints the ground of these by itself, so such a map brings no pictures of it.
 SCRIPT_THEMES = ("las", "popiol", "snieg", "pustynia")
 SCRIPT_HEROES = ("aurelion", "noctis", "seraphine", "ignar")
 # A room of these official maps offers only two heroes.
-TWO_HERO_MAPS = ("moba", "moba-2v2")
+TWO_HERO_MAPS = ("moba", "moba-2v2", "moba-4v4")
 # What stands at the top of the screen: the wave and the nexus, or the score of two teams.
 SCRIPT_PANELS = ("wave", "score")
 MOBA_POSITIVE = {"maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"}
@@ -258,8 +258,8 @@ def _check_manifest(manifest, errors):
             errors.append("schema 2 wymaga pola mode")
         elif mode not in KNOWN_MODES:
             errors.append(f"nieznany mode {mode}")
-        elif manifest.get("players") not in (2, 4):
-            errors.append(f"mode {mode} wymaga 2 albo 4 graczy")
+        elif manifest.get("players") not in (2, 4, 6, 8):
+            errors.append(f"mode {mode} wymaga 2, 4, 6 albo 8 graczy")
     models = manifest.get("models") or []
     if models and not isinstance(models, list):
         errors.append("manifest.models musi być listą")
@@ -525,6 +525,15 @@ def _check_script(game_map, logic, by_id, spot, file_map, errors):
         errors.append("logic.laneRules: wymaga dwóch drużyn z bohaterami i drogi")
     if ("panel" in logic or "laneRules" in logic) and _is_int(logic.get("scriptApi")) and logic["scriptApi"] < 4:
         errors.append("logic.scriptApi: panel i laneRules wymagają wersji 4")
+    # A tower of one of several lanes. An older client would put all towers in one row.
+    lanes = [place["road"] for place in _moba_list(game_map.get("structures")) if "road" in place]
+    if lanes:
+        if any(not _is_int(road) or not 1 <= road <= len(_moba_list(game_map.get("roads"))) for road in lanes):
+            errors.append("map.structures: road wskazuje nieznaną drogę")
+        if logic.get("laneRules") is not True:
+            errors.append("map.structures: road działa tylko z laneRules")
+        if _is_int(logic.get("scriptApi")) and logic["scriptApi"] < 5:
+            errors.append("logic.scriptApi: kilka ścieżek wymaga wersji 5")
     for uid in SCRIPT_HEROES[:2 if game_map.get("id") in TWO_HERO_MAPS else 4]:
         if by_id.get(uid, {}).get("role") != "hero":
             errors.append(f"mode script wymaga bohatera {uid}")

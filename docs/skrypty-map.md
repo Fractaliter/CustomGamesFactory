@@ -13,7 +13,7 @@ Jedna zmiana klienta jest potrzebna: wersja z silnikiem skryptów. Starszy klien
 | Obraz, dźwięk, panel | Cel, komunikaty, linie z wynikiem |
 | Boty | Kto wygrywa i kiedy |
 
-Gra ma 2 albo 4 graczy, czterech bohaterów (Aurelion, Noctis, Seraphine, Ignar) i jednostki z paczki. Są dwa rodzaje:
+Gra ma 2, 4, 6 albo 8 graczy (najwyżej 4 na 4), czterech bohaterów (Aurelion, Noctis, Seraphine, Ignar) i jednostki z paczki. Są dwa rodzaje:
 
 | Rodzaj | Drużyny | Koniec |
 |--------|---------|--------|
@@ -26,7 +26,7 @@ Brakujących graczy zastępują boty, także w drużynie rywala.
 
 Jak w Oblężeniu, z różnicami: `mode` i `win` to `script`, w `logic.json` są `script: "script.luau"` i `scriptApi`, a nie ma fal. Mapa może mieć `roads` (0–8), `points` (nazwane miejsca) i najwyżej jeden nexus.
 
-O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6, `scriptApi: 3` od 0.9.9, `scriptApi: 4` od 1.0. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
+O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6, `scriptApi: 3` od 0.9.9, `scriptApi: 4` od 1.0, `scriptApi: 5` od następnego klienta. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
 
 ## Gra bez bohaterów i własny teren (`scriptApi: 3`)
 
@@ -40,6 +40,12 @@ O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają
 - `panel` w `logic.json`: `wave` pokazuje numer fali, życie nexusa i wrogów, `score` punkty i wieże dwóch drużyn. Bez tego pola na górze jest czas i cel.
 - `laneRules: true`: jedna droga między dwiema bazami. Wieże i nexus padają w kolejności z `structures`, stwory biją najpierw stwory, boty idą pierwszą drogą. Wymaga pojedynku z bohaterami.
 - `cgf.wave(numer, ile_fal, wrogowie)` podaje liczby do panelu, a `cgf.unit` zwraca też `radius` i `road`.
+
+## Kilka ścieżek (`scriptApi: 5`)
+
+- `road` przy wieży w `structures`: numer drogi z `roads` (od 1), której pilnuje wieża. Wieże jednej drogi padają po kolei, każda droga osobno. Wieża bez `road` stoi w bazie i broni nexusa.
+- Nexus można bić, gdy padną wszystkie wieże choć jednej drogi i wieże bazy. Boty dzielą się między drogi.
+- Mapa bez `road` działa jak dotąd, z jedną ścieżką.
 
 Tak działają oficjalne Oblężenie i MOBA: ich zasady są w `script.luau`, więc nowa wersja takiej mapy nie wymaga nowego klienta.
 

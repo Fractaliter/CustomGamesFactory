@@ -24,9 +24,9 @@ function openLobbyNameTaken(name, lobbies) {
   return (lobbies || []).some((lobby) => lobby && lobbyNameKey(lobby.name) === key);
 }
 
-// The 2v2 map of a mode has the id of the mode with this ending.
+// The 2v2 or 4v4 map of a mode has the id of the mode with this ending.
 function modeOfMap(mapId) {
-  return String(mapId || "").replace(/-2v2$/, "");
+  return String(mapId || "").replace(/-(2v2|4v4)$/, "");
 }
 
 function racesForMap(mapId) {
