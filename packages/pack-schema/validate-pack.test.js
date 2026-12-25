@@ -289,6 +289,14 @@ describe("schema 2 pack validator", () => {
       assert.match(await lane({ scriptApi: 3 }), /wersji 4/);
       assert.match(await lane({}, (map) => { map.roads = []; }), /dwóch drużyn z bohaterami i drogi/);
       assert.match(await lane({}, (map) => { map.starts.pop(); }), /dwóch drużyn z bohaterami i drogi/);
+      // Several lanes: a tower names its road. Older clients do not know that.
+      const lanes = (rules, road = 1) => lane({ scriptApi: 5, ...rules }, (map) => { map.structures.push({ ...map.structures[0], id: "aniol-wieza", road }); });
+      assert.equal(await lanes({}), "");
+      assert.match(await lanes({}, 9), /nieznaną drogę/);
+      assert.match(await lanes({}, "1"), /nieznaną drogę/);
+      assert.match(await lanes({ scriptApi: 4 }), /wersji 5/);
+      assert.match(await lanes({ laneRules: false }), /tylko z laneRules/);
+      assert.match(await lanes({ scriptApi: 6 }), /nieznana wersja/);
       const catalog = JSON.parse(files["catalog.json"].toString("utf8"));
       catalog.units = catalog.units.filter((unit) => !["seraphine", "ignar"].includes(unit.id));
       const two = (id) => tried({ "catalog.json": Buffer.from(JSON.stringify(catalog)), "map.json": Buffer.from(JSON.stringify({ ...ground, id })) });

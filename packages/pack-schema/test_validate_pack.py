@@ -200,6 +200,29 @@ class PackContractTests(unittest.TestCase):
             finally:
                 shutil.rmtree(folder)
 
+    def test_lanes_and_eight_players(self):
+        """A tower names its road only with the rules of lanes and version 5 of the functions."""
+        folder = copy_pack(MOBA)
+        world, logic, manifest = (json.loads((folder / f"{name}.json").read_text(encoding="utf-8")) for name in ("map", "logic", "manifest"))
+
+        def tried(road, players=2, **rules):
+            ground = json.loads(json.dumps(world))
+            next(place for place in ground["structures"] if "nexus" not in place["id"])["road"] = road
+            ground["starts"] = [dict(ground["starts"][i % 2], id=f"start-{i + 1}", y=ground["starts"][i % 2]["y"] + i // 2) for i in range(players)]
+            for name, page in (("map", ground), ("logic", {**logic, "scriptApi": 5, "laneRules": True, **rules}), ("manifest", {**manifest, "players": players})):
+                (folder / f"{name}.json").write_text(json.dumps(page), encoding="utf-8")
+            reseal(folder)
+            validate_folder(folder)
+
+        try:
+            for players in (2, 4, 6, 8):
+                tried(1, players)
+            for told, road, players, rules in (("nieznaną drogę", 9, 2, {}), ("nieznaną drogę", "1", 2, {}), ("wersji 5", 1, 2, {"scriptApi": 4}), ("tylko z laneRules", 1, 2, {"laneRules": False}), ("2, 4, 6 albo 8", 1, 3, {})):
+                with self.assertRaisesRegex(PackError, told):
+                    tried(road, players, **rules)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_old_tower_defense_rules(self):
         folder = old_pack("tower-defense")
         try:

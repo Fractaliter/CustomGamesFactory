@@ -3,9 +3,9 @@
   const ORDER = ["rts", "moba", "siege", "tower-defense", "two-camps"];
   const VIEWS = { isometric: "widok izometryczny", action3d: "widok 3D" };
 
-  // The 2v2 map of a mode has the id of the mode with this ending.
+  // The 2v2 or 4v4 map of a mode has the id of the mode with this ending.
   function baseOf(id) {
-    return String(id || "").replace(/-2v2$/, "");
+    return String(id || "").replace(/-(2v2|4v4)$/, "");
   }
 
   // One entry for a game: the 1v1 map stands for it, and "versions" holds all its maps, the smallest first.
