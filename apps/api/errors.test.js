@@ -73,6 +73,14 @@ it("stops at the daily number, for each source apart", async () => {
   assert.equal(await report(ddb, "t", "api", { message: "y" }), true);
 });
 
+it("leaves out what Unity says at every start on Android", async () => {
+  await saveSentry(ddb, "t", DSN);
+  for (const message of ["'InputUpdateType.None' is not a valid update mask", "ArgumentException while executing 'InputSystem.onDeviceChange' callbacks"]) {
+    assert.deepEqual(await handleReport(ddb, "t", { from: "client", type: "ArgumentException", message }), { sent: false });
+  }
+  assert.equal(sent.length, 0);
+});
+
 it("never breaks the answer to the player", async () => {
   await saveSentry(ddb, "t", DSN);
   global.fetch = async () => { throw new Error("no network"); };

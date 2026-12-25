@@ -10,6 +10,8 @@ const PLATFORM = { web: "javascript", client: "csharp", api: "node", agent: "nod
 const CACHE_MS = 60000;
 const SEND_MS = 2000;
 const MAX_FRAMES = 50;
+// Unity says this at every start on Android and nothing is broken. It would use up the reports of the day.
+const NOISE = /'InputUpdateType\.None' is not a valid update mask|'InputSystem\.onDeviceChange' callbacks/;
 
 let cached = { at: 0, dsn: null };
 
@@ -121,6 +123,7 @@ async function handleReport(ddb, table, body) {
   const from = String((body && body.from) || "");
   if (!["web", "client", "agent"].includes(from)) fail(400, "Nieznane źródło błędu.");
   if (!body.message && !body.type) fail(400, "Pusty błąd.");
+  if (from === "client" && NOISE.test(String(body.message))) return { sent: false };
   return { sent: await report(ddb, table, from, body) };
 }
 
