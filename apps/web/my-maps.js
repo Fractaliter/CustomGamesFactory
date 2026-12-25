@@ -3,7 +3,10 @@
   const DIFFICULTY = { easy: "Łatwa", medium: "Średnia", hard: "Trudna" };
   const MODEL = { "claude-opus-5-6": "Opus 5.6, dokładniejszy", "claude-sonnet-5-6": "Sonnet 5.6, tańszy" };
   const KIND = { td: "Tower Defense", script: "Gra z własnymi zasadami" };
-  const ROLE = { melee: "wręcz", ranged: "strzelec", boss: "wódz", tower: "wieża" };
+  const ROLE = {
+    melee: "wręcz", ranged: "strzelec", boss: "wódz", tower: "wieża", wave: "potwór z fali", army: "wojsko", worker: "robotnik", start: "baza", supply: "zaopatrzenie",
+    producer: "szkoli wojsko", production: "przyzywa wojsko", caster: "czarodziej", holy: "święty", air: "lata", siege: "oblężnik",
+  };
   const EXAMPLE = {
     td: "Na przykład: bagno pełne pająków, dużo wody, na końcu wielka pajęcza królowa",
     script: "Na przykład: moja wersja Legion TD, w której stawiamy strażników, a co trzy fale przychodzi wódz",
@@ -270,7 +273,7 @@
     rules.append(el("summary", "", "Skrypt zasad"), code);
     return [
       canvas,
-      el("p", "muted", "Niebieskie koła to budynki graczy, białe to start, pomarańczowe to miejsca używane przez skrypt, linie to drogi wrogów."),
+      el("p", "muted", "Niebieskie koła to budynki graczy, białe to start, pomarańczowe to kopalnie albo miejsca używane przez skrypt, linie to drogi."),
       el("p", "", "Gracze: " + shown.players + " · złoto na start: " + shown.gold),
       table("Jednostki", ["Nazwa", "Rodzaj", "Życie", "Obrażenia", "Zasięg"], shown.units.map((unit) => [unit.name, ROLE[unit.role] || unit.role, unit.hp, unit.damage + " co " + String(unit.attackMs / 1000).replace(".", ",") + " s", String(unit.range).replace(".", ",")])),
       rules,

@@ -236,6 +236,31 @@ describe("player maps", () => {
     assert.deepEqual([preview.field.roads[0][1], preview.field.points], [{ x: 3.5, y: 0.5 }, [{ id: "oboz", x: 1.5, y: 0.5 }]]);
   });
 
+  it("shows a new version of a map seen from above", async () => {
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    plan({ status: "ready", version: 1, pack: {
+      ...GAME,
+      "map.json": {
+        tiles: ["gppg", "wwww"], mines: [{ x: 1, y: 1 }], paths: [{ id: "north", tiles: [{ x: 1, y: 0 }, { x: 2, y: 0 }] }], starts: [{ x: 0, y: 0 }, { x: 3, y: 0 }],
+        placements: [{ unit: "hall", x: 0, y: 0, start: "start-1" }, { unit: "peasant", x: 1, y: 0, start: "start-1" }, { unit: "gold-mine", x: 1, y: 1 }],
+      },
+      "catalog.json": {
+        displayName: "Obozy", units: [{ id: "peasant", label: "Budowniczy", role: "worker", mobile: true, hp: 40, damage: 8, attackPeriod: 1.2, range: 1 }],
+        buildings: [{ id: "hall", label: "Ratusz", role: "start", mobile: false, hp: 250, damage: 12, attackPeriod: 3, range: 3 }, { id: "gold-mine", label: "Kopalnia", role: "resource" }],
+      },
+      "logic.json": { mode: "two-camps", economy: { startingGold: 160 }, script: "script.luau", scriptApi: 1 },
+    } });
+    const { map } = await handleMyMaps({ requestContext: { http: { method: "POST" } }, rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice", "cognito:groups": "[admin]" }, { text: "Obozy", kind: "script" },
+      (status, value) => ({ status, ...value }), "Ala", { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k" });
+    await work();
+    const preview = await call("alice", "GET", "/my-maps/" + map.id + "/preview");
+    assert.deepEqual([preview.kind, preview.players, preview.gold, preview.name], ["script", 2, 160, "Obozy"]);
+    assert.deepEqual(preview.field, {
+      rows: ["gppg", "wwww"], roads: [[{ x: 1.5, y: 0.5 }, { x: 2.5, y: 0.5 }]], points: [{ id: "mine-1", x: 1.5, y: 1.5 }], buildings: [{ x: 0.5, y: 0.5 }], starts: [{ x: 0.5, y: 0.5 }, { x: 3.5, y: 0.5 }],
+    });
+    assert.deepEqual(preview.units.map((unit) => [unit.name, unit.role, unit.attackMs]), [["Budowniczy", "worker", 1200], ["Ratusz", "start", 3000]]);
+  });
+
   it("starts the right agent for each kind of map", async () => {
     const folder = fs.mkdtempSync(path.join(require("os").tmpdir(), "cgf-run-"));
     const command = [process.execPath, "-e", "require('fs').writeFileSync(process.argv[2] + '/args.json', JSON.stringify(process.argv.slice(1)))", "--"].filter((part) => part !== "--");

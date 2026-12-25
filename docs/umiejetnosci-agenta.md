@@ -44,6 +44,7 @@ Każdy wzorzec to działająca mała mapa: zasady, skrypt i liczby, od których 
 | `wzor-wojownicy` | Z bohaterami, wszyscy razem: stawiasz wojowników, co falę walczą sami | Skrypt działa: `tools/maps/legion.luau` |
 | `wzor-przetrwanie` | Arena, fale z każdej strony, wybór ulepszeń między falami | Skrypt działa: `tools/maps/noc.luau` |
 | `wzor-pojedynek` | Dwie drużyny graczy, każda broni swojej drogi i wysyła potwory rywalowi | Skrypt działa: `tools/maps/pojedynek.luau`, od klienta 0.9.6 |
+| `wzor-rts`, `wzor-tower-defense`, `wzor-dwa-obozy` | Nowe wersje oficjalnych map z góry, przez narzędzie `write_variant`: liczby, nazwy, kopie jednostek i skrypt. Teren zostaje | Mapy i skrypty działają: `tools/maps/rts.luau`, `tower-defense.luau`, `dwa-obozy.luau`, od klienta 1.0. Osobna tabela `cgf` jest w `skrypt-z-gory` |
 | `wzor-wyprawa` | Bohaterowie idą przez mapę: pokoje, zadania, bossowie | Do zrobienia |
 | `wzor-bossowie` | Seria bossów z fazami i ostrzeżeniami | Do zrobienia |
 

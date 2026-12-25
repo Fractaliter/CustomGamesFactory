@@ -299,12 +299,34 @@ function previewGame(map, catalog, logic) {
   };
 }
 
+// The same for a new version of a map seen from above, whose pack counts in tiles and seconds.
+function previewClassic(map, catalog, logic) {
+  const at = (point) => ({ x: point.x + 0.5, y: point.y + 0.5 });
+  const kinds = new Map([...catalog.units, ...catalog.buildings].map((unit) => [unit.id, unit]));
+  return {
+    kind: "script",
+    name: catalog.displayName,
+    field: {
+      rows: map.tiles,
+      roads: (map.paths || []).map((path) => path.tiles.map(at)),
+      points: (map.mines || []).map((mine, index) => ({ id: "mine-" + (index + 1), ...at(mine) })),
+      buildings: map.placements.filter((place) => place.start && !(kinds.get(place.unit) || {}).mobile).map(at),
+      starts: map.starts.map(at),
+    },
+    players: map.starts.length,
+    gold: logic.economy.startingGold,
+    units: [...kinds.values()].filter((unit) => unit.role !== "resource").map((unit) => ({
+      name: unit.label, role: unit.role, hp: unit.hp, damage: unit.damage, attackMs: Math.round(unit.attackPeriod * 1000), range: unit.range,
+    })),
+  };
+}
+
 async function previewMap(ddb, table, sub, id, deps) {
   const item = await readOwned(ddb, table, sub, id);
   if (!item.version) fail(404, "Ta mapa nie ma jeszcze wersji.");
   const folder = draftPrefix(sub, id) + "versions/" + item.version + "/";
   const [map, catalog, logic] = await Promise.all(["map.json", "catalog.json", "logic.json"].map((name) => readJson(deps.s3, folder + name)));
-  if (item.kind === "script") return { ...previewGame(map, catalog, logic), version: item.version, script: (await readObject(deps.s3, folder + logic.script)).toString("utf8") };
+  if (item.kind === "script") return { ...(map.roads ? previewGame : previewClassic)(map, catalog, logic), version: item.version, script: (await readObject(deps.s3, folder + logic.script)).toString("utf8") };
   const zone = map.buildZones[0];
   const at = (point) => ({ x: point.x - zone.x, y: point.y - zone.y });
   return {

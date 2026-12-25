@@ -65,7 +65,7 @@ Od klienta 1.0. `mode`, `win`, katalog i mapa zostają bez zmian, a w `logic.jso
 
 | Grupa | Funkcje |
 |-------|---------|
-| Zdarzenia | `cgf.on("start")`, `"unit_died"` i `"building_lost"` (jednostka, typ, drużyna, gracz), `"leak"` (potwór, typ, drużyna, portal), `"built"` i `"trained"` (jednostka, typ, drużyna, gracz) |
+| Zdarzenia | `cgf.on("start")`, `"unit_died"` i `"building_lost"` (jednostka, typ, drużyna, gracz), `"leak"` (potwór, typ, drużyna, portal), `"built"` i `"trained"` (jednostka, typ, gracz) |
 | Czas i przypadek | jak wyżej |
 | Jednostki | `cgf.spawn(typ, {player, x, y, hp, damage, wave})`, `cgf.unit(id)`, `cgf.units({team, player, type, role, bots, mobile, building, main, worker, builder, wave, ready, x, y, range})`, `cgf.alive`, `cgf.kill`, `cgf.remove`, `cgf.damage`, `cgf.heal`, `cgf.set(id, "damage" \| "range" \| "max_hp", liczba)` |
 | Katalog | `cgf.kind(typ)`, `cgf.trains(typ)`, `cgf.builds(gracz)` |
