@@ -45,6 +45,8 @@ Każdy wzorzec to działająca mała mapa: zasady, skrypt i liczby, od których 
 | `wzor-przetrwanie` | Arena, fale z każdej strony, wybór ulepszeń między falami | Skrypt działa: `tools/maps/noc.luau` |
 | `wzor-pojedynek` | Dwie drużyny graczy, każda broni swojej drogi i wysyła potwory rywalowi | Skrypt działa: `tools/maps/pojedynek.luau`, od klienta 0.9.6 |
 | `wzor-rts`, `wzor-tower-defense`, `wzor-dwa-obozy` | Nowe wersje oficjalnych map z góry, przez narzędzie `write_variant`: liczby, nazwy, kopie jednostek i skrypt. Teren zostaje | Mapy i skrypty działają: `tools/maps/rts.luau`, `tower-defense.luau`, `dwa-obozy.luau`, od klienta 1.0. Osobna tabela `cgf` jest w `skrypt-z-gory` |
+| `wzor-trzy-sciezki` | MOBA z trzema drogami, wieżami na każdej i przejściami przez dżunglę, do 4 na 4 | Mapa i skrypt działają: `tools/maps/trzy-sciezki.*`, od klienta 1.1 |
+| `teren-z-gory` | Nowy teren RTS od zera na 2–8 graczy, przez narzędzie `write_top_ground` | Przykłady działają: `tools/maps/brod.json`, `doliny.json`, od klienta 1.1 |
 | `wzor-wyprawa` | Bohaterowie idą przez mapę: pokoje, zadania, bossowie | Do zrobienia |
 | `wzor-bossowie` | Seria bossów z fazami i ostrzeżeniami | Do zrobienia |
 
