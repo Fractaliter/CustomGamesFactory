@@ -44,7 +44,9 @@
   const SCRIPT_NUMBERS = SIEGE_NUMBERS.filter((field) => !["firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs"].includes(field)).concat("scriptApi");
   const SCRIPT_FILE = "script.luau";
   const SCRIPT_BYTES = 256 * 1024;
-  const SCRIPT_API = 2;
+  const SCRIPT_API = 3;
+  // The client paints the ground of these by itself, so such a map brings no pictures of it.
+  const SCRIPT_THEMES = new Set(["las", "popiol", "snieg", "pustynia"]);
   const SCRIPT_HEROES = ["aurelion", "noctis", "seraphine", "ignar"];
   const MOBA_POSITIVE = new Set(["maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"]);
   const TILES = new Set(["g", "f", "p", "w", "r", "m"]);
@@ -413,9 +415,9 @@
     if (gameMap.schema !== 2 || logic.schema !== 2 || catalog.schema !== 2) errors.push("mode " + mode + " wymaga schema 2 w map, logic i catalog");
     if (!paths || !Array.isArray(paths.paths)) errors.push("paths.json musi mieć listę paths");
     [
-      ["map", gameMap, ["schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", siege ? "roads" : "lane", ...(script ? ["points"] : []), "props", "ground", "groundColumns", "groundParts"]],
+      ["map", gameMap, ["schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", siege ? "roads" : "lane", ...(script ? ["points", "fields", "theme"] : []), "props", "ground", "groundColumns", "groundParts"]],
       ["catalog", catalog, ["schema", "id", "displayName", "units", "buildings", "decorations"]],
-      ["logic", logic, ["schema", "mode", "verbs", "win", "items", ...(script ? ["script"] : siege ? ["waves"] : []), ...numbers]],
+      ["logic", logic, ["schema", "mode", "verbs", "win", "items", ...(script ? ["script", "overseer", "startWood"] : siege ? ["waves"] : []), ...numbers]],
     ].forEach(([label, data, known]) => {
       const extra = Object.keys(data).filter((key) => !known.includes(key)).sort();
       if (extra.length) errors.push(label + " " + mode + ": nieznane pola " + extra.join(", "));
@@ -524,10 +526,12 @@
       if (roleOf(place.id) !== "prop") errors.push("map.props wskazuje nieznane id " + place.id);
     });
     const parts = Array.isArray(gameMap.groundParts) ? gameMap.groundParts : [];
-    if (!parts.length || !isInt(gameMap.groundColumns) || gameMap.groundColumns < 1 || parts.length % gameMap.groundColumns) {
+    const painted = script && gameMap.theme !== undefined && gameMap.ground === undefined && gameMap.groundParts === undefined;
+    if (painted && !SCRIPT_THEMES.has(gameMap.theme)) errors.push("map.theme: nieznany wygląd terenu");
+    else if (!painted && (!parts.length || !isInt(gameMap.groundColumns) || gameMap.groundColumns < 1 || parts.length % gameMap.groundColumns)) {
       errors.push("map.groundParts musi wypełniać całe rzędy");
     }
-    [gameMap.ground, ...parts].forEach((texture) => picture(texture, "map.ground"));
+    if (!painted) [gameMap.ground, ...parts].forEach((texture) => picture(texture, "map.ground"));
 
     if (logic.mode !== mode || logic.win !== (script ? "script" : siege ? "survive-siege" : "destroy-nexus") || JSON.stringify(logic.verbs) !== JSON.stringify(MOBA_VERBS)) {
       errors.push("logic " + mode + " musi mieć znany tryb, warunek wygranej i czasowniki");
@@ -564,6 +568,16 @@
       if (text !== null && SECRET_RE.test(text)) errors.push(SCRIPT_FILE + ": wygląda na klucz API albo sekret");
     }
     if (!isInt(logic.scriptApi) || logic.scriptApi < 1 || logic.scriptApi > SCRIPT_API) errors.push("logic.scriptApi: nieznana wersja funkcji skryptu");
+    const fields = objects(gameMap.fields);
+    if (logic.overseer !== undefined && typeof logic.overseer !== "boolean") errors.push("logic.overseer musi być true albo false");
+    if (logic.startWood !== undefined) checkNumber(logic.startWood, 0, 1000000, "logic.startWood", errors, true);
+    if (logic.overseer === true ? !fields.length || fields.length > 8 : fields.length) errors.push("map.fields: od 1 do 8 pól budowy, tylko w grze bez bohaterów");
+    fields.forEach((field) => {
+      const whole = ["team", "player", "x", "y", "w", "h"].every((key) => isInt(field[key]) && field[key] >= 0);
+      if (!whole || ![1, 2].includes(field.team) || field.player > objects(gameMap.starts).length || field.w < 1 || field.h < 1 || field.x + field.w > gameMap.width || field.y + field.h > gameMap.height) errors.push("map.fields: złe pole budowy");
+    });
+    // An older client does not know these and would show an empty map.
+    if ((gameMap.theme !== undefined || fields.length || logic.overseer !== undefined || logic.startWood !== undefined) && logic.scriptApi < 3) errors.push("logic.scriptApi: własny teren i gra bez bohaterów wymagają wersji 3");
     SCRIPT_HEROES.forEach((id) => {
       if ((byId.get(id) || {}).role !== "hero") errors.push("mode script wymaga bohatera " + id);
     });

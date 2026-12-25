@@ -26,7 +26,14 @@ Brakujących graczy zastępują boty, także w drużynie rywala.
 
 Jak w Oblężeniu, z różnicami: `mode` i `win` to `script`, w `logic.json` są `script: "script.luau"` i `scriptApi`, a nie ma fal. Mapa może mieć `roads` (0–8), `points` (nazwane miejsca) i najwyżej jeden nexus.
 
-O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
+O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6, `scriptApi: 3` od 0.9.9. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
+
+## Gra bez bohaterów i własny teren (`scriptApi: 3`)
+
+- `overseer: true` w `logic.json`: nikt nie prowadzi bohatera, gracz patrzy z góry i wybiera z karty na dole ekranu. Komputerem gra skrypt.
+- `fields` w `map.json`: pola budowy, `{team, player, x, y, w, h}` w kafelkach. Działa na nich `place` w `cgf.menu`.
+- `startWood`: druga waluta, `cgf.wood`, `cgf.add_wood` i `wood` jako cena w menu.
+- `theme` (`las`, `popiol`, `snieg`, `pustynia`) w miejsce `ground`, `groundColumns` i `groundParts`: obraz ziemi maluje klient, więc paczka jest mała.
 
 ## Funkcje
 

@@ -71,7 +71,9 @@ SIEGE_NUMBERS = tuple(field for field in MOBA_NUMBERS if field not in ("meleePer
 SCRIPT_NUMBERS = tuple(field for field in SIEGE_NUMBERS if field not in ("firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs")) + ("scriptApi",)
 SCRIPT_FILE = "script.luau"
 SCRIPT_BYTES = 256 * 1024
-SCRIPT_API = 2
+SCRIPT_API = 3
+# The client paints the ground of these by itself, so such a map brings no pictures of it.
+SCRIPT_THEMES = ("las", "popiol", "snieg", "pustynia")
 SCRIPT_HEROES = ("aurelion", "noctis", "seraphine", "ignar")
 MOBA_POSITIVE = {"maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"}
 TILES = set("gfpwrm")
@@ -488,6 +490,21 @@ def _check_script(game_map, logic, by_id, spot, file_map, errors):
                 errors.append(f"{SCRIPT_FILE}: wygląda na klucz API albo sekret")
     if not _is_int(logic.get("scriptApi")) or not 1 <= logic["scriptApi"] <= SCRIPT_API:
         errors.append("logic.scriptApi: nieznana wersja funkcji skryptu")
+    fields = _moba_list(game_map.get("fields"))
+    if "overseer" in logic and not isinstance(logic["overseer"], bool):
+        errors.append("logic.overseer musi być true albo false")
+    if "startWood" in logic:
+        _check_number(logic["startWood"], 0, 1000000, "logic.startWood", errors, integer=True)
+    if not 1 <= len(fields) <= 8 if logic.get("overseer") is True else fields:
+        errors.append("map.fields: od 1 do 8 pól budowy, tylko w grze bez bohaterów")
+    for field in fields:
+        x, y, w, h, team, player = (field.get(key) for key in ("x", "y", "w", "h", "team", "player"))
+        whole = all(_is_int(value) and value >= 0 for value in (x, y, w, h, team, player))
+        if not whole or team not in (1, 2) or player > len(_moba_list(game_map.get("starts"))) or w < 1 or h < 1 or x + w > game_map.get("width", 0) or y + h > game_map.get("height", 0):
+            errors.append("map.fields: złe pole budowy")
+    # An older client does not know these and would show an empty map.
+    if ("theme" in game_map or fields or "overseer" in logic or "startWood" in logic) and _is_int(logic.get("scriptApi")) and logic["scriptApi"] < 3:
+        errors.append("logic.scriptApi: własny teren i gra bez bohaterów wymagają wersji 3")
     for uid in SCRIPT_HEROES:
         if by_id.get(uid, {}).get("role") != "hero":
             errors.append(f"mode script wymaga bohatera {uid}")
@@ -535,9 +552,9 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
     if not isinstance(paths, dict) or not isinstance(paths.get("paths"), list):
         errors.append("paths.json musi mieć listę paths")
     for label, data, known in (
-        ("map", game_map, {"schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "roads" if siege else "lane", *(("points",) if script else ()), "props", "ground", "groundColumns", "groundParts"}),
+        ("map", game_map, {"schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "roads" if siege else "lane", *(("points", "fields", "theme") if script else ()), "props", "ground", "groundColumns", "groundParts"}),
         ("catalog", catalog, {"schema", "id", "displayName", "units", "buildings", "decorations"}),
-        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *(("script",) if script else ("waves",) if siege else ()), *numbers}),
+        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *(("script", "overseer", "startWood") if script else ("waves",) if siege else ()), *numbers}),
     ):
         extra = set(data) - known
         if extra:
@@ -667,10 +684,14 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
             errors.append(f"map.props wskazuje nieznane id {place.get('id')}")
     parts = game_map.get("groundParts") if isinstance(game_map.get("groundParts"), list) else []
     columns = game_map.get("groundColumns")
-    if not parts or not _is_int(columns) or columns < 1 or len(parts) % columns:
-        errors.append("map.groundParts musi wypełniać całe rzędy")
-    for texture in [game_map.get("ground"), *parts]:
-        picture(texture, "map.ground")
+    if script and "theme" in game_map and "ground" not in game_map and "groundParts" not in game_map:
+        if game_map["theme"] not in SCRIPT_THEMES:
+            errors.append("map.theme: nieznany wygląd terenu")
+    else:
+        if not parts or not _is_int(columns) or columns < 1 or len(parts) % columns:
+            errors.append("map.groundParts musi wypełniać całe rzędy")
+        for texture in [game_map.get("ground"), *parts]:
+            picture(texture, "map.ground")
 
     if logic.get("mode") != mode or logic.get("win") != ("script" if script else "survive-siege" if siege else "destroy-nexus") or logic.get("verbs") != MOBA_VERBS:
         errors.append(f"logic {mode} musi mieć znany tryb, warunek wygranej i czasowniki")

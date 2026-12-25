@@ -215,6 +215,24 @@ describe("schema 2 pack validator", () => {
       assert.equal(await duel((map) => { map.structures = []; }), "");
       assert.match(await duel((map) => { map.starts.push({ ...map.starts[1], id: "trzeci" }); }), /tylu samo startów/);
       assert.match(await duel((map) => { map.structures.pop(); }), /nexusa dla obu/);
+      // A game without heroes: own ground, painted by the client, and a field to build on for everybody.
+      const overseen = (editMap, editLogic) => {
+        const map = structuredClone(ground);
+        ["ground", "groundColumns", "groundParts"].forEach((field) => delete map[field]);
+        map.theme = "las";
+        map.fields = [{ team: 1, player: 1, x: 5, y: 5, w: 9, h: 9 }];
+        const rules = { ...logic, scriptApi: 3, overseer: true, startWood: 40 };
+        (editMap || (() => {}))(map);
+        (editLogic || (() => {}))(rules);
+        return tried({ "map.json": Buffer.from(JSON.stringify(map)), "logic.json": Buffer.from(JSON.stringify(rules)) });
+      };
+      assert.equal(await overseen(), "");
+      assert.match(await overseen((map) => { map.theme = "morze"; }), /map.theme/);
+      assert.match(await overseen((map) => { delete map.theme; }), /groundParts/);
+      assert.match(await overseen((map) => { map.fields[0].x = 9999; }), /złe pole budowy/);
+      assert.match(await overseen((map) => { map.fields = []; }), /map.fields/);
+      assert.match(await overseen(null, (rules) => { rules.scriptApi = 2; }), /wersji 3/);
+      assert.match(await overseen(null, (rules) => { delete rules.overseer; }), /tylko w grze bez bohaterów/);
       const siege = validator.readFolder(path.join(__dirname, "..", "official-maps", "siege"));
       const smuggled = await validator.validatePack(Object.assign({}, siege, { "script.luau": Buffer.from("x") }), { checkHash: false });
       assert.match(smuggled.errors.join("; "), /niedozwolony plik/);
