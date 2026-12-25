@@ -507,6 +507,12 @@ body.admin-mode main {
   font-family: Consolas, monospace;
   word-break: break-all;
 }
+.admin-mfa { display: grid; gap: 20px; max-width: 560px; padding-left: 24px; }
+.admin-mfa form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+.admin-mfa form p { flex-basis: 100%; margin: 0; }
+.admin-mfa input { width: 9em; letter-spacing: 0.2em; }
+/* Scanners need a light edge around the code. */
+.admin-qr { display: block; width: 240px; max-width: 100%; image-rendering: pixelated; background: #fff; }
 
 @media (max-width: 800px) {
   .admin-shell { grid-template-columns: 1fr; }
