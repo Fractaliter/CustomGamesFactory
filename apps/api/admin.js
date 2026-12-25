@@ -26,6 +26,7 @@ const {
 const { isInactiveMapId } = require("./maps");
 const { handleAdminModels } = require("./models");
 const { adminHow, askHow, readDrafts, saveHow } = require("./how");
+const { saveSentry, sentryStatus, testSentry } = require("./errors");
 const { grant, readCredits, readSettings, saveSettings } = require("./credits");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
@@ -214,10 +215,11 @@ async function secretSet(name) {
   }
 }
 
-async function keyStatus() {
+async function keyStatus(ddb) {
   return {
     tripo: { set: await secretSet("tripo") },
     "ai-agent": { set: await secretSet("ai-agent") },
+    sentry: await sentryStatus(ddb, TABLE),
   };
 }
 
@@ -328,7 +330,7 @@ async function overview(ddb) {
     listUsers(),
     listAdminMaps(ddb),
     listAdminRooms(ddb),
-    keyStatus(),
+    keyStatus(ddb),
     listAudit(ddb),
   ]);
   return {
@@ -393,7 +395,7 @@ async function handleAdmin(event, ddb, claims, body, reply) {
     return reply(200, { rooms: await listAdminRooms(ddb) });
   }
   if (method === "GET" && path === "/api/admin/keys") {
-    return reply(200, { keys: await keyStatus() });
+    return reply(200, { keys: await keyStatus(ddb) });
   }
   if (method === "GET" && path === "/api/admin/audit") {
     return reply(200, { audit: await listAudit(ddb) });
@@ -453,9 +455,11 @@ async function handleAdmin(event, ddb, claims, body, reply) {
 
   if (method === "POST" && path === "/api/admin/keys") {
     const name = String(body.name || "");
-    await writeKey(name, body.value);
-    await writeAudit(ddb, actor, "key.replace", name);
-    return reply(200, { keys: await keyStatus() });
+    if (name === "sentry") await saveSentry(ddb, TABLE, body.value);
+    else if (name === "sentry-test") await testSentry(ddb, TABLE);
+    else await writeKey(name, body.value);
+    await writeAudit(ddb, actor, name === "sentry-test" ? "key.test" : "key.replace", name === "sentry-test" ? "sentry" : name);
+    return reply(200, { keys: await keyStatus(ddb) });
   }
 
   fail(400, "Nieznana ścieżka.");

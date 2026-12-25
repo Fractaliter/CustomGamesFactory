@@ -16,6 +16,7 @@ const { handleResources } = require("./resources");
 const { handleMyMaps, markPlayed } = require("./my-maps");
 const { handleMyModels, handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
+const { handleReport, report } = require("./errors");
 const { boardOf, findBoard, pickTableServer } = require("./boards");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
@@ -49,6 +50,8 @@ exports.handler = async (event) => {
     if (method === "GET" && mapMatch) return reply(200, { map: await readMap(decodeURIComponent(mapMatch[1])) });
     if (method === "GET" && path === "/api/lobbies") return reply(200, { lobbies: await listLobbies() });
     if (method === "GET" && path === "/api/channel") return reply(200, { chat: await channelChat() });
+
+    if (method === "POST" && path === "/api/errors") return reply(200, await handleReport(ddb, TABLE, body));
 
     if (path.startsWith("/api/admin")) {
       const adminReply = await handleAdmin(event, ddb, claims, body, reply);
@@ -127,11 +130,18 @@ exports.handler = async (event) => {
 
     return reply(400, { error: "Nieznana ścieżka." });
   } catch (error) {
+    // An error without a status is not an answer to the player but a mistake of ours.
+    if (!error.status) await report(ddb, TABLE, "api", { type: error.name, message: error.message, stack: error.stack, place: routeOf(event) });
     // CloudFront answers 403 and 404 with the home page and 200, also for /api. The caller would take it for a success.
     const status = error.status === 403 || error.status === 404 ? 400 : error.status || 500;
     return reply(status, { error: error.message || "Błąd serwera.", ...(error.extra || {}) });
   }
 };
+
+// The path without ids of rooms, maps and people.
+function routeOf(event) {
+  return event.routeKey && event.routeKey !== "$default" ? event.routeKey : (event.requestContext?.http?.method || "GET") + " " + String(event.rawPath || "/").split("/").slice(0, 3).join("/");
+}
 
 async function identity(claims) {
   return { sub: claims.sub, name: await displayName(ddb, TABLE, claims) };

@@ -573,6 +573,42 @@
           }, true));
           main.append(row);
         });
+        renderSentry(keys.sentry || {});
+      }
+
+      // The address of Sentry is not a secret, it only lets errors in. It needs no new client.
+      function renderSentry(state) {
+        const said = el("p", "muted", "Do Sentry trafia treść błędu, miejsce w kodzie, wersja i rodzaj urządzenia. Bez adresów e-mail, nazw graczy, czatu i adresów IP.");
+        const save = async (body, done) => {
+          try {
+            await api("/admin/keys", { method: "POST", body });
+            done();
+          } catch (error) {
+            said.className = "error";
+            said.textContent = error.message;
+          }
+        };
+        const row = el("div", "admin-key");
+        row.append(el("strong", "", "Sentry (błędy)"), el("span", "muted", state.set ? "włączone" : "wyłączone"));
+        const input = document.createElement("input");
+        input.placeholder = "Adres DSN: https://…@o123.ingest.de.sentry.io/456";
+        input.autocomplete = "off";
+        input.required = true;
+        row.append(input, button("Zapisz", () => {
+          if (input.reportValidity()) save({ name: "sentry", value: input.value }, load);
+        }, true));
+        if (state.set) {
+          row.append(button("Wyślij próbny błąd", () => save({ name: "sentry-test" }, () => {
+            said.className = "muted";
+            said.textContent = "Wysłany. Za chwilę zobaczysz go w Sentry.";
+          })), button("Wyłącz", () => save({ name: "sentry", value: "" }, load)));
+          const link = el("a", "", "Otwórz Sentry");
+          link.href = state.url;
+          link.target = "_blank";
+          link.rel = "noopener";
+          row.append(link);
+        }
+        main.append(row, said);
       }
 
       function renderAudit(rows) {

@@ -9,6 +9,18 @@ const { PACKS_URL, handleJob, runHow, runSim } = require("./worker");
 
 const ROOT = process.env.LAMBDA_TASK_ROOT || __dirname;
 const sqs = new SQSClient({});
+const REPORTS_URL = process.env.CGF_REPORTS_URL || "https://customgamesfactory.com/api/errors";
+// The worker logs only what went wrong. Lambda stops the program right after the answer, so the reports are awaited.
+let reports = [];
+function tell(error) {
+  reports.push(fetch(REPORTS_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ from: "agent", type: error.name || "Agent", message: String(error.message || error).slice(0, 1000), stack: error.stack || "" }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => {}));
+}
+
 const deps = {
   ddb: DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }),
   table: process.env.TABLE_NAME,
@@ -23,9 +35,20 @@ const deps = {
     if (!response.ok) throw new Error("pack " + response.status);
     return Buffer.from(await response.arrayBuffer());
   },
-  log: (text) => console.log(text),
+  log: (text) => {
+    console.log(text);
+    tell(text);
+  },
 };
 
 exports.handler = async (event) => {
-  for (const record of event.Records) await handleJob(JSON.parse(record.body), deps);
+  reports = [];
+  try {
+    for (const record of event.Records) await handleJob(JSON.parse(record.body), deps);
+  } catch (error) {
+    tell(error);
+    throw error;
+  } finally {
+    await Promise.all(reports);
+  }
 };

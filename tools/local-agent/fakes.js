@@ -40,12 +40,14 @@ function fakeDdb(items = new Map()) {
           }
           items.set(keyOf(input.Item), JSON.parse(JSON.stringify(input.Item)));
           return {};
-        // Only "SET name = :value, ...".
+        // Only "SET name = :value, ...", and "ADD name :value" before it.
         case "UpdateCommand": {
           const old = items.get(keyOf(input.Key));
           if (input.ConditionExpression && !holds(input.ConditionExpression, old, {}, input.ExpressionAttributeValues)) throw named("ConditionalCheckFailedException");
           const next = { ...(old || input.Key) };
-          for (const part of input.UpdateExpression.replace(/^SET /, "").split(", ")) {
+          const add = input.UpdateExpression.match(/^ADD (\w+) (:\w+) (?=SET )/);
+          if (add) next[add[1]] = (next[add[1]] || 0) + input.ExpressionAttributeValues[add[2]];
+          for (const part of input.UpdateExpression.replace(add ? add[0] : "", "").replace(/^SET /, "").split(", ")) {
             const [name, value] = part.split(" = ");
             next[name] = input.ExpressionAttributeValues[value];
           }

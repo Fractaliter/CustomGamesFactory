@@ -218,6 +218,7 @@ def zip_lambda():
         archive.write(API_DIR / "ticket.js", "ticket.js")
         archive.write(API_DIR / "boards.js", "boards.js")
         archive.write(API_DIR / "how.js", "how.js")
+        archive.write(API_DIR / "errors.js", "errors.js")
         archive.write(API_DIR / "package.json", "package.json")
         for path in (API_DIR / "node_modules").rglob("*"):
             if path.is_file():
@@ -339,6 +340,7 @@ def ensure_api(function_arn):
         "GET /api/maps/{id}": False,
         "GET /api/lobbies": False,
         "GET /api/channel": False,
+        "POST /api/errors": False,
         "GET /api/account": True,
         "GET /api/account/nickname": True,
         "POST /api/account/nickname": True,

@@ -27,6 +27,7 @@ const { handleMyMaps } = require("../../apps/api/my-maps");
 const { adminHow, askHow, readDrafts, saveHow } = require("../../apps/api/how");
 const { handleJob, runHow, runSim } = require("../../apps/agent/worker");
 const { handleAdminModels, handleMyModels, handleShelf } = require("../../apps/api/models");
+const { saveSentry, sentryStatus } = require("../../apps/api/errors");
 const { handleAdminCredits } = require("../../apps/api/admin");
 const { handleJob: handleModelJob } = require("../../apps/models/worker");
 
@@ -256,7 +257,8 @@ async function main() {
     }
     if (url.pathname === "/api/admin/keys") {
       if (request.method === "POST" && body.name === "tripo") tripoKey = String(body.value || "").trim();
-      return { keys: { tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false } } };
+      if (request.method === "POST" && body.name === "sentry") await saveSentry(deps.ddb, "local", body.value);
+      return { keys: { tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false }, sentry: await sentryStatus(deps.ddb, "local") } };
     }
     return handleAdminModels(request.method, url.pathname, deps.ddb, "local", claims.sub, body, async () => {}, modelDeps);
   }
