@@ -3,6 +3,8 @@
 Schema 2 two-camps, tower-defense, rts, moba, and siege are sealed in the source tree and
 stay unpublished until a later stage. Schema 1 packs remain readable and keep
 the old hash file set.
+
+  python infra/aws/publish-official-maps.py --only rts siege   new versions of these maps, and nothing else changes
 """
 import json
 import struct
@@ -282,6 +284,23 @@ def main():
             if stored and stored != pack["hash"]:
                 flag += " stored-hash-differs"
             print(pack["id"], pack["hash"], pack["bytes"], "schema", pack["schema"], flag)
+        return
+    if "--only" in sys.argv:
+        wanted = sys.argv[sys.argv.index("--only") + 1:]
+        if not wanted or any(map_id not in OFFICIAL or map_id in INACTIVE for map_id in wanted):
+            fail("--only: podaj oficjalne mapy, na przykład rts siege")
+        # Sealing again must give what is in the repository, or players would get something nobody reviewed.
+        stored = {map_id: load_json(MAPS_DIR / map_id / "manifest.json")["hash"] for map_id in wanted}
+        packs = [seal(map_id) for map_id in wanted]
+        for pack in packs:
+            if pack["hash"] != stored[pack["id"]]:
+                fail(f"{pack['id']}: paczka zmieniła się po zapieczętowaniu, zapisz ją w repozytorium")
+            upload(pack)
+        for pack in packs:
+            wait_public(pack)
+        for pack in packs:
+            record(pack)
+        print("published", *wanted)
         return
     packs = [seal(map_id) for map_id in OFFICIAL]
     published = [pack for pack in packs if not pack["unpublished"]]
