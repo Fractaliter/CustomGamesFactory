@@ -51,6 +51,20 @@ function teamHasRoom(lobby, team) {
   return (team === 1 || team === 2) && teamSize(lobby.players, team) < lobby.slots / 2;
 }
 
+// Places of a room are numbered from 0. With teams they go 1, 2, 1, 2, so place 2 is the second one of team 1. Players of
+// a team take its places in order. lobby.nobody holds the places where the computer does not play when they stay free.
+function setPlace(nobody, place, empty) {
+  const rest = (nobody || []).filter((one) => one !== place);
+  return empty ? [...rest, place].sort((a, b) => a - b) : rest;
+}
+
+// A table has only as many seats as there are people and computers. The game still needs its least number of players.
+function tableSeats(lobby) {
+  const people = lobby.players.length;
+  const empty = (lobby.nobody || []).filter((place) => place >= people && place < lobby.slots).length;
+  return Math.max(people, lobby.minPlayers || 2, lobby.slots - empty);
+}
+
 function raceAllowed(mapId, race) {
   return racesForMap(mapId).includes(String(race || ""));
 }
@@ -70,5 +84,7 @@ module.exports = {
   racesForMap,
   nextTeam,
   teamHasRoom,
+  setPlace,
+  tableSeats,
   raceAllowed,
 };

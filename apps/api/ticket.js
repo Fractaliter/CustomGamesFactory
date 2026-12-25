@@ -15,7 +15,7 @@ function tableAccess(lobby, sub, env, nowSec) {
   const seats = lobby.seats || [];
   const seat = seats.findIndex((player) => player.sub === sub);
   if (!env.TABLE_TICKET_KEY || !lobby.server || lobby.status !== "started" || seat < 0) return undefined;
-  const claims = { kind: "table", room: lobby.id, game: boardOf(lobby.mapId), seat, seats: lobby.slots, names: seats.map((player) => player.name), sub, exp: nowSec + TICKET_SEC };
+  const claims = { kind: "table", room: lobby.id, game: boardOf(lobby.mapId), seat, seats: lobby.tableSeats || lobby.slots, names: seats.map((player) => player.name), sub, exp: nowSec + TICKET_SEC };
   return { url: lobby.server, ticket: issueTicket(claims, env.TABLE_TICKET_KEY) };
 }
 

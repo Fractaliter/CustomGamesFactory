@@ -39,8 +39,9 @@ Każdy wzorzec to działająca mała mapa: zasady, skrypt i liczby, od których 
 
 | Umiejętność | Jaka gra | Stan |
 |-------------|----------|------|
-| `wzor-legion` | Stawiasz wojowników, co falę walczą sami, dochód rośnie | Skrypt działa: `tools/maps/legion.luau` |
-| `wzor-obrona-drog` | Wieże i bohater przeciw falom z kilku dróg | Do zrobienia na bazie Oblężenia |
+| `wzor-legion` | Bez bohaterów, 1 na 1 albo 2 na 2: własne tory, złoto i drewno, wysyłka potworów, król | Mapa i skrypt działają: `tools/maps/tory.*`, od klienta 0.9.9 |
+| `wzor-wieze` | Bez bohaterów: wieże przy krętej drodze, życia, wysyłka potworów | Mapa i skrypt działają: `tools/maps/wieze.*`, od klienta 0.9.9 |
+| `wzor-wojownicy` | Z bohaterami, wszyscy razem: stawiasz wojowników, co falę walczą sami | Skrypt działa: `tools/maps/legion.luau` |
 | `wzor-przetrwanie` | Arena, fale z każdej strony, wybór ulepszeń między falami | Skrypt działa: `tools/maps/noc.luau` |
 | `wzor-pojedynek` | Dwie drużyny graczy, każda broni swojej drogi i wysyła potwory rywalowi | Skrypt działa: `tools/maps/pojedynek.luau`, od klienta 0.9.6 |
 | `wzor-wyprawa` | Bohaterowie idą przez mapę: pokoje, zadania, bossowie | Do zrobienia |
@@ -62,7 +63,7 @@ opis gracza
    v  plan-gry, wlasny-pomysl, jeden wzór
 plan zasad na jedną stronę
    v  zasoby
-PYTANIE: których jednostek i budynków użyć          <- agent czeka na odpowiedź
+PYTANIE: plan gry, czego nie da się zrobić, obsada  <- agent czeka na odpowiedź
    v  teren, jednostki, skrypt-luau, ekran
 paczka
    v  walidator, próba skryptu, mecze botów
@@ -71,7 +72,7 @@ raport -> proba-i-poprawki -> poprawka (najwyżej 5 prób na polecenie)
 SZKIC -> test autora w kliencie -> publikacja
 ```
 
-Narzędzia agenta: `open_skill`, `list_resources`, `ask_player`, `write_map`, `write_units`, `write_script`, `try_map`. Teren, jednostki i skrypt to osobne narzędzia, więc zmiana jednej liczby nie wymaga pisania całej mapy od nowa.
+Narzędzia agenta: `open_skill`, `list_resources`, `ask_player`, `write_ground`, `write_map`, `write_units`, `write_script`, `try_map`. Przed zgodą gracza na plan program nie przyjmuje żadnego zapisu. `write_ground` robi własny teren z prostych kształtów, a bez niego gra stoi w dolinie Oblężenia. Teren, jednostki i skrypt to osobne narzędzia, więc zmiana jednej liczby nie wymaga pisania całej mapy od nowa.
 
 ## Żeby umiejętności nie kłamały
 

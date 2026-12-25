@@ -53,8 +53,31 @@
       body: JSON.stringify(payload),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || "Cognito odrzuciło żądanie.");
+    if (!response.ok) throw Object.assign(new Error(data.message || "Cognito odrzuciło żądanie."), { name: String(data.__type || "").split("#").pop() });
     return data;
+  }
+
+  function otpLink(secret, account) {
+    const issuer = "Custom Games Factory";
+    return "otpauth://totp/" + encodeURIComponent(issuer) + ":" + encodeURIComponent(account) + "?secret=" + secret + "&issuer=" + encodeURIComponent(issuer);
+  }
+
+  function mfaError(error) {
+    if (["CodeMismatchException", "EnableSoftwareTokenMFAException", "ExpiredCodeException"].includes(error.name)) return "Zły kod. Poczekaj na następny w aplikacji i wpisz go.";
+    if (error.name === "NotAuthorizedException") return "Sesja wygasła. Wyloguj się, zaloguj jeszcze raz i wróć tutaj.";
+    if (/TooManyRequests|LimitExceeded|TooManyFailed/.test(error.name)) return "Za dużo prób. Odczekaj kilka minut.";
+    return "Nie wyszło. Sprawdź internet i spróbuj jeszcze raz.";
+  }
+
+  function qrPicture(text) {
+    if (typeof window.qrcode !== "function") return null;
+    const code = window.qrcode(0, "M");
+    code.addData(text);
+    code.make();
+    const picture = el("img", "admin-qr");
+    picture.src = code.createDataURL(6, 24);
+    picture.alt = "Kod QR do aplikacji z kodami";
+    return picture;
   }
 
   function el(tag, className, text) {
@@ -119,38 +142,83 @@
         main.append(el("p", isError ? "error" : "muted", text));
       }
 
+      // The secret comes from Cognito straight to this page and is drawn here. It is never sent anywhere else.
       async function setupMfa() {
         main.innerHTML = "";
-        main.append(el("h1", "", "Włącz MFA"));
-        main.append(el("p", "muted", "Grupa admin wymaga aplikacji TOTP. Sekret pojawia się raz, przy konfiguracji."));
+        main.append(el("h1", "", "Zabezpiecz panel"), el("p", "muted", "Panel wymaga kodu z telefonu (MFA). Ustawiasz to raz, zajmie to minutę."));
+        let secret;
         try {
-          const started = await cognito("AssociateSoftwareToken", { AccessToken: accessToken() });
-          const secret = started.SecretCode || "";
-          const box = el("p", "admin-secret", secret);
-          main.append(el("p", "", "Dodaj konto w aplikacji i przepisz sekret:"));
-          main.append(box);
-          const input = document.createElement("input");
-          input.placeholder = "Kod z aplikacji";
-          input.autocomplete = "one-time-code";
-          const go = button("Potwierdź", async () => {
-            try {
-              await cognito("VerifySoftwareToken", {
-                AccessToken: accessToken(),
-                UserCode: input.value.trim(),
-              });
-              await cognito("SetUserMFAPreference", {
-                AccessToken: accessToken(),
-                SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
-              });
-              notice("MFA włączone. Wyloguj się i zaloguj ponownie.");
-            } catch (error) {
-              notice(error.message, true);
-            }
-          }, true);
-          main.append(input, go);
+          secret = (await cognito("AssociateSoftwareToken", { AccessToken: accessToken() })).SecretCode;
         } catch (error) {
-          notice(error.message, true);
+          main.append(el("p", "error", mfaError(error)));
+          return;
         }
+        const link = otpLink(secret, window.CGFApp.currentUser().email);
+        const steps = el("ol", "admin-mfa");
+        const scan = el("li");
+        scan.append(el("p", "", "Zeskanuj ten kod aplikacją Google Authenticator, Microsoft Authenticator albo inną do kodów."));
+        const picture = qrPicture(link);
+        if (picture) scan.append(picture);
+        const open = el("a", "", "Jesteś na telefonie? Dodaj konto jednym stuknięciem");
+        open.href = link;
+        const byHand = document.createElement("details");
+        const copy = button("Kopiuj", async () => {
+          try {
+            await navigator.clipboard.writeText(secret);
+            copy.textContent = "Skopiowane";
+          } catch {
+            copy.textContent = "Zaznacz i skopiuj ręcznie";
+          }
+        });
+        byHand.append(el("summary", "", "Nie możesz zeskanować? Przepisz klucz"), el("p", "admin-secret", secret.replace(/(.{4})/g, "$1 ").trim()), copy);
+        const phone = el("p");
+        phone.append(open);
+        scan.append(phone, byHand);
+
+        const confirm = el("li");
+        const label = el("label", "", "Wpisz 6 cyfr, które pokazuje aplikacja.");
+        const form = document.createElement("form");
+        const input = document.createElement("input");
+        input.id = "admin-mfa-code";
+        label.htmlFor = input.id;
+        input.inputMode = "numeric";
+        input.autocomplete = "one-time-code";
+        input.placeholder = "123456";
+        const go = el("button", "primary", "Włącz");
+        go.type = "submit";
+        const problem = el("p", "error", "");
+        problem.setAttribute("role", "alert");
+        let busy = false;
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const code = input.value.replace(/\D/g, "");
+          if (busy) return;
+          if (code.length !== 6) {
+            problem.textContent = "Kod ma 6 cyfr.";
+            return;
+          }
+          busy = go.disabled = true;
+          problem.textContent = "";
+          try {
+            await cognito("VerifySoftwareToken", { AccessToken: accessToken(), UserCode: code });
+            await cognito("SetUserMFAPreference", { AccessToken: accessToken(), SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true } });
+          } catch (error) {
+            busy = go.disabled = false;
+            problem.textContent = mfaError(error);
+            input.select();
+            return;
+          }
+          // The API reads the setting from the account, so the panel opens without another login.
+          load();
+        });
+        input.addEventListener("input", () => {
+          if (input.value.replace(/\D/g, "").length === 6) form.requestSubmit();
+        });
+        form.append(input, go, problem);
+        confirm.append(label, form);
+        steps.append(scan, confirm);
+        main.append(steps, el("p", "muted", "Od następnego logowania strona zapyta też o kod z aplikacji. Nie usuwaj z niej tego wpisu."));
+        input.focus();
       }
 
       function showNav() {
@@ -224,6 +292,7 @@
       function renderUsers(users) {
         main.innerHTML = "";
         main.append(el("h1", "", "Użytkownicy"));
+        const me = window.CGFApp.currentUser().sub;
         const table = el("table", "admin-table");
         table.innerHTML = "<thead><tr><th>E-mail</th><th>Stan</th><th>MFA</th><th>Grupy</th><th></th></tr></thead>";
         const body = document.createElement("tbody");
@@ -240,11 +309,9 @@
             await api("/admin/users/" + encodeURIComponent(user.username) + (user.enabled ? "/block" : "/unblock"), { method: "POST", body: {} });
             load();
           }));
-          actions.append(button(user.groups.includes("admin") ? "Zdejmij admin" : "Nadaj admin", async () => {
-            await api("/admin/users/" + encodeURIComponent(user.username) + "/group", {
-              method: "POST",
-              body: { group: "admin", enabled: !user.groups.includes("admin") },
-            });
+          // The API does not let anybody give this group, so there is only the way back.
+          if (user.groups.includes("admin") && user.username !== me) actions.append(button("Zdejmij admin", async () => {
+            await api("/admin/users/" + encodeURIComponent(user.username) + "/group", { method: "POST", body: { group: "admin", enabled: false } });
             load();
           }));
           actions.append(button("Wymuś MFA", async () => {

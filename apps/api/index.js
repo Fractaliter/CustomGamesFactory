@@ -9,7 +9,7 @@ const {
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, isPlayerMapId, isTestMapId, mapIsOffered, mapIsPlayable, lobbyMapIsOffered } = require("./maps");
-const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom } = require("./lobby-rules");
+const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom, setPlace, tableSeats } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
@@ -109,6 +109,10 @@ exports.handler = async (event) => {
       if (method === "POST" && action === "kick") {
         await requireCurrentGameClient(event, claims);
         return reply(200, { lobby: await kickPlayer(id, user, body) });
+      }
+      if (method === "POST" && action === "place") {
+        await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await choosePlace(id, user, body) });
       }
       if (method === "POST" && action === "chat") return reply(200, { lobby: await sayRoom(id, user, body) });
       if (method === "POST" && action === "start") {
@@ -341,6 +345,8 @@ async function createLobby(user, body) {
     hostSub: user.sub,
     hostName: user.name,
     slots,
+    minPlayers: boardOf(mapId) ? Math.max(2, map.minPlayers) : 1,
+    nobody: [],
     players: [seat(user, [])],
     chat: [chatLine("Gra", user.name + " utworzył grę. Ustaw gotowość.")],
     wire: [],
@@ -465,6 +471,20 @@ async function kickPlayer(id, user, body) {
   }), user);
 }
 
+// The host says what happens with a place that stays free: the computer plays there, or nobody. People may still take it.
+async function choosePlace(id, user, body) {
+  const place = Number(body.place);
+  const empty = body.nobody === true;
+  return publicLobby(await mutate(id, async (lobby) => {
+    if (lobby.hostSub !== user.sub) fail(403, "Miejsca ustawia tylko gospodarz.");
+    if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
+    if (!Number.isInteger(place) || place < 0 || place >= lobby.slots) fail(400, "Nie ma takiego miejsca.");
+    lobby.nobody = setPlace(lobby.nobody, place, empty);
+    lobby.expiresAt = freshExpiry();
+    return lobby;
+  }), user);
+}
+
 // The client leaves the room on this answer and shows the text.
 function refuseKicked(lobby, user) {
   if ((lobby.kicked || []).includes(user.sub)) fail(403, "Gospodarz usunął Cię z tego pokoju.");
@@ -529,7 +549,10 @@ function settleCountdown(lobby) {
   if (isInactiveMapId(lobby.mapId) && !isPlayerMapId(lobby.mapId) && !boardOf(lobby.mapId)) return ticksChanged;
   lobby.status = "started";
   // Somebody may leave the room later, and the places at the table must not move then: a place shows its cards.
-  if (boardOf(lobby.mapId)) lobby.seats = lobby.players.map(({ sub, name }) => ({ sub, name }));
+  if (boardOf(lobby.mapId)) {
+    lobby.seats = lobby.players.map(({ sub, name }) => ({ sub, name }));
+    lobby.tableSeats = tableSeats(lobby);
+  }
   lobby.gsi1pk = "CLOSED";
   lobby.gsi1sk = String(lobby.createdAt).padStart(16, "0") + "#" + lobby.id;
   if (!lobby.chat.some((line) => line.text === "Start.")) pushChat(lobby, "Gra", "Start.");
@@ -646,6 +669,8 @@ function publicLobby(item, user) {
     hostSub: item.hostSub,
     hostName: item.hostName,
     slots: item.slots,
+    minPlayers: item.minPlayers || 1,
+    nobody: item.nobody || [],
     players: item.players || [],
     chat: item.chat || [],
     wire: publicWire(item),

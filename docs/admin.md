@@ -6,13 +6,13 @@ Pierwsza wersja warsztatu na `https://customgamesfactory.com/admin`. To nie jest
 
 Tylko konto z grupy Cognito `admin` w puli `eu-central-1_NorRzV51K`. MFA TOTP jest obowiązkowe dla tej grupy. Pula zostawia MFA jako opcję dla graczy. API sprawdza grupę i MFA przy każdym wywołaniu `/api/admin/*`.
 
-Pierwszego admina dopisuje się w Cognito, nie przez rejestrację na stronie. Konto bez MFA widzi konfigurację aplikacji, potem musi zalogować się ponownie.
+Admina dopisuje się tylko w konsoli Cognito. Panel i API nie nadają tej grupy, mogą ją tylko zdjąć. Teraz admin jest jeden i tak ma zostać. Konto bez MFA widzi zamiast panelu jego konfigurację.
 
 ## Co jest w środku
 
 Menu: Przegląd, Użytkownicy, Mapy, Modele, Kredyty, Pokoje, Klucze, Dziennik.
 
-- Użytkownicy: lista, blokada, grupy, wymuszenie MFA.
+- Użytkownicy: lista, blokada, zdjęcie grupy admin, wymuszenie MFA.
 - Mapy: półka oficjalna. Zdjęcie z półki nie kasuje obiektu pod hashem.
 - Modele: generowanie modelu 3D z opisu przez Tripo, podgląd, oficjalna półka. Zob. `docs/modele-3d.md`.
 - Kredyty: saldo i historia gracza, dodawanie kredytów testowych, cena modelu, wyłącznik generowania dla graczy.
@@ -28,5 +28,7 @@ Płatności, kolejka akceptacji map społeczności, upload gracza, odczyt zapisa
 
 1. Wejdź na `/admin`.
 2. Zaloguj się kontem z grupy `admin`.
-3. Jeśli MFA nie jest jeszcze włączone, dodaj sekret do aplikacji TOTP i potwierdź kod.
-4. Wyloguj się i zaloguj ponownie, żeby sesja przeszła przez MFA.
+3. Jeśli MFA nie jest jeszcze włączone, zeskanuj kod QR aplikacją (na telefonie wystarczy link) i wpisz 6 cyfr. Panel otwiera się od razu.
+4. Od następnego logowania Cognito pyta o kod z aplikacji.
+
+Kod QR rysuje przeglądarka (`apps/web/vendor/qrcode`), a sekret nie wychodzi poza Cognito i tę stronę. Zgubiony telefon: w konsoli AWS wyłącz MFA dla konta, potem ustaw je tu od nowa.

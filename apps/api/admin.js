@@ -186,6 +186,8 @@ async function setBlocked(username, blocked) {
 
 async function setGroup(username, group, enabled) {
   if (!["admin", "author"].includes(group)) fail(400, "Nieznana grupa.");
+  // One stolen session must not be able to make more admins. The owner adds one in the Cognito console.
+  if (group === "admin" && enabled) fail(400, "Grupy admin nie nadaje się z panelu.");
   const command = enabled ? AdminAddUserToGroupCommand : AdminRemoveUserFromGroupCommand;
   await cognito.send(new command({
     UserPoolId: USER_POOL,
@@ -459,4 +461,4 @@ async function handleAdmin(event, ddb, claims, body, reply) {
   fail(400, "Nieznana ścieżka.");
 }
 
-module.exports = { handleAdmin, handleAdminCredits };
+module.exports = { handleAdmin, handleAdminCredits, setGroup };
