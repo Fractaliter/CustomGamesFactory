@@ -12,6 +12,23 @@ const rts = path.join(__dirname, "..", "official-maps", "rts");
 const moba = path.join(__dirname, "..", "official-maps", "moba");
 const ashValley = path.join(__dirname, "..", "official-maps", "ash-valley");
 
+// The official maps have scripts. Older maps of players keep the rules that are built into the client.
+function oldPack(name) {
+  const folder = copyPack(path.join(__dirname, "..", "official-maps", name));
+  fs.rmSync(path.join(folder, "script.luau"));
+  fs.cpSync(path.join(__dirname, "old-rules", name), folder, { recursive: true });
+  return folder;
+}
+
+function readOld(name) {
+  const folder = oldPack(name);
+  try {
+    return validator.readFolder(folder);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 function copyPack(source) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "cgf-pack-"));
   fs.cpSync(source, folder, { recursive: true });
@@ -89,7 +106,7 @@ describe("schema 2 pack validator", () => {
       const logic = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
       const gameMap = JSON.parse(fs.readFileSync(path.join(folder, "map.json"), "utf8"));
       assert.equal(logic.win, "survive-waves");
-      assert.equal(logic.waves.count, 10);
+      assert.equal(logic.script, "script.luau");
       assert.equal(logic.march.rule, "maze");
       assert.equal(gameMap.width, 42);
       assert.equal(gameMap.height, 34);
@@ -128,8 +145,39 @@ describe("schema 2 pack validator", () => {
     }
   });
 
-  it("accepts the official moba pack and refuses a broken one", async () => {
-    const files = validator.readFolder(moba);
+  it("accepts the official packs with their scripts and refuses broken ones", async () => {
+    for (const id of ["siege", "moba", "rts", "tower-defense", "two-camps"]) {
+      const files = validator.readFolder(path.join(__dirname, "..", "official-maps", id));
+      const result = await validator.validatePack(files);
+      assert.equal(result.ok, true, id + ": " + result.errors.join("; "));
+      assert.ok(files["script.luau"], id);
+      const wrong = async (change) => {
+        const logic = JSON.parse(Buffer.from(files["logic.json"]).toString("utf8"));
+        const copy = Object.assign({}, files);
+        change(logic, copy);
+        copy["logic.json"] = Buffer.from(JSON.stringify(logic));
+        return (await validator.validatePack(copy, { checkHash: false })).errors.join("; ");
+      };
+      assert.match(await wrong((logic) => { logic.scriptApi = 99; }), /scriptApi/, id);
+      assert.match(await wrong((logic, copy) => { delete copy["script.luau"]; }), /wymaga pliku/, id);
+      assert.match(await wrong((logic) => { delete logic.script; delete logic.scriptApi; }), /script/, id);
+      // The hash covers the script.
+      const other = Object.assign({}, files, { "script.luau": Buffer.from("cgf.win(1)\n") });
+      assert.match((await validator.validatePack(other)).errors.join("; "), /hash/i, id);
+    }
+  });
+
+  it("accepts a tower-defense pack with the old rules", async () => {
+    const files = readOld("tower-defense");
+    assert.deepEqual((await validator.validatePack(files, { checkHash: false })).errors, []);
+    const logic = JSON.parse(Buffer.from(files["logic.json"]).toString("utf8"));
+    delete logic.waves;
+    const answer = await validator.validatePack(Object.assign({}, files, { "logic.json": Buffer.from(JSON.stringify(logic)) }), { checkHash: false });
+    assert.match(answer.errors.join("; "), /waves/);
+  });
+
+  it("accepts a moba pack with the old rules and refuses a broken one", async () => {
+    const files = readOld("moba");
     const result = await validator.validatePack(files);
     assert.equal(result.ok, true, result.errors.join("; "));
     assert.equal(result.mode, "moba");
@@ -148,8 +196,8 @@ describe("schema 2 pack validator", () => {
     assert.match(await broken("logic.json", (data) => { data.script = "x"; }), /nieznane pola/);
   });
 
-  it("accepts the official siege pack and refuses a broken one", async () => {
-    const files = validator.readFolder(path.join(__dirname, "..", "official-maps", "siege"));
+  it("accepts a siege pack with the old rules and refuses a broken one", async () => {
+    const files = readOld("siege");
     const result = await validator.validatePack(files);
     assert.equal(result.ok, true, result.errors.join("; "));
     assert.equal(result.mode, "siege");
@@ -167,7 +215,7 @@ describe("schema 2 pack validator", () => {
   });
 
   it("accepts a pack with a script and refuses a broken one", async () => {
-    const folder = copyPack(path.join(__dirname, "..", "official-maps", "siege"));
+    const folder = oldPack("siege");
     try {
       const change = (name, edit) => {
         const file = path.join(folder, name);
@@ -246,7 +294,7 @@ describe("schema 2 pack validator", () => {
       const two = (id) => tried({ "catalog.json": Buffer.from(JSON.stringify(catalog)), "map.json": Buffer.from(JSON.stringify({ ...ground, id })) });
       assert.match(await two("gra-proba"), /wymaga bohatera seraphine/);
       assert.doesNotMatch(await two("moba"), /wymaga bohatera/);
-      const siege = validator.readFolder(path.join(__dirname, "..", "official-maps", "siege"));
+      const siege = readOld("siege");
       const smuggled = await validator.validatePack(Object.assign({}, siege, { "script.luau": Buffer.from("x") }), { checkHash: false });
       assert.match(smuggled.errors.join("; "), /niedozwolony plik/);
     } finally {

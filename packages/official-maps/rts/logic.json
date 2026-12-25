@@ -93,5 +93,7 @@
     "tile": "p",
     "leaveRadius": 0
   },
-  "shop": []
+  "shop": [],
+  "script": "script.luau",
+  "scriptApi": 1
 }

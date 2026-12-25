@@ -101,20 +101,6 @@
       "scale": 100
     }
   ],
-  "lane": [
-    {
-      "px": 15500,
-      "py": 15000
-    },
-    {
-      "px": 38000,
-      "py": 15000
-    },
-    {
-      "px": 60500,
-      "py": 15000
-    }
-  ],
   "props": [
     {
       "id": "drzewo-mroczne",
@@ -1776,5 +1762,25 @@
     "textures/ground-6.png",
     "textures/ground-7.png",
     "textures/ground-8.png"
+  ],
+  "roads": [
+    {
+      "id": "droga",
+      "name": "Droga",
+      "points": [
+        {
+          "px": 15500,
+          "py": 15000
+        },
+        {
+          "px": 38000,
+          "py": 15000
+        },
+        {
+          "px": 60500,
+          "py": 15000
+        }
+      ]
+    }
   ]
 }

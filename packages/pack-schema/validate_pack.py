@@ -70,6 +70,9 @@ SIEGE_NUMBERS = tuple(field for field in MOBA_NUMBERS if field not in ("meleePer
 # A script decides who comes and when, so there is nothing about waves.
 SCRIPT_NUMBERS = tuple(field for field in SIEGE_NUMBERS if field not in ("firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs")) + ("scriptApi",)
 SCRIPT_FILE = "script.luau"
+# Modes seen from above keep their mode when a script brings the rules. Their table of functions has its own version.
+MATCH_MODES = ("two-camps", "tower-defense", "rts")
+MATCH_SCRIPT_API = 1
 SCRIPT_BYTES = 256 * 1024
 SCRIPT_API = 4
 # The client paints the ground of these by itself, so such a map brings no pictures of it.
@@ -164,7 +167,7 @@ def hashed_files(folder, manifest):
     names = ["map.json", "logic.json", "preview.png"]
     if schema >= 2:
         names.extend(["catalog.json", "paths.json"])
-    if manifest.get("mode") == "script":
+    if manifest.get("mode") == "script" or manifest.get("mode") in MATCH_MODES:
         names.append(SCRIPT_FILE)
     for name in names:
         path = folder / name
@@ -199,7 +202,7 @@ def _check_allowed_files(schema, files, errors, mode=None):
             continue
         if schema >= 2 and TEXTURE_RE.match(rel):
             continue
-        if MODEL_RE.match(rel) or rel == SCRIPT_FILE and mode == "script":
+        if MODEL_RE.match(rel) or rel == SCRIPT_FILE and (mode == "script" or mode in MATCH_MODES):
             continue
         errors.append(f"niedozwolony plik {rel}")
         if schema >= 2 and rel.startswith("textures/") and not rel.endswith(".png"):
@@ -468,18 +471,10 @@ def _moba_list(value):
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
-def _check_script(game_map, logic, by_id, spot, file_map, errors):
-    """The script runs only in the closed engine of the client. Here it has to be plain text of a sensible size."""
-    _check_roads(game_map, 0, spot, errors)
-    points = _moba_list(game_map.get("points"))
-    names = {str(point.get("id")) for point in points}
-    if len(points) > 64 or len(names) != len(points) or any(not ID_RE.match(name) for name in names):
-        errors.append("map.points: najwyżej 64 punkty, każdy z innym id")
-    for point in points:
-        spot(point, "map.points")
+def _check_script_file(logic, file_map, api, errors):
     data = file_map.get(SCRIPT_FILE)
     if logic.get("script") != SCRIPT_FILE or data is None:
-        errors.append(f"mode script wymaga pliku {SCRIPT_FILE}")
+        errors.append(f"logic.script wymaga pliku {SCRIPT_FILE}")
     else:
         if not 1 <= len(data) <= SCRIPT_BYTES:
             errors.append(f"{SCRIPT_FILE} musi mieć od 1 bajta do 256 KB")
@@ -492,8 +487,20 @@ def _check_script(game_map, logic, by_id, spot, file_map, errors):
                 errors.append(f"{SCRIPT_FILE} musi być zwykłym tekstem z końcami linii LF")
             if SECRET_RE.search(text):
                 errors.append(f"{SCRIPT_FILE}: wygląda na klucz API albo sekret")
-    if not _is_int(logic.get("scriptApi")) or not 1 <= logic["scriptApi"] <= SCRIPT_API:
+    if not _is_int(logic.get("scriptApi")) or not 1 <= logic["scriptApi"] <= api:
         errors.append("logic.scriptApi: nieznana wersja funkcji skryptu")
+
+
+def _check_script(game_map, logic, by_id, spot, file_map, errors):
+    """The script runs only in the closed engine of the client. Here it has to be plain text of a sensible size."""
+    _check_roads(game_map, 0, spot, errors)
+    points = _moba_list(game_map.get("points"))
+    names = {str(point.get("id")) for point in points}
+    if len(points) > 64 or len(names) != len(points) or any(not ID_RE.match(name) for name in names):
+        errors.append("map.points: najwyżej 64 punkty, każdy z innym id")
+    for point in points:
+        spot(point, "map.points")
+    _check_script_file(logic, file_map, SCRIPT_API, errors)
     fields = _moba_list(game_map.get("fields"))
     if "overseer" in logic and not isinstance(logic["overseer"], bool):
         errors.append("logic.overseer musi być true albo false")
@@ -845,10 +852,15 @@ def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, err
     mode = manifest.get("mode")
     if logic.get("mode") != mode:
         errors.append("logic.mode musi zgadzać się z manifest.mode")
+    # The script brings the waves, the lives, and the end. What the engine needs stays in logic.json as in a map without it.
+    scripted = mode in MATCH_MODES and ("script" in logic or "scriptApi" in logic or SCRIPT_FILE in file_map)
+    if scripted:
+        _check_script_file(logic, file_map, MATCH_SCRIPT_API, errors)
+        logic = {key: value for key, value in logic.items() if key not in ("script", "scriptApi")}
     if mode == "two-camps":
         _check_two_camps_logic(logic, game_map, ids, by_id, errors)
     elif mode == "tower-defense":
-        _check_tower_defense_logic(logic, game_map, ids, by_id, errors)
+        _check_tower_defense_logic(logic, game_map, ids, by_id, errors, scripted)
     elif mode == "rts":
         _check_rts_logic(logic, game_map, ids, by_id, catalog, errors)
 
@@ -1030,8 +1042,8 @@ def _check_start_life_and_builders(logic, game_map, errors, require_builders=Tru
             errors.append(f"{start_id}: brak budowniczego")
 
 
-def _check_tower_defense_logic(logic, game_map, ids, by_id, errors):
-    required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "lives", "waves"]
+def _check_tower_defense_logic(logic, game_map, ids, by_id, errors, scripted):
+    required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", *(() if scripted else ("lives", "waves"))]
     if not _require_keys(logic, required, "logic", errors):
         return
     extra = set(logic) - set(required)
@@ -1083,6 +1095,11 @@ def _check_tower_defense_logic(logic, game_map, ids, by_id, errors):
     if not isinstance(march.get("tile"), str) or len(march.get("tile", "")) != 1 or march.get("tile") not in TILES:
         errors.append("march.tile musi być jednym znakiem terenu")
     _check_number(march.get("leaveRadius"), 0, 8, "march.leaveRadius", errors, integer=True)
+    spawns = game_map.get("waveSpawns")
+    if not isinstance(spawns, list) or len(spawns) < 2:
+        errors.append("mode tower-defense wymaga waveSpawns")
+    if scripted:
+        return
     lives = logic.get("lives") or {}
     _check_number(lives.get("start"), 1, 100, "lives.start", errors, integer=True)
     _check_number(lives.get("leak"), 1, 20, "lives.leak", errors, integer=True)
@@ -1102,9 +1119,6 @@ def _check_tower_defense_logic(logic, game_map, ids, by_id, errors):
             unit_id = unit.get("id") if isinstance(unit, dict) else None
             if unit_id not in ids:
                 errors.append(f"fala wskazuje nieznane id {unit_id}")
-    spawns = game_map.get("waveSpawns")
-    if not isinstance(spawns, list) or len(spawns) < 2:
-        errors.append("mode tower-defense wymaga waveSpawns")
 
 
 def _check_rts_logic(logic, game_map, ids, by_id, catalog, errors):

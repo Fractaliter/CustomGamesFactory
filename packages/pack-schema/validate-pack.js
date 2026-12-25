@@ -43,6 +43,9 @@
   // A script decides who comes and when, so there is nothing about waves.
   const SCRIPT_NUMBERS = SIEGE_NUMBERS.filter((field) => !["firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs"].includes(field)).concat("scriptApi");
   const SCRIPT_FILE = "script.luau";
+  // Modes seen from above keep their mode when a script brings the rules. Their table of functions has its own version.
+  const MATCH_MODES = ["two-camps", "tower-defense", "rts"];
+  const MATCH_SCRIPT_API = 1;
   const SCRIPT_BYTES = 256 * 1024;
   const SCRIPT_API = 4;
   // The client paints the ground of these by itself, so such a map brings no pictures of it.
@@ -146,7 +149,7 @@
     const files = [{ path: "manifest.json", bytes: canonicalManifest(manifest) }];
     const names = ["map.json", "logic.json", "preview.png"];
     if (schema >= 2) names.push("catalog.json", "paths.json");
-    if (manifest.mode === "script") names.push(SCRIPT_FILE);
+    if (manifest.mode === "script" || MATCH_MODES.includes(manifest.mode)) names.push(SCRIPT_FILE);
     names.forEach((name) => {
       if (fileMap[name]) files.push({ path: name, bytes: fileMap[name] });
     });
@@ -551,14 +554,8 @@
     if (!fileMap["preview.png"] || !pngSize(fileMap["preview.png"])) errors.push("preview.png musi być PNG");
   }
 
-  // The script runs only in the closed engine of the client. Here it has to be plain text of a sensible size.
-  function checkScript(gameMap, logic, byId, spot, fileMap, errors) {
-    checkRoads(gameMap, 0, spot, errors);
-    const points = objects(gameMap.points);
-    const names = new Set(points.map((point) => String(point.id)));
-    if (points.length > 64 || names.size !== points.length || [...names].some((name) => !ID_RE.test(name))) errors.push("map.points: najwyżej 64 punkty, każdy z innym id");
-    points.forEach((point) => spot(point, "map.points"));
-    if (logic.script !== SCRIPT_FILE || !fileMap[SCRIPT_FILE]) errors.push("mode script wymaga pliku " + SCRIPT_FILE);
+  function checkScriptFile(logic, fileMap, api, errors) {
+    if (logic.script !== SCRIPT_FILE || !fileMap[SCRIPT_FILE]) errors.push("logic.script wymaga pliku " + SCRIPT_FILE);
     else {
       const bytes = asBytes(fileMap[SCRIPT_FILE]);
       if (!bytes.length || bytes.length > SCRIPT_BYTES) errors.push(SCRIPT_FILE + " musi mieć od 1 bajta do 256 KB");
@@ -571,7 +568,17 @@
       if (text !== null && [...text].some((letter) => letter < " " && !"\n\t".includes(letter))) errors.push(SCRIPT_FILE + " musi być zwykłym tekstem z końcami linii LF");
       if (text !== null && SECRET_RE.test(text)) errors.push(SCRIPT_FILE + ": wygląda na klucz API albo sekret");
     }
-    if (!isInt(logic.scriptApi) || logic.scriptApi < 1 || logic.scriptApi > SCRIPT_API) errors.push("logic.scriptApi: nieznana wersja funkcji skryptu");
+    if (!isInt(logic.scriptApi) || logic.scriptApi < 1 || logic.scriptApi > api) errors.push("logic.scriptApi: nieznana wersja funkcji skryptu");
+  }
+
+  // The script runs only in the closed engine of the client. Here it has to be plain text of a sensible size.
+  function checkScript(gameMap, logic, byId, spot, fileMap, errors) {
+    checkRoads(gameMap, 0, spot, errors);
+    const points = objects(gameMap.points);
+    const names = new Set(points.map((point) => String(point.id)));
+    if (points.length > 64 || names.size !== points.length || [...names].some((name) => !ID_RE.test(name))) errors.push("map.points: najwyżej 64 punkty, każdy z innym id");
+    points.forEach((point) => spot(point, "map.points"));
+    checkScriptFile(logic, fileMap, SCRIPT_API, errors);
     const fields = objects(gameMap.fields);
     if (logic.overseer !== undefined && typeof logic.overseer !== "boolean") errors.push("logic.overseer musi być true albo false");
     if (logic.startWood !== undefined) checkNumber(logic.startWood, 0, 1000000, "logic.startWood", errors, true);
@@ -690,8 +697,14 @@
     (gameMap.waveSpawns || []).forEach((spawn) => {
       cell(gameMap, spawn && spawn.x, spawn && spawn.y, errors, "waveSpawn");
     });
+    // The script brings the waves, the lives, and the end. What the engine needs stays in logic.json as in a map without it.
+    const scripted = MATCH_MODES.includes(manifest.mode) && ("script" in logic || "scriptApi" in logic || !!fileMap[SCRIPT_FILE]);
+    if (scripted) {
+      checkScriptFile(logic, fileMap, MATCH_SCRIPT_API, errors);
+      logic = Object.fromEntries(Object.entries(logic).filter(([key]) => !["script", "scriptApi"].includes(key)));
+    }
     if (manifest.mode === "two-camps") checkTwoCampsLogic(logic, gameMap, packed.ids, byId, errors);
-    if (manifest.mode === "tower-defense") checkTowerDefenseLogic(logic, gameMap, packed.ids, byId, errors);
+    if (manifest.mode === "tower-defense") checkTowerDefenseLogic(logic, gameMap, packed.ids, byId, errors, scripted);
     if (manifest.mode === "rts") checkRtsLogic(logic, gameMap, packed.ids, byId, catalog, errors);
     const texturesNeeded = [];
     const modelsNeeded = [];
@@ -776,8 +789,8 @@
     });
   }
 
-  function checkTowerDefenseLogic(logic, gameMap, ids, byId, errors) {
-    const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "lives", "waves"];
+  function checkTowerDefenseLogic(logic, gameMap, ids, byId, errors, scripted) {
+    const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march"].concat(scripted ? [] : ["lives", "waves"]);
     if (!requireKeys(logic, required, "logic", errors)) return;
     const extra = Object.keys(logic).filter((key) => !required.includes(key));
     if (extra.length) errors.push("logic schema 2: nieznane pola " + extra.join(","));
@@ -813,6 +826,8 @@
       errors.push("march.tile musi być jednym znakiem terenu");
     }
     checkNumber(logic.march && logic.march.leaveRadius, 0, 8, "march.leaveRadius", errors, true);
+    if (!Array.isArray(gameMap.waveSpawns) || gameMap.waveSpawns.length < 2) errors.push("mode tower-defense wymaga waveSpawns");
+    if (scripted) return;
     checkNumber(logic.lives && logic.lives.start, 1, 100, "lives.start", errors, true);
     checkNumber(logic.lives && logic.lives.leak, 1, 20, "lives.leak", errors, true);
     const waves = logic.waves || {};
@@ -825,7 +840,6 @@
         if (!unit || !ids.has(unit.id)) errors.push("fala wskazuje nieznane id " + ((unit && unit.id) || ""));
       });
     });
-    if (!Array.isArray(gameMap.waveSpawns) || gameMap.waveSpawns.length < 2) errors.push("mode tower-defense wymaga waveSpawns");
   }
 
   function checkRtsLogic(logic, gameMap, ids, byId, catalog, errors) {
@@ -923,7 +937,7 @@
     const allowedRoot = schema >= 2 ? SCHEMA2_FILES : SCHEMA1_FILES;
     files.forEach((file) => {
       if (allowedRoot.has(file.path) || MODEL_RE.test(file.path) || (schema >= 2 && TEXTURE_RE.test(file.path))) return;
-      if (file.path === SCRIPT_FILE && manifest.mode === "script") return;
+      if (file.path === SCRIPT_FILE && (manifest.mode === "script" || MATCH_MODES.includes(manifest.mode))) return;
       errors.push("niedozwolony plik " + file.path);
     });
     checkMapCommon(gameMap, manifest, errors);

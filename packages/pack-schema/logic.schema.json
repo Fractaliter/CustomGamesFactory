@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://customgamesfactory.com/schemas/logic.schema.json",
   "title": "Custom Games Factory strategy logic",
-  "description": "Schema 1 to zamknięty zbiór czasowników melee. Schema 2 to zamknięte czasowniki trybu two-camps, tower-defense, rts, moba albo script i liczby, których katalog nie trzyma. Tryb script ma zasady w pliku script.luau. Bez C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
+  "description": "Schema 1 to zamknięty zbiór czasowników melee. Schema 2 to zamknięte czasowniki trybu two-camps, tower-defense, rts, moba albo script i liczby, których katalog nie trzyma. Tryb script ma zasady w pliku script.luau, a two-camps, tower-defense i rts mogą je tam mieć. Bez C#, JASS i bez czasowników areny. Klient gry czyta ten graf. Strona go nie wykonuje.",
   "oneOf": [
     { "$ref": "#/$defs/schema1" },
     { "$ref": "#/$defs/schema2TwoCamps" },
@@ -80,6 +80,8 @@
       "properties": {
         "schema": { "const": 2 },
         "mode": { "const": "two-camps" },
+        "script": { "const": "script.luau" },
+        "scriptApi": { "const": 1 },
         "verbs": {
           "type": "array",
           "minItems": 12,
@@ -224,10 +226,13 @@
     "schema2TowerDefense": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", "lives", "waves"],
+      "required": ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march"],
+      "anyOf": [{ "required": ["lives", "waves"] }, { "required": ["script", "scriptApi"] }],
       "properties": {
         "schema": { "const": 2 },
         "mode": { "const": "tower-defense" },
+        "script": { "const": "script.luau" },
+        "scriptApi": { "const": 1 },
         "verbs": {
           "type": "array",
           "minItems": 11,
@@ -396,6 +401,8 @@
       "properties": {
         "schema": { "const": 2 },
         "mode": { "const": "rts" },
+        "script": { "const": "script.luau" },
+        "scriptApi": { "const": 1 },
         "verbs": {
           "type": "array",
           "minItems": 6,

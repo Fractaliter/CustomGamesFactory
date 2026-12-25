@@ -6,9 +6,9 @@
   "view": "action3d",
   "license": "official",
   "kind": "strategy",
-  "mode": "siege",
+  "mode": "script",
   "players": 4,
   "preview": "preview.png",
-  "hash": "0a21fc2bbdd6dc43f3a6c465238e6658f7a2d1ff59c5c4ba85f9121ada5385b4",
-  "bytes": 19462467
+  "hash": "062157ee7bf83415f86bb110a1af6afe899606b0082042904c6559ea68d033bb",
+  "bytes": 19463605
 }

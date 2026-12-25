@@ -144,7 +144,7 @@ def seal(map_id):
 def upload(pack):
     def send(path):
         key = pack["hash"] + "/" + path.relative_to(pack["folder"]).as_posix()
-        content_type = "image/png" if path.suffix == ".png" else "application/json"
+        content_type = {".png": "image/png", ".luau": "text/plain; charset=utf-8"}.get(path.suffix, "application/json")
         aws(
             "s3", "cp", str(path), f"s3://{BUCKET}/{key}",
             "--content-type", content_type,

@@ -1,12 +1,12 @@
 {
   "schema": 2,
-  "mode": "moba",
+  "mode": "script",
   "verbs": [
     "select",
     "move",
     "attack"
   ],
-  "win": "destroy-nexus",
+  "win": "script",
   "startGold": 500,
   "goldPerSecond": 2,
   "heroKillGold": 300,
@@ -15,13 +15,6 @@
   "xpFirst": 220,
   "xpStep": 95,
   "xpRange": 11000,
-  "firstWaveMs": 10000,
-  "waveMs": 25000,
-  "waveGapMs": 700,
-  "meleePerWave": 3,
-  "rangedPerWave": 3,
-  "growEveryWaves": 3,
-  "growPercent": 12,
   "respawnMs": 6000,
   "respawnPerLevelMs": 1700,
   "recallMs": 6000,
@@ -123,5 +116,10 @@
       "lifesteal": 0,
       "hpRegen": 0
     }
-  ]
+  ],
+  "script": "script.luau",
+  "scriptApi": 4,
+  "panel": "score",
+  "laneRules": true,
+  "shareGoldPercent": 0
 }

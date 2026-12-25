@@ -2050,5 +2050,22 @@
     "textures/ground-10.png",
     "textures/ground-11.png",
     "textures/ground-12.png"
+  ],
+  "points": [
+    {
+      "id": "brama-1",
+      "px": 30000,
+      "py": 11000
+    },
+    {
+      "id": "brama-2",
+      "px": 31000,
+      "py": 23000
+    },
+    {
+      "id": "brama-3",
+      "px": 30000,
+      "py": 35000
+    }
   ]
 }

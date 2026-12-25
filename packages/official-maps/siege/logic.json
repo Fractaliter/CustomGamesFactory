@@ -1,12 +1,12 @@
 {
   "schema": 2,
-  "mode": "siege",
+  "mode": "script",
   "verbs": [
     "select",
     "move",
     "attack"
   ],
-  "win": "survive-siege",
+  "win": "script",
   "startGold": 600,
   "goldPerSecond": 2,
   "heroKillGold": 0,
@@ -15,263 +15,11 @@
   "xpFirst": 130,
   "xpStep": 60,
   "xpRange": 12000,
-  "firstWaveMs": 15000,
-  "waveMs": 50000,
-  "waveGapMs": 600,
-  "breakMs": 8000,
-  "growPercent": 4,
   "shareGoldPercent": 45,
   "respawnMs": 6000,
   "respawnPerLevelMs": 1500,
   "recallMs": 5000,
   "fountainRange": 3600,
-  "waves": [
-    {
-      "name": "Pełzacze",
-      "groups": [
-        {
-          "id": "pelzacz",
-          "count": 5,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Zwiad",
-      "groups": [
-        {
-          "id": "pelzacz",
-          "count": 4,
-          "road": ""
-        },
-        {
-          "id": "biegacz",
-          "count": 3,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Słudzy",
-      "groups": [
-        {
-          "id": "sluga",
-          "count": 5,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Zaklinacze",
-      "groups": [
-        {
-          "id": "sluga",
-          "count": 4,
-          "road": ""
-        },
-        {
-          "id": "zaklinacz",
-          "count": 3,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Szturm północy",
-      "groups": [
-        {
-          "id": "biegacz",
-          "count": 3,
-          "road": ""
-        },
-        {
-          "id": "pancerny",
-          "count": 3,
-          "road": "polnoc"
-        },
-        {
-          "id": "zaklinacz",
-          "count": 3,
-          "road": "polnoc"
-        }
-      ]
-    },
-    {
-      "name": "Rój",
-      "groups": [
-        {
-          "id": "pelzacz",
-          "count": 9,
-          "road": ""
-        },
-        {
-          "id": "biegacz",
-          "count": 4,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Pancerni",
-      "groups": [
-        {
-          "id": "pancerny",
-          "count": 2,
-          "road": ""
-        },
-        {
-          "id": "sluga",
-          "count": 3,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Herszt",
-      "groups": [
-        {
-          "id": "herszt",
-          "count": 1,
-          "road": "srodek"
-        },
-        {
-          "id": "sluga",
-          "count": 4,
-          "road": ""
-        },
-        {
-          "id": "zaklinacz",
-          "count": 2,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Szturm południa",
-      "groups": [
-        {
-          "id": "pelzacz",
-          "count": 4,
-          "road": ""
-        },
-        {
-          "id": "pancerny",
-          "count": 4,
-          "road": "poludnie"
-        },
-        {
-          "id": "zaklinacz",
-          "count": 4,
-          "road": "poludnie"
-        }
-      ]
-    },
-    {
-      "name": "Gończy",
-      "groups": [
-        {
-          "id": "biegacz",
-          "count": 9,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Ciężka piechota",
-      "groups": [
-        {
-          "id": "pancerny",
-          "count": 3,
-          "road": ""
-        },
-        {
-          "id": "zaklinacz",
-          "count": 3,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Wielki rój",
-      "groups": [
-        {
-          "id": "pelzacz",
-          "count": 10,
-          "road": ""
-        },
-        {
-          "id": "sluga",
-          "count": 5,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Trzy kolumny",
-      "groups": [
-        {
-          "id": "pancerny",
-          "count": 3,
-          "road": ""
-        },
-        {
-          "id": "sluga",
-          "count": 4,
-          "road": ""
-        },
-        {
-          "id": "zaklinacz",
-          "count": 4,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Ostatni szturm",
-      "groups": [
-        {
-          "id": "biegacz",
-          "count": 6,
-          "road": ""
-        },
-        {
-          "id": "pancerny",
-          "count": 4,
-          "road": ""
-        },
-        {
-          "id": "zaklinacz",
-          "count": 4,
-          "road": ""
-        }
-      ]
-    },
-    {
-      "name": "Kościany Kolos",
-      "groups": [
-        {
-          "id": "kolos",
-          "count": 1,
-          "road": "srodek"
-        },
-        {
-          "id": "sluga",
-          "count": 5,
-          "road": ""
-        },
-        {
-          "id": "zaklinacz",
-          "count": 3,
-          "road": ""
-        },
-        {
-          "id": "herszt",
-          "count": 1,
-          "road": "polnoc"
-        }
-      ]
-    }
-  ],
   "items": [
     {
       "id": "ostrze",
@@ -369,5 +117,8 @@
       "lifesteal": 0,
       "hpRegen": 0
     }
-  ]
+  ],
+  "script": "script.luau",
+  "scriptApi": 4,
+  "panel": "wave"
 }

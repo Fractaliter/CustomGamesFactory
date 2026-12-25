@@ -59,6 +59,25 @@ Odległości i miejsca są w kafelkach, czas w milisekundach, gracze i drogi lic
 
 `hp` i `damage` w `spawn` to procent wartości z katalogu. Złoto za opcję z menu pobiera silnik, a boty też wybierają z menu. `back = true` prowadzi jednostkę drogą od końca do początku. W pojedynku `cgf.win` i `cgf.lose` wymagają numeru drużyny, a `cgf.spawn` bez `team` stawia potwora drużyny 3.
 
+## Mapy widziane z góry (RTS, Tower Defense, Dwa obozy)
+
+Od klienta 1.0. `mode`, `win`, katalog i mapa zostają bez zmian, a w `logic.json` dochodzą `script: "script.luau"` i `scriptApi: 1` (osobna numeracja). W Tower Defense znikają `waves` i `lives`. Silnik liczy ruch, walkę, budowę, szkolenie, zbieranie i złoto za pokonanych. Skrypt decyduje o falach, życiach, dochodzie, komputerze i końcu meczu. Paczka bez skryptu działa dalej według zasad wbudowanych w klienta.
+
+| Grupa | Funkcje |
+|-------|---------|
+| Zdarzenia | `cgf.on("start")`, `"unit_died"` i `"building_lost"` (jednostka, typ, drużyna, gracz), `"leak"` (potwór, typ, drużyna, portal), `"built"` i `"trained"` (jednostka, typ, drużyna, gracz) |
+| Czas i przypadek | jak wyżej |
+| Jednostki | `cgf.spawn(typ, {player, x, y, hp, damage, wave})`, `cgf.unit(id)`, `cgf.units({team, player, type, role, bots, mobile, building, main, worker, builder, wave, ready, x, y, range})`, `cgf.alive`, `cgf.kill`, `cgf.remove`, `cgf.damage`, `cgf.heal`, `cgf.set(id, "damage" \| "range" \| "max_hp", liczba)` |
+| Katalog | `cgf.kind(typ)`, `cgf.trains(typ)`, `cgf.builds(gracz)` |
+| Gracze | `cgf.players()`, `cgf.human`, `cgf.plays`, `cgf.team`, `cgf.race`, `cgf.start`, `cgf.gold`, `cgf.add_gold`, `cgf.wood`, `cgf.add_wood` |
+| Komputer | `cgf.build`, `cgf.build_spot`, `cgf.tower_spots`, `cgf.resume`, `cgf.leave_site`, `cgf.train`, `cgf.can_train`, `cgf.recruit`, `cgf.recruit_cost`, `cgf.free_mine`, `cgf.mining`, `cgf.gather(id, "gold" \| "wood")`, `cgf.attack`, `cgf.move`; tylko jednostki, którymi nie kieruje gracz |
+| Ekran | `cgf.message`, `cgf.goal`, `cgf.line`, `cgf.gate(drużyna, numer)`, `cgf.wave(numer, ile_fal, {next, hp, units, coming})`, `cgf.lives(drużyna, zostało, wszystkie)`, `cgf.income(gracz, liczba)` |
+| Koniec | `cgf.win(drużyna)`, `cgf.lose(drużyna)`; każda drużyna kończy osobno |
+
+Zasady oficjalnych trybów leżą w `tools/maps` w repo klienta: `rts.luau`, `tower-defense.luau`, `dwa-obozy.luau`, `oblezenie.luau`, `moba.luau`. `python tools/scripted_modes.py <paczka>` wkłada je do paczki, a `tools/test-scripted-modes.py` sprawdza krok po kroku, że mecz jest taki sam jak w zasadach wbudowanych w klienta. Po celowej zmianie zasad ten test trzeba zmienić razem ze skryptem.
+
+Paczki ze skryptami publikujemy dopiero po wydaniu klienta 1.0, bo klient 0.9.9 ich nie otworzy.
+
 ## Bezpieczeństwo
 
 Skrypt innego gracza działa na naszych komputerach, więc:

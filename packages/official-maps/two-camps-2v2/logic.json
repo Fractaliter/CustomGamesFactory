@@ -16,9 +16,20 @@
     "mine"
   ],
   "win": "eliminate-starts",
-  "life": ["town-hall"],
-  "builders": ["peasant"],
-  "producers": ["barracks", "archery-range", "krag-magow", "sanktuarium", "gniazdo", "warsztat"],
+  "life": [
+    "town-hall"
+  ],
+  "builders": [
+    "peasant"
+  ],
+  "producers": [
+    "barracks",
+    "archery-range",
+    "krag-magow",
+    "sanktuarium",
+    "gniazdo",
+    "warsztat"
+  ],
   "economy": {
     "startingGold": 160,
     "startingLumber": 0,
@@ -68,5 +79,7 @@
       "inventorySlots": 3,
       "texture": "textures/wand.png"
     }
-  ]
+  ],
+  "script": "script.luau",
+  "scriptApi": 1
 }
