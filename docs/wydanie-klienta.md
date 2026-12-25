@@ -13,11 +13,14 @@ Komendy wpisuj w PowerShell, po jednej linii. Opis dotyczy komputera, na którym
 - Sprawdź dostęp do AWS: `aws sts get-caller-identity`. Ma się pokazać konto `000475613569`.
 - Potrzebne są Unity 6000.6.9f1 z modułem Android i Inno Setup 6.
 
-## Kolejność przy 0.9.9
+## Kolejność przy 1.0
 
-1. Strona i API (scalenie PR), a w API Gateway nowa trasa `POST /api/lobbies/{id}/place` z `infra/aws/provision-lobby.py`.
+1. Strona i API (scalenie PR), a w API Gateway nowa trasa `POST /api/errors` z `infra/aws/provision-lobby.py`.
 2. Klient według kroków niżej.
-3. Na końcu agent (`infra/aws/provision-agent.py`), bo robi mapy z `scriptApi: 3`, których starszy klient nie otworzy.
+3. Oficjalne mapy ze skryptami: `python infra/aws/publish-official-maps.py`. Klient 0.9.9 ich nie otworzy, więc nigdy przed krokiem 2.
+4. Na końcu agent (`infra/aws/provision-agent.py`), bo jego nowe mapy wymagają klienta 1.0.
+
+Od 1.0 zasady wszystkich oficjalnych trybów są w skryptach. Zmiana zasad to krok 3 bez nowego klienta. Numer ma zawsze trzy części, więc 1.0 to `1.0.0`.
 
 ## Krok 1. Podnieś numer wersji
 
