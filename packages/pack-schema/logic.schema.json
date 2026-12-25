@@ -22,7 +22,9 @@
         "verbs": { "const": ["select", "move", "attack"] },
         "win": { "const": "script" },
         "script": { "const": "script.luau" },
-        "scriptApi": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "scriptApi": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "panel": { "enum": ["wave", "score"] },
+        "laneRules": { "type": "boolean" },
         "overseer": { "type": "boolean" },
         "items": {
           "type": "array",

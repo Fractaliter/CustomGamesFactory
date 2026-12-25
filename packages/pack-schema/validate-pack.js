@@ -44,10 +44,14 @@
   const SCRIPT_NUMBERS = SIEGE_NUMBERS.filter((field) => !["firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs"].includes(field)).concat("scriptApi");
   const SCRIPT_FILE = "script.luau";
   const SCRIPT_BYTES = 256 * 1024;
-  const SCRIPT_API = 3;
+  const SCRIPT_API = 4;
   // The client paints the ground of these by itself, so such a map brings no pictures of it.
   const SCRIPT_THEMES = new Set(["las", "popiol", "snieg", "pustynia"]);
   const SCRIPT_HEROES = ["aurelion", "noctis", "seraphine", "ignar"];
+  // A room of these official maps offers only two heroes.
+  const TWO_HERO_MAPS = new Set(["moba", "moba-2v2"]);
+  // What stands at the top of the screen: the wave and the nexus, or the score of two teams.
+  const SCRIPT_PANELS = new Set(["wave", "score"]);
   const MOBA_POSITIVE = new Set(["maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"]);
   const TILES = new Set(["g", "f", "p", "w", "r", "m"]);
   const WALK = new Set(["g", "p"]);
@@ -417,7 +421,7 @@
     [
       ["map", gameMap, ["schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", siege ? "roads" : "lane", ...(script ? ["points", "fields", "theme"] : []), "props", "ground", "groundColumns", "groundParts"]],
       ["catalog", catalog, ["schema", "id", "displayName", "units", "buildings", "decorations"]],
-      ["logic", logic, ["schema", "mode", "verbs", "win", "items", ...(script ? ["script", "overseer", "startWood"] : siege ? ["waves"] : []), ...numbers]],
+      ["logic", logic, ["schema", "mode", "verbs", "win", "items", ...(script ? ["script", "overseer", "startWood", "panel", "laneRules"] : siege ? ["waves"] : []), ...numbers]],
     ].forEach(([label, data, known]) => {
       const extra = Object.keys(data).filter((key) => !known.includes(key)).sort();
       if (extra.length) errors.push(label + " " + mode + ": nieznane pola " + extra.join(", "));
@@ -578,7 +582,12 @@
     });
     // An older client does not know these and would show an empty map.
     if ((gameMap.theme !== undefined || fields.length || logic.overseer !== undefined || logic.startWood !== undefined) && logic.scriptApi < 3) errors.push("logic.scriptApi: własny teren i gra bez bohaterów wymagają wersji 3");
-    SCRIPT_HEROES.forEach((id) => {
+    if (logic.panel !== undefined && !SCRIPT_PANELS.has(logic.panel)) errors.push("logic.panel: nieznany panel");
+    if (logic.laneRules !== undefined && typeof logic.laneRules !== "boolean") errors.push("logic.laneRules musi być true albo false");
+    // One lane goes from the base of one team to the base of the other.
+    if (logic.laneRules === true && (logic.overseer === true || !objects(gameMap.roads).length || !objects(gameMap.starts).some((start) => start.team === 2))) errors.push("logic.laneRules: wymaga dwóch drużyn z bohaterami i drogi");
+    if ((logic.panel !== undefined || logic.laneRules !== undefined) && logic.scriptApi < 4) errors.push("logic.scriptApi: panel i laneRules wymagają wersji 4");
+    SCRIPT_HEROES.slice(0, TWO_HERO_MAPS.has(gameMap.id) ? 2 : 4).forEach((id) => {
       if ((byId.get(id) || {}).role !== "hero") errors.push("mode script wymaga bohatera " + id);
     });
   }

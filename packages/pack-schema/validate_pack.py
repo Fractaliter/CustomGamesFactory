@@ -71,10 +71,14 @@ SIEGE_NUMBERS = tuple(field for field in MOBA_NUMBERS if field not in ("meleePer
 SCRIPT_NUMBERS = tuple(field for field in SIEGE_NUMBERS if field not in ("firstWaveMs", "waveMs", "waveGapMs", "growPercent", "breakMs")) + ("scriptApi",)
 SCRIPT_FILE = "script.luau"
 SCRIPT_BYTES = 256 * 1024
-SCRIPT_API = 3
+SCRIPT_API = 4
 # The client paints the ground of these by itself, so such a map brings no pictures of it.
 SCRIPT_THEMES = ("las", "popiol", "snieg", "pustynia")
 SCRIPT_HEROES = ("aurelion", "noctis", "seraphine", "ignar")
+# A room of these official maps offers only two heroes.
+TWO_HERO_MAPS = ("moba", "moba-2v2")
+# What stands at the top of the screen: the wave and the nexus, or the score of two teams.
+SCRIPT_PANELS = ("wave", "score")
 MOBA_POSITIVE = {"maxLevel", "xpFirst", "waveMs", "waveGapMs", "growEveryWaves"}
 TILES = set("gfpwrm")
 WALK = set("gp")
@@ -505,7 +509,16 @@ def _check_script(game_map, logic, by_id, spot, file_map, errors):
     # An older client does not know these and would show an empty map.
     if ("theme" in game_map or fields or "overseer" in logic or "startWood" in logic) and _is_int(logic.get("scriptApi")) and logic["scriptApi"] < 3:
         errors.append("logic.scriptApi: własny teren i gra bez bohaterów wymagają wersji 3")
-    for uid in SCRIPT_HEROES:
+    if "panel" in logic and logic["panel"] not in SCRIPT_PANELS:
+        errors.append("logic.panel: nieznany panel")
+    if "laneRules" in logic and not isinstance(logic["laneRules"], bool):
+        errors.append("logic.laneRules musi być true albo false")
+    # One lane goes from the base of one team to the base of the other.
+    if logic.get("laneRules") is True and (logic.get("overseer") is True or not _moba_list(game_map.get("roads")) or all(start.get("team") != 2 for start in _moba_list(game_map.get("starts")))):
+        errors.append("logic.laneRules: wymaga dwóch drużyn z bohaterami i drogi")
+    if ("panel" in logic or "laneRules" in logic) and _is_int(logic.get("scriptApi")) and logic["scriptApi"] < 4:
+        errors.append("logic.scriptApi: panel i laneRules wymagają wersji 4")
+    for uid in SCRIPT_HEROES[:2 if game_map.get("id") in TWO_HERO_MAPS else 4]:
         if by_id.get(uid, {}).get("role") != "hero":
             errors.append(f"mode script wymaga bohatera {uid}")
 
@@ -554,7 +567,7 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
     for label, data, known in (
         ("map", game_map, {"schema", "id", "name", "width", "height", "tiles", "starts", "placements", "structures", "roads" if siege else "lane", *(("points", "fields", "theme") if script else ()), "props", "ground", "groundColumns", "groundParts"}),
         ("catalog", catalog, {"schema", "id", "displayName", "units", "buildings", "decorations"}),
-        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *(("script", "overseer", "startWood") if script else ("waves",) if siege else ()), *numbers}),
+        ("logic", logic, {"schema", "mode", "verbs", "win", "items", *(("script", "overseer", "startWood", "panel", "laneRules") if script else ("waves",) if siege else ()), *numbers}),
     ):
         extra = set(data) - known
         if extra:

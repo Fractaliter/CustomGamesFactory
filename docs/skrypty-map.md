@@ -26,7 +26,7 @@ Brakujących graczy zastępują boty, także w drużynie rywala.
 
 Jak w Oblężeniu, z różnicami: `mode` i `win` to `script`, w `logic.json` są `script: "script.luau"` i `scriptApi`, a nie ma fal. Mapa może mieć `roads` (0–8), `points` (nazwane miejsca) i najwyżej jeden nexus.
 
-O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6, `scriptApi: 3` od 0.9.9. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
+O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6, `scriptApi: 3` od 0.9.9, `scriptApi: 4` od 1.0. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
 
 ## Gra bez bohaterów i własny teren (`scriptApi: 3`)
 
@@ -34,6 +34,14 @@ O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają
 - `fields` w `map.json`: pola budowy, `{team, player, x, y, w, h}` w kafelkach. Działa na nich `place` w `cgf.menu`.
 - `startWood`: druga waluta, `cgf.wood`, `cgf.add_wood` i `wood` jako cena w menu.
 - `theme` (`las`, `popiol`, `snieg`, `pustynia`) w miejsce `ground`, `groundColumns` i `groundParts`: obraz ziemi maluje klient, więc paczka jest mała.
+
+## Panel i zasady jednej drogi (`scriptApi: 4`)
+
+- `panel` w `logic.json`: `wave` pokazuje numer fali, życie nexusa i wrogów, `score` punkty i wieże dwóch drużyn. Bez tego pola na górze jest czas i cel.
+- `laneRules: true`: jedna droga między dwiema bazami. Wieże i nexus padają w kolejności z `structures`, stwory biją najpierw stwory, boty idą pierwszą drogą. Wymaga pojedynku z bohaterami.
+- `cgf.wave(numer, ile_fal, wrogowie)` podaje liczby do panelu, a `cgf.unit` zwraca też `radius` i `road`.
+
+Tak działają oficjalne Oblężenie i MOBA: ich zasady są w `script.luau`, więc nowa wersja takiej mapy nie wymaga nowego klienta.
 
 ## Funkcje
 
@@ -46,7 +54,7 @@ Odległości i miejsca są w kafelkach, czas w milisekundach, gracze i drogi lic
 | Jednostki | `cgf.spawn(typ, {team, road \| x, y, count, hp, damage, stance, back})` zwraca listę, `cgf.unit(id)`, `cgf.units({team, type, role, x, y, range})`, `cgf.alive`, `cgf.kill`, `cgf.remove`, `cgf.damage`, `cgf.heal`, `cgf.stun`, `cgf.teleport`, `cgf.order(id, "move" \| "march" \| "hold" \| "normal", x, y)`, `cgf.set(id, "damage" \| "armor" \| "speed" \| "max_hp", liczba)` |
 | Gracze | `cgf.players()`, `cgf.hero(gracz)`, `cgf.human`, `cgf.gold`, `cgf.add_gold`, `cgf.add_xp`, `cgf.level`, `cgf.team(gracz)`, `cgf.bot_goal(gracz, x, y)` |
 | Mapa | `cgf.point(nazwa)` daje x, y, `cgf.roads()` |
-| Ekran | `cgf.message(tekst, gracz?)`, `cgf.goal(tekst)`, `cgf.line(id, tekst)`, `cgf.menu(gracz, {id, title, options = {{id, text, cost}}, keep})`, `cgf.close_menu(gracz)` |
+| Ekran | `cgf.message(tekst, gracz?)`, `cgf.goal(tekst)`, `cgf.line(id, tekst)`, `cgf.menu(gracz, {id, title, options = {{id, text, cost}}, keep})`, `cgf.close_menu(gracz)`, `cgf.wave(numer, ile_fal, wrogowie)` |
 | Koniec i przypadek | `cgf.win(drużyna?)`, `cgf.lose(drużyna?)`, `cgf.random(od, do)` |
 
 `hp` i `damage` w `spawn` to procent wartości z katalogu. Złoto za opcję z menu pobiera silnik, a boty też wybierają z menu. `back = true` prowadzi jednostkę drogą od końca do początku. W pojedynku `cgf.win` i `cgf.lose` wymagają numeru drużyny, a `cgf.spawn` bez `team` stawia potwora drużyny 3.

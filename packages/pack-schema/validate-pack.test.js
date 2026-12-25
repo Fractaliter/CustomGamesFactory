@@ -202,14 +202,14 @@ describe("schema 2 pack validator", () => {
       assert.match(await tried({ "logic.json": Buffer.from(JSON.stringify({ ...logic, scriptApi: 99 })) }), /scriptApi/);
       // Players against players: teams of one size, and a nexus for both or for none.
       const ground = JSON.parse(files["map.json"].toString("utf8"));
-      const duel = (edit) => {
+      const duel = (edit, rules) => {
         const map = structuredClone(ground);
         const nexus = map.structures.find((place) => place.id === "aniol-nexus");
         map.starts = [{ ...map.starts[0], team: 1 }, { ...map.starts[1], team: 2 }];
         map.structures = [nexus, { ...nexus, py: nexus.py + 9000, team: 2 }];
         edit(map);
         const manifest = { ...JSON.parse(files["manifest.json"].toString("utf8")), players: map.starts.length };
-        return tried({ "map.json": Buffer.from(JSON.stringify(map)), "manifest.json": Buffer.from(JSON.stringify(manifest)) });
+        return tried({ "map.json": Buffer.from(JSON.stringify(map)), "manifest.json": Buffer.from(JSON.stringify(manifest)), "logic.json": Buffer.from(JSON.stringify({ ...logic, ...rules })) });
       };
       assert.equal(await duel(() => {}), "");
       assert.equal(await duel((map) => { map.structures = []; }), "");
@@ -233,6 +233,19 @@ describe("schema 2 pack validator", () => {
       assert.match(await overseen((map) => { map.fields = []; }), /map.fields/);
       assert.match(await overseen(null, (rules) => { rules.scriptApi = 2; }), /wersji 3/);
       assert.match(await overseen(null, (rules) => { delete rules.overseer; }), /tylko w grze bez bohaterów/);
+      // The rules of one lane and the panel at the top came with version 4.
+      const lane = (rules, edit) => duel((map) => (edit || (() => {}))(map), { scriptApi: 4, panel: "score", laneRules: true, ...rules });
+      assert.equal(await lane({}), "");
+      assert.match(await lane({ panel: "zegar" }), /logic.panel/);
+      assert.match(await lane({ laneRules: "tak" }), /true albo false/);
+      assert.match(await lane({ scriptApi: 3 }), /wersji 4/);
+      assert.match(await lane({}, (map) => { map.roads = []; }), /dwóch drużyn z bohaterami i drogi/);
+      assert.match(await lane({}, (map) => { map.starts.pop(); }), /dwóch drużyn z bohaterami i drogi/);
+      const catalog = JSON.parse(files["catalog.json"].toString("utf8"));
+      catalog.units = catalog.units.filter((unit) => !["seraphine", "ignar"].includes(unit.id));
+      const two = (id) => tried({ "catalog.json": Buffer.from(JSON.stringify(catalog)), "map.json": Buffer.from(JSON.stringify({ ...ground, id })) });
+      assert.match(await two("gra-proba"), /wymaga bohatera seraphine/);
+      assert.doesNotMatch(await two("moba"), /wymaga bohatera/);
       const siege = validator.readFolder(path.join(__dirname, "..", "official-maps", "siege"));
       const smuggled = await validator.validatePack(Object.assign({}, siege, { "script.luau": Buffer.from("x") }), { checkHash: false });
       assert.match(smuggled.errors.join("; "), /niedozwolony plik/);
