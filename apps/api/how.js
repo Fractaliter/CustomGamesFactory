@@ -40,7 +40,7 @@ async function askHow(ddb, table, sub, id, injected) {
   const deps = injected || agentDeps();
   if (!deps) fail(503, "Agent jest jeszcze wyłączony.");
   const map = await officialMap(ddb, table, id);
-  if (!(await getItem(ddb, table, sub, KEY_SK))) fail(400, "Najpierw podaj swój klucz API na stronie Moje mapy.");
+  if (!(await getItem(ddb, table, sub, KEY_SK))) fail(400, "Najpierw podaj swój klucz Claude w zakładce Konto.");
   const now = Date.now();
   const before = await getItem(ddb, table, sub, howSk(id));
   const item = { pk: owner(sub), sk: howSk(id), id, hash: map.hash, model: MODELS[0], status: "working", step: ((before && before.step) || 0) + 1, updatedAt: now };

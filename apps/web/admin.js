@@ -1,16 +1,24 @@
 (function () {
   const AUTH = window.CGF_AUTH || {};
   const API = ((AUTH.apiBase) || "/api").replace(/\/+$/, "");
+  // A group and its pages. The number of things that wait comes with the overview.
   const MENU = [
-    ["overview", "Przegląd"],
-    ["users", "Użytkownicy"],
-    ["maps", "Mapy"],
-    ["models", "Modele"],
-    ["credits", "Kredyty"],
-    ["rooms", "Pokoje"],
-    ["keys", "Klucze"],
-    ["audit", "Dziennik"],
+    ["", [["overview", "Przegląd"]]],
+    ["Gracze", [["users", "Konta"], ["rooms", "Pokoje"]]],
+    ["Treści", [["maps", "Oficjalne mapy"], ["how", "Instrukcje „Jak grać”"], ["models", "Modele 3D"]]],
+    ["Pieniądze", [["payments", "Wpłaty i pakiety"], ["credits", "Kredyty graczy"]]],
+    ["System", [["keys", "Klucze i usługi"], ["audit", "Dziennik"]]],
   ];
+  const VIEWS = MENU.flatMap(([, items]) => items.map(([id]) => id));
+  const ACTIONS = {
+    "user.block": "Blokada konta", "user.unblock": "Odblokowanie konta", "user.group.add": "Dodanie do grupy", "user.group.remove": "Zdjęcie z grupy", "user.mfa": "Wymuszenie MFA",
+    "map.publish": "Mapa na półkę", "map.unpublish": "Mapa z półki", "map.how.write": "Instrukcja od agenta", "map.how.save": "Zapis instrukcji",
+    "room.close": "Zamknięcie pokoju", "key.replace": "Zmiana klucza", "key.test": "Próba usługi",
+    "credits.settings": "Ustawienia modeli", "credits.grant": "Zmiana kredytów", "payments.settings": "Ustawienia sprzedaży",
+  };
+  const PAY_STATUS = { open: "Nieopłacona", paid: "Opłacona", refunded: "Zwrócona", check: "Niezgodna kwota" };
+  const ACCESS = [["off", "Wyłączone"], ["admin", "Tylko admin, do testów"], ["all", "Wszyscy gracze"]];
+  const zloty = (amount) => (amount / 100).toLocaleString("pl-PL", { minimumFractionDigits: 2 }) + " zł";
 
   function token() {
     const user = window.CGFApp && window.CGFApp.currentUser && window.CGFApp.currentUser();
@@ -96,7 +104,7 @@
 
   window.CGFAdmin = {
     render(root) {
-      document.body.classList.add("admin-mode");
+      document.body.classList.add("admin-mode", "studio-mode");
       document.body.classList.remove("bnet-mode");
       root.innerHTML = "";
       const user = window.CGFApp && window.CGFApp.currentUser && window.CGFApp.currentUser();
@@ -112,28 +120,39 @@
         return;
       }
 
-      const shell = el("div", "admin-shell");
-      const nav = el("nav", "admin-nav");
-      const main = el("section", "admin-main");
+      const shell = el("div", "side-shell");
+      const nav = el("nav", "side-nav");
+      nav.setAttribute("aria-label", "Panel admina");
+      const main = el("section", "side-main admin-main");
       // The menu comes with the first answer of the server, so other players do not see what the panel has.
       shell.append(main);
       root.append(shell);
 
-      let view = MENU.some(([id]) => "#" + id === window.location.hash) ? window.location.hash.slice(1) : "overview";
+      const viewNow = () => (VIEWS.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : "overview");
+      let view = viewNow();
+      let visit = 0;
       let screen = null;
-      MENU.forEach(([id, label]) => {
-        const item = button(label, () => {
-          view = id;
-          paintNav();
-          load();
+      const links = new Map();
+      MENU.forEach(([group, items]) => {
+        if (group) nav.append(el("span", "side-group", group));
+        items.forEach(([id, label]) => {
+          const item = el("a", "", label);
+          item.href = "#" + id;
+          links.set(id, item);
+          nav.append(item);
         });
-        item.dataset.view = id;
-        nav.append(item);
+      });
+      // A link in the menu, in the overview and the Back button of the browser all work the same way.
+      window.addEventListener("hashchange", () => {
+        view = viewNow();
+        load();
       });
 
       function paintNav() {
-        Array.from(nav.children).forEach((item) => {
-          item.classList.toggle("active", item.dataset.view === view);
+        links.forEach((item, id) => {
+          item.classList.toggle("is-here", id === view);
+          if (id === view) item.setAttribute("aria-current", "page");
+          else item.removeAttribute("aria-current");
         });
       }
 
@@ -234,34 +253,40 @@
         leave();
         paintNav();
         notice("Wczytuję…");
+        visit += 1;
+        const here = visit;
+        // A slow answer must not cover the page the admin has opened in the meantime.
+        const ask = async (...paths) => {
+          const answers = await Promise.all(paths.map((path) => api(path)));
+          return here === visit ? answers : null;
+        };
         try {
+          let got = null;
           if (view === "overview") {
-            const data = await api("/admin/overview");
-            renderOverview(data.overview);
+            if ((got = await ask("/admin/overview"))) renderOverview(got[0].overview);
           } else if (view === "users") {
-            const data = await api("/admin/users");
-            renderUsers(data.users || []);
+            if ((got = await ask("/admin/users"))) renderUsers(got[0].users || []);
           } else if (view === "maps") {
-            const data = await api("/admin/maps");
-            renderMaps(data.maps || []);
+            if ((got = await ask("/admin/maps"))) renderMaps(got[0].maps || []);
+          } else if (view === "how") {
+            if ((got = await ask("/admin/maps"))) {
+              main.innerHTML = "";
+              screen = renderHow((got[0].maps || []).filter((map) => map.listed));
+            }
           } else if (view === "models") {
-            const data = await api("/admin/models");
-            renderModels(data);
+            if ((got = await ask("/admin/models"))) renderModels(got[0]);
           } else if (view === "credits") {
-            const [data, list] = await Promise.all([api("/admin/credits"), api("/admin/users")]);
-            renderCredits(data.settings, list.users || []);
+            if ((got = await ask("/admin/credits", "/admin/users"))) renderCredits(got[0].settings, got[1].users || []);
+          } else if (view === "payments") {
+            if ((got = await ask("/admin/payments", "/admin/users"))) renderPayments(got[0], got[1].users || []);
           } else if (view === "rooms") {
-            const data = await api("/admin/rooms");
-            renderRooms(data.rooms || []);
+            if ((got = await ask("/admin/rooms"))) renderRooms(got[0].rooms || []);
           } else if (view === "keys") {
-            const data = await api("/admin/keys");
-            renderKeys(data.keys || {});
-          } else {
-            const data = await api("/admin/audit");
-            renderAudit(data.audit || []);
-          }
+            if ((got = await ask("/admin/keys"))) renderKeys(got[0].keys || {});
+          } else if ((got = await ask("/admin/audit"))) renderAudit(got[0].audit || []);
           showNav();
         } catch (error) {
+          if (here !== visit) return;
           if (error.mfaRequired || /MFA/i.test(error.message)) {
             setupMfa();
             return;
@@ -274,67 +299,191 @@
       function renderOverview(overview) {
         main.innerHTML = "";
         main.append(el("h1", "", "Przegląd"));
-        const grid = el("div", "admin-cards");
+        const todo = overview.todo || [];
+        const wait = window.CGFStudio.block("Do zrobienia");
+        if (!todo.length) wait.append(el("p", "side-note is-good", "Wszystko działa, nic nie czeka."));
+        todo.forEach((item) => {
+          const row = el("a", item.bad ? "todo is-bad" : "todo", item.text);
+          row.href = "#" + item.view;
+          wait.append(row);
+        });
+
+        const money = overview.money || { access: "off", count: 0, amount: 0 };
+        const on = { off: "wyłączone", admin: "tylko admin", all: "dla wszystkich" };
+        const grid = el("div", "stats");
         [
-          ["Użytkownicy", overview.users],
-          ["Mapy na półce", overview.listedMaps + " / " + overview.maps],
-          ["Pokoje", overview.rooms],
-          ["Klucz Tripo", overview.keys.tripo.set ? "ustawiony" : "brak"],
-          ["Klucz agentów", overview.keys["ai-agent"].set ? "ustawiony" : "brak"],
-        ].forEach(([label, value]) => {
-          const card = el("div", "admin-card");
-          card.append(el("span", "muted", label), el("strong", "", String(value)));
+          ["users", "Konta", overview.users, ""],
+          ["rooms", "Otwarte pokoje", overview.rooms, ""],
+          ["maps", "Mapy na półce", overview.listedMaps, "z " + overview.maps],
+          ["payments", "Wpłaty, 30 dni", zloty(money.amount), "Sprzedaż: " + on[money.access] + (money.mode === "test" ? ", klucz testowy" : "")],
+          ["models", "Modele dla graczy", on[overview.models] || "—", ""],
+        ].forEach(([target, label, value, note]) => {
+          const card = el("a", "stat");
+          card.href = "#" + target;
+          card.append(el("span", "muted", label), el("strong", "big-number", String(value)));
+          if (note) card.append(el("span", "muted", note));
           grid.append(card);
         });
-        main.append(grid);
+
+        const last = window.CGFStudio.block("Ostatnie zmiany");
+        const all = el("a", "", "Cały dziennik");
+        all.href = "#audit";
+        last.querySelector(".side-head").append(all);
+        last.append(auditTable(overview.recent || []));
+        const stack = el("div", "side-stack");
+        stack.append(wait, grid, last);
+        main.append(stack);
+      }
+
+      // Rows with a field above them that leaves only the matching ones.
+      function searchable(label, heads, rows) {
+        const box = el("div", "side-stack");
+        const search = document.createElement("input");
+        search.type = "search";
+        search.placeholder = label;
+        search.setAttribute("aria-label", label);
+        const body = document.createElement("tbody");
+        rows.forEach((row) => body.append(row));
+        search.addEventListener("input", () => {
+          const wanted = search.value.trim().toLocaleLowerCase("pl");
+          rows.forEach((row) => { row.hidden = !row.textContent.toLocaleLowerCase("pl").includes(wanted); });
+        });
+        box.append(search, tableOf(heads, body));
+        return box;
+      }
+
+      function tableOf(heads, body) {
+        const table = el("table", "admin-table");
+        const head = document.createElement("thead");
+        const row = document.createElement("tr");
+        heads.forEach((text) => row.append(el("th", "", text)));
+        head.append(row);
+        table.append(head, body);
+        const scroll = el("div", "my-maps-scroll");
+        scroll.append(table);
+        return scroll;
       }
 
       function renderUsers(users) {
         main.innerHTML = "";
-        main.append(el("h1", "", "Użytkownicy"));
+        main.append(el("h1", "", "Konta"));
         const me = window.CGFApp.currentUser().sub;
-        const table = el("table", "admin-table");
-        table.innerHTML = "<thead><tr><th>E-mail</th><th>Stan</th><th>MFA</th><th>Grupy</th><th></th></tr></thead>";
-        const body = document.createElement("tbody");
-        users.forEach((user) => {
+        const problem = el("p", "error", "");
+        problem.setAttribute("role", "alert");
+        const act = async (user, action, body) => {
+          problem.textContent = "";
+          try {
+            await api("/admin/users/" + encodeURIComponent(user.username) + action, { method: "POST", body: body || {} });
+            load();
+          } catch (error) {
+            problem.textContent = error.message;
+          }
+        };
+        const rows = users.map((user) => {
           const row = document.createElement("tr");
           row.append(
             cell(user.email || user.username),
-            cell(user.enabled ? user.status : "zablokowany"),
+            cell(!user.enabled ? "Zablokowane" : user.status === "CONFIRMED" ? "Aktywne" : user.status === "UNCONFIRMED" ? "Bez potwierdzenia e-maila" : user.status),
             cell(user.mfa ? "tak" : "nie"),
             cell((user.groups || []).join(", ") || "—"),
           );
           const actions = document.createElement("td");
-          actions.append(button(user.enabled ? "Zablokuj" : "Odblokuj", async () => {
-            await api("/admin/users/" + encodeURIComponent(user.username) + (user.enabled ? "/block" : "/unblock"), { method: "POST", body: {} });
-            load();
+          if (user.username !== me) actions.append(button(user.enabled ? "Zablokuj" : "Odblokuj", () => {
+            if (!user.enabled || window.confirm("Zablokować konto " + (user.email || user.username) + "? Gracz zostanie wylogowany.")) act(user, user.enabled ? "/block" : "/unblock");
           }));
           // The API does not let anybody give this group, so there is only the way back.
-          if (user.groups.includes("admin") && user.username !== me) actions.append(button("Zdejmij admin", async () => {
-            await api("/admin/users/" + encodeURIComponent(user.username) + "/group", { method: "POST", body: { group: "admin", enabled: false } });
-            load();
-          }));
-          actions.append(button("Wymuś MFA", async () => {
-            await api("/admin/users/" + encodeURIComponent(user.username) + "/mfa", { method: "POST", body: {} });
-            load();
-          }));
+          if (user.groups.includes("admin") && user.username !== me) actions.append(button("Zdejmij admin", () => act(user, "/group", { group: "admin", enabled: false })));
+          if (!user.mfa) actions.append(button("Wymuś MFA", () => act(user, "/mfa")));
           row.append(actions);
-          body.append(row);
+          return row;
         });
-        table.append(body);
-        main.append(table);
+        main.append(problem, searchable("Szukaj konta", ["E-mail", "Stan", "MFA", "Grupy", ""], rows));
+      }
+
+      function renderPayments(data, users) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Wpłaty i pakiety"));
+        const names = new Map(users.map((user) => [user.username, user.email || user.username]));
+        const problem = el("p", "error", "");
+        problem.setAttribute("role", "alert");
+        const stack = el("div", "side-stack");
+
+        const sale = window.CGFStudio.block("Sprzedaż kredytów");
+        if (!data.ready) {
+          const note = el("p", "side-note", "Stripe nie jest podłączony. ");
+          const go = el("a", "", "Wpisz klucze");
+          go.href = "#keys";
+          note.append(go);
+          sale.append(note);
+        } else if (data.mode === "test") sale.append(el("p", "side-note", "Klucz jest testowy. Zakup zobaczysz tylko Ty, a karta 4242 4242 4242 4242 nic nie kosztuje."));
+        const access = select("Kto może kupować", ACCESS, data.settings.access);
+        const list = el("div", "pack-rows");
+        const addRow = (item) => {
+          const row = el("div", "pack-row");
+          const credits = document.createElement("input");
+          credits.type = "number";
+          credits.min = 1;
+          credits.value = item.credits;
+          const price = document.createElement("input");
+          price.inputMode = "decimal";
+          price.value = item.price ? (item.price / 100).toFixed(2).replace(".", ",") : "";
+          const each = el("span", "muted", "");
+          const read = () => ({ credits: Number(credits.value), price: Math.round(Number(price.value.replace(",", ".")) * 100) });
+          const count = () => {
+            const { credits: amount, price: cost } = read();
+            each.textContent = amount > 0 && cost > 0 ? "100 kredytów za " + zloty(Math.round(cost / amount * 100)) : "";
+          };
+          credits.addEventListener("input", count);
+          price.addEventListener("input", count);
+          count();
+          row.read = read;
+          row.append(field("Kredyty", credits), field("Cena w zł", price), each, button("Usuń", () => row.remove()));
+          list.append(row);
+        };
+        data.settings.packages.forEach(addRow);
+        const saved = el("span", "muted", "");
+        const row = el("div", "admin-key");
+        row.append(button("Dodaj pakiet", () => addRow({ credits: 500, price: 0 })), button("Zapisz", async () => {
+          problem.textContent = saved.textContent = "";
+          if (access.value() === "all" && !window.confirm("Kredyty kupią wszyscy gracze, za prawdziwe pieniądze. Włączyć?")) return;
+          try {
+            await api("/admin/payments", { method: "POST", body: { access: access.value(), packages: Array.from(list.children, (item) => item.read()) } });
+            saved.textContent = "Zapisano";
+          } catch (error) {
+            problem.textContent = error.message;
+          }
+        }, true), saved);
+        sale.append(access, list, row, problem);
+
+        const past = window.CGFStudio.block("Wpłaty");
+        if (!data.payments.length) past.append(el("p", "muted", "Nie ma jeszcze żadnej wpłaty."));
+        else past.append(searchable("Szukaj wpłaty", ["Czas", "Konto", "Kredyty", "Kwota", "Stan"], data.payments.map((item) => {
+          const line = document.createElement("tr");
+          line.append(
+            cell(new Date(item.paidAt || item.createdAt).toLocaleString("pl-PL")),
+            cell(names.get(item.sub) || "konto usunięte"),
+            cell(String(item.credits)),
+            cell(zloty(item.amount) + (item.returned ? ", oddano " + zloty(item.returned) : "")),
+            cell(PAY_STATUS[item.status] + (item.live ? "" : " (test)") + (item.disputed ? ", reklamacja w banku" : "")),
+          );
+          if (item.disputed || item.status === "check") line.className = "is-bad";
+          return line;
+        })));
+        past.append(el("p", "muted", "Pieniądze oddajesz w panelu Stripe. Kredyty znikną wtedy z konta gracza same."));
+        stack.append(sale, past);
+        main.append(stack);
       }
 
       function renderMaps(maps) {
         main.innerHTML = "";
-        main.append(el("h1", "", "Półka oficjalna"));
-        main.append(el("p", "muted", "Zdjęcie z półki nie kasuje paczki pod hashem."));
+        main.append(el("h1", "", "Oficjalne mapy"));
+        main.append(el("p", "muted", "Zdjęta mapa znika graczom, ale jej pliki zostają i można ją przywrócić."));
         const table = el("table", "admin-table");
-        table.innerHTML = "<thead><tr><th>Mapa</th><th>Gracze</th><th>Półka</th><th>Hash</th><th></th></tr></thead>";
+        table.innerHTML = "<thead><tr><th>Mapa</th><th>Gracze</th><th>Półka</th><th>Instrukcja</th><th>Wersja</th><th></th></tr></thead>";
         const body = document.createElement("tbody");
         maps.forEach((map) => {
           const row = document.createElement("tr");
-          row.append(cell(map.name), cell(String(map.players)), cell(map.listed ? "widoczna" : "zdjęta"), cell(map.hash));
+          row.append(cell(map.name), cell(String(map.players)), cell(map.listed ? "widoczna" : "zdjęta"), cell(!map.how.text ? "brak" : map.how.old ? "starsza niż mapa" : "jest"), cell(map.hash.slice(0, 8)));
           const actions = document.createElement("td");
           actions.append(button(map.listed ? "Zdejmij" : "Przywróć", async () => {
             await api("/admin/maps/" + encodeURIComponent(map.id) + (map.listed ? "/unpublish" : "/publish"), { method: "POST", body: {} });
@@ -345,7 +494,6 @@
         });
         table.append(body);
         main.append(table);
-        screen = renderHow(maps.filter((map) => map.listed));
       }
 
       // The agent writes on the admin's key, and players see a text only after the admin has saved it.
@@ -359,7 +507,7 @@
         problem.setAttribute("role", "alert");
         const all = button("", async () => {
           const missing = maps.filter((map) => blocks.get(map.id).missing());
-          if (!window.confirm("Agent napisze instrukcje: " + missing.length + ". Zapłaci twój klucz API z Moich map, razem około " + (missing.length * HOW_USD).toFixed(2).replace(".", ",") + " USD.")) return;
+          if (!window.confirm("Agent napisze instrukcje: " + missing.length + ". Zapłaci twój klucz Claude z zakładki Konto, razem około " + (missing.length * HOW_USD).toFixed(2).replace(".", ",") + " USD.")) return;
           all.disabled = true;
           for (const map of missing) if (!(await act(map, { write: true }))) return;
         }, true);
@@ -389,7 +537,7 @@
           });
           const row = el("div", "admin-how-row");
           row.append(save, write);
-          part.append(el("h3", "", map.name), state, text, row);
+          part.append(el("h2", "", map.name), state, text, row);
           let how = map.how;
           let drawn = "";
           const checkSave = () => { save.disabled = how.status === "working" || !text.value.trim() || (text.value === how.text && !how.old); };
@@ -436,7 +584,7 @@
           }
         }
 
-        main.append(el("h2", "", "Jak grać"), el("p", "muted", "Krótka instrukcja, którą gracz widzi na stronie mapy i w grze. Pisze ją agent na twoim kluczu z Moich map, a gracze zobaczą ją dopiero po zapisaniu."), all, problem);
+        main.append(el("h1", "", "Instrukcje „Jak grać”"), el("p", "muted", "Krótka instrukcja, którą gracz widzi na stronie mapy i w grze. Pisze ją agent na twoim kluczu Claude z zakładki Konto, a gracze zobaczą ją dopiero po zapisaniu."), all, problem);
         maps.forEach((map) => {
           blocks.set(map.id, block(map));
           main.append(blocks.get(map.id).part);
@@ -454,7 +602,7 @@
 
       function renderCredits(settings, users) {
         main.innerHTML = "";
-        main.append(el("h1", "", "Kredyty"));
+        main.append(el("h1", "", "Kredyty graczy"));
         const problem = el("p", "error", "");
         const act = async (work) => {
           problem.textContent = "";
@@ -466,7 +614,7 @@
         };
 
         main.append(el("h2", "", "Generowanie dla graczy"));
-        const access = select("Kto może generować", [["off", "Wyłączone"], ["admin", "Tylko admin, do testów"], ["all", "Wszyscy gracze"]], settings.access);
+        const access = select("Kto może generować", ACCESS, settings.access);
         const price = document.createElement("input");
         price.type = "number";
         price.min = 1;
@@ -482,7 +630,7 @@
         main.append(settingsRow);
 
         main.append(el("h2", "", "Kredyty gracza"));
-        main.append(el("p", "muted", "Kredyty testowe, bez płatności. Liczba z minusem odejmuje."));
+        main.append(el("p", "muted", "Dopisujesz je bez wpłaty. Liczba z minusem odejmuje."));
         const who = select("Konto", users.map((user) => [user.username, user.email || user.username]), "");
         const amount = document.createElement("input");
         amount.type = "number";
@@ -556,28 +704,57 @@
 
       function renderKeys(keys) {
         main.innerHTML = "";
-        main.append(el("h1", "", "Klucze"));
-        main.append(el("p", "muted", "Zapis idzie do Secrets Manager. Przeglądarka nie dostaje zapisanej wartości."));
-        [["tripo", "Tripo"], ["ai-agent", "Agenci AI"]].forEach(([id, label]) => {
-          const row = el("div", "admin-key");
-          const state = keys[id] && keys[id].set ? "ustawiony" : "brak";
-          row.append(el("strong", "", label), el("span", "muted", state));
+        main.append(el("h1", "", "Klucze i usługi"));
+        main.append(el("p", "muted", "Zapisanego klucza nikt już nie odczyta na stronie, można go tylko zastąpić."));
+        const problem = el("p", "error", "");
+        problem.setAttribute("role", "alert");
+        const keyRow = (box, id, label, hint) => {
+          const row = el("div", "key-row");
+          const set = Boolean(keys[id] && keys[id].set);
           const input = document.createElement("input");
           input.type = "password";
-          input.placeholder = "Nowy klucz";
+          input.placeholder = hint;
           input.autocomplete = "off";
-          row.append(input, button("Zapisz", async () => {
-            await api("/admin/keys", { method: "POST", body: { name: id, value: input.value } });
+          input.setAttribute("aria-label", label);
+          row.append(el("strong", "", label), el("span", set ? "key-state is-set" : "key-state", set ? "ustawiony" : "brak"), input, button("Zapisz", async () => {
+            problem.textContent = "";
+            const value = input.value;
             input.value = "";
-            load();
+            try {
+              await api("/admin/keys", { method: "POST", body: { name: id, value } });
+              load();
+            } catch (error) {
+              problem.textContent = label + ": " + error.message;
+              problem.scrollIntoView({ block: "center" });
+            }
           }, true));
-          main.append(row);
-        });
-        renderSentry(keys.sentry || {});
+          box.append(row);
+        };
+        const stripe = window.CGFStudio.block("Stripe, płatności za kredyty");
+        const address = window.location.origin + "/api/stripe/webhook";
+        const steps = el("ol", "key-steps");
+        steps.append(
+          el("li", "", "W Stripe otwórz konto fabryki i na początek zostań w trybie testowym."),
+          el("li", "", "Skopiuj tajny klucz (sk_test_…) do pierwszego pola."),
+          el("li", "", "Dodaj webhook z adresem " + address + " i zdarzeniami: checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded, charge.dispute.created, charge.dispute.closed."),
+          el("li", "", "Skopiuj jego sekret (whsec_…) do drugiego pola. Potem włącz sprzedaż w zakładce Wpłaty i pakiety."),
+        );
+        stripe.append(steps);
+        keyRow(stripe, "stripe", "Tajny klucz", "sk_test_… albo sk_live_…");
+        keyRow(stripe, "stripe-webhook", "Sekret webhooka", "whsec_…");
+        const others = window.CGFStudio.block("Sztuczna inteligencja");
+        keyRow(others, "tripo", "Tripo, modele 3D", "Nowy klucz");
+        keyRow(others, "ai-agent", "Agenci AI", "Nowy klucz");
+        others.append(el("p", "muted", "Edytor map używa osobnego klucza Claude, który każdy wpisuje na swoim koncie."));
+        const errors = window.CGFStudio.block("Błędy");
+        const stack = el("div", "side-stack");
+        stack.append(problem, stripe, others, errors);
+        main.append(stack);
+        renderSentry(errors, keys.sentry || {});
       }
 
       // The address of Sentry is not a secret, it only lets errors in. It needs no new client.
-      function renderSentry(state) {
+      function renderSentry(box, state) {
         const said = el("p", "muted", "Do Sentry trafia treść błędu, miejsce w kodzie, wersja i rodzaj urządzenia. Bez adresów e-mail, nazw graczy, czatu i adresów IP.");
         const save = async (body, done) => {
           try {
@@ -608,27 +785,24 @@
           link.rel = "noopener";
           row.append(link);
         }
-        main.append(row, said);
+        box.append(row, said);
       }
 
       function renderAudit(rows) {
         main.innerHTML = "";
         main.append(el("h1", "", "Dziennik"));
-        if (!rows.length) {
-          main.append(el("p", "muted", "Nie ma jeszcze wpisów."));
-          return;
-        }
-        const table = el("table", "admin-table");
-        table.innerHTML = "<thead><tr><th>Czas</th><th>Akcja</th><th>Cel</th><th>Kto</th></tr></thead>";
+        main.append(auditTable(rows));
+      }
+
+      function auditTable(rows) {
+        if (!rows.length) return el("p", "muted", "Nie ma jeszcze wpisów.");
         const body = document.createElement("tbody");
         rows.forEach((item) => {
           const row = document.createElement("tr");
-          const when = item.at ? new Date(item.at).toLocaleString("pl-PL") : "";
-          row.append(cell(when), cell(item.action), cell(item.target), cell(item.actorSub));
+          row.append(cell(item.at ? new Date(item.at).toLocaleString("pl-PL") : ""), cell(ACTIONS[item.action] || item.action), cell(item.target));
           body.append(row);
         });
-        table.append(body);
-        main.append(table);
+        return tableOf(["Czas", "Zmiana", "Czego dotyczy"], body);
       }
 
       function cell(text) {

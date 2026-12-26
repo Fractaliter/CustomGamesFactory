@@ -501,4 +501,5 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, author, inje
   return reply(400, { error: "Nieznana ścieżka." });
 }
 
-module.exports = { KEY_SK, LOCK_SK, MODELS, PACKS_URL, STEP_MS, agentDeps, deletePrefix, draftPrefix, getItem, handleMyMaps, howSk, mapSk, markPlayed, ownItems, owner, releaseMyMaps };
+module.exports = {
+  groupsOf, KEY_SK, LOCK_SK, MODELS, PACKS_URL, STEP_MS, agentDeps, deletePrefix, draftPrefix, getItem, handleMyMaps, howSk, mapSk, markPlayed, ownItems, owner, releaseMyMaps };

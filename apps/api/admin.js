@@ -27,6 +27,7 @@ const { isInactiveMapId } = require("./maps");
 const { handleAdminModels } = require("./models");
 const { adminHow, askHow, readDrafts, saveHow } = require("./how");
 const { saveSentry, sentryStatus, testSentry } = require("./errors");
+const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, savePaySettings } = require("./payments");
 const { grant, readCredits, readSettings, saveSettings } = require("./credits");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
@@ -34,6 +35,7 @@ const TABLE = process.env.TABLE_NAME;
 const KEYS = {
   tripo: "customgamesfactory/tripo",
   "ai-agent": "customgamesfactory/ai-agent",
+  ...STRIPE_SECRETS,
 };
 
 const cognito = new CognitoIdentityProviderClient({});
@@ -210,7 +212,8 @@ async function secretSet(name) {
     await secrets.send(new DescribeSecretCommand({ SecretId: KEYS[name] }));
     return true;
   } catch (error) {
-    if (error.name === "ResourceNotFoundException") return false;
+    // Until provision-payments.py runs, the site may not even ask about the Stripe keys.
+    if (error.name === "ResourceNotFoundException" || error.name === "AccessDeniedException") return false;
     throw error;
   }
 }
@@ -219,6 +222,8 @@ async function keyStatus(ddb) {
   return {
     tripo: { set: await secretSet("tripo") },
     "ai-agent": { set: await secretSet("ai-agent") },
+    stripe: { set: await secretSet("stripe") },
+    "stripe-webhook": { set: await secretSet("stripe-webhook") },
     sentry: await sentryStatus(ddb, TABLE),
   };
 }
@@ -228,6 +233,10 @@ async function writeKey(name, value) {
   const secret = String(value || "").trim();
   if (secret.length < 8) fail(400, "Klucz jest za krótki.");
   if (secret.length > 4096) fail(400, "Klucz jest za długi.");
+  if (STRIPE_SECRETS[name]) {
+    checkStripeKey(name, secret);
+    forgetKeys();
+  }
   try {
     await secrets.send(new PutSecretValueCommand({
       SecretId: KEYS[name],
@@ -325,13 +334,42 @@ async function closeRoom(ddb, id) {
   }));
 }
 
+const MONTH_MS = 30 * 86400 * 1000;
+
+function moneyOf({ settings, payments, mode }) {
+  const paid = payments.filter((item) => item.paidAt && item.live && item.paidAt > Date.now() - MONTH_MS);
+  return { access: settings.access, mode, count: paid.length, amount: paid.reduce((sum, item) => sum + item.amount - item.returned, 0) };
+}
+
+// What waits for the admin. `view` is the page of the panel where it is done.
+function todoOf({ users, maps, keys, pay, models }) {
+  const todo = [];
+  const disputed = pay.payments.filter((item) => item.disputed).length;
+  const odd = pay.payments.filter((item) => item.status === "check").length;
+  if (disputed) todo.push({ view: "payments", bad: true, text: "Reklamacje wpłat w banku: " + disputed + ". Odpowiedz na nie w Stripe." });
+  if (odd) todo.push({ view: "payments", bad: true, text: "Wpłaty z niezgodną kwotą: " + odd + ". Kredyty nie zostały dodane." });
+  if (models.access !== "off" && !keys.tripo.set) todo.push({ view: "keys", bad: true, text: "Generowanie modeli jest włączone, ale nie ma klucza Tripo." });
+  if (pay.settings.access !== "off" && !pay.ready) todo.push({ view: "keys", bad: true, text: "Sprzedaż kredytów jest włączona, ale brakuje klucza Stripe." });
+  if (pay.settings.access === "all" && pay.mode === "test") todo.push({ view: "payments", bad: true, text: "Klucz Stripe jest testowy, więc gracze nie kupią kredytów." });
+  const noHow = maps.filter((map) => map.listed && !map.how.text).length;
+  const oldHow = maps.filter((map) => map.listed && map.how.text && map.how.old).length;
+  if (noHow) todo.push({ view: "how", text: "Mapy bez instrukcji „Jak grać”: " + noHow + "." });
+  if (oldHow) todo.push({ view: "how", text: "Instrukcje starsze niż mapa: " + oldHow + "." });
+  if (!keys.stripe.set || !keys["stripe-webhook"].set) todo.push({ view: "keys", text: "Stripe nie jest jeszcze podłączony." });
+  if (!keys.sentry.set) todo.push({ view: "keys", text: "Zbieranie błędów (Sentry) jest wyłączone." });
+  if (users.some((user) => user.groups.includes("admin") && !user.mfa)) todo.push({ view: "users", bad: true, text: "Konto z grupy admin nie ma MFA." });
+  return todo;
+}
+
 async function overview(ddb) {
-  const [users, maps, rooms, keys, audit] = await Promise.all([
+  const [users, maps, rooms, keys, audit, pay, models] = await Promise.all([
     listUsers(),
     listAdminMaps(ddb),
     listAdminRooms(ddb),
     keyStatus(ddb),
     listAudit(ddb),
+    readPayments(ddb, TABLE),
+    readSettings(ddb, TABLE),
   ]);
   return {
     users: users.length,
@@ -339,6 +377,9 @@ async function overview(ddb) {
     listedMaps: maps.filter((item) => item.listed).length,
     rooms: rooms.length,
     keys,
+    money: moneyOf(pay),
+    models: models.access,
+    todo: todoOf({ users, maps, keys, pay, models }),
     recent: audit.slice(0, 8),
   };
 }
@@ -381,6 +422,13 @@ async function handleAdmin(event, ddb, claims, body, reply) {
   }
   if (path === "/api/admin/credits" || path.startsWith("/api/admin/credits/")) {
     return reply(200, await handleAdminCredits(method, path, ddb, TABLE, body, actor.sub, subOf, (action, target) => writeAudit(ddb, actor, action, target)));
+  }
+  if (path === "/api/admin/payments") {
+    if (method === "POST") {
+      const saved = await savePaySettings(ddb, TABLE, body);
+      await writeAudit(ddb, actor, "payments.settings", saved.access + " " + saved.packages.map((item) => item.id).join(" "));
+    }
+    return reply(200, await readPayments(ddb, TABLE));
   }
   if (method === "GET" && path === "/api/admin/overview") {
     return reply(200, { overview: await overview(ddb) });
@@ -465,4 +513,4 @@ async function handleAdmin(event, ddb, claims, body, reply) {
   fail(400, "Nieznana ścieżka.");
 }
 
-module.exports = { handleAdmin, handleAdminCredits, setGroup };
+module.exports = { handleAdmin, handleAdminCredits, moneyOf, setGroup, todoOf };

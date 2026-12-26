@@ -3,12 +3,24 @@
   const DIFFICULTY = { easy: "Łatwa", medium: "Średnia", hard: "Trudna" };
   const MODEL = { "claude-opus-5-6": "Opus 5.6, dokładniejszy", "claude-sonnet-5-6": "Sonnet 5.6, tańszy" };
   const KIND = { td: "Tower Defense", script: "Gra z własnymi zasadami" };
+  // Where a new map begins. The agent reads `say`, the player sees the rest. Only "td" is open to everybody, the server checks it too.
+  const STARTS = [
+    { id: "td", name: "Tower Defense", text: "Nowe pole, wieże i fale. Najtańsza.", art: "tower-defense", kind: "td" },
+    { id: "own", name: "Od zera", text: "Własny teren i własne zasady.", art: "", kind: "script" },
+    { id: "rts", name: "RTS", text: "Bazy, kopalnie i wojsko.", art: "rts", kind: "script", say: "oficjalna gra RTS (rts)" },
+    { id: "moba", name: "MOBA", text: "Bohaterowie, drogi i nexusy.", art: "moba", kind: "script", say: "oficjalna gra MOBA (moba)" },
+    { id: "siege", name: "Oblężenie", text: "Wspólna obrona przed falami.", art: "siege", kind: "script", say: "oficjalna gra Oblężenie (siege)" },
+    { id: "tower-defense", name: "Tower Defense z zasadami", text: "Oficjalna gra z twoimi zmianami.", art: "tower-defense", kind: "script", say: "oficjalna gra Tower Defense (tower-defense)" },
+    { id: "two-camps", name: "Dwa obozy", text: "Budynki przyzywają wojsko.", art: "two-camps", kind: "script", say: "oficjalna gra Dwa obozy (two-camps)" },
+  ];
+  const SIZES = { "": "Niech agent wybierze", "1 na 1": "1 na 1", "2 na 2": "2 na 2", "3 na 3": "3 na 3", "4 na 4": "4 na 4", "wszyscy razem, do 4 graczy": "Razem, do 4 graczy" };
   const ROLE = {
     melee: "wręcz", ranged: "strzelec", boss: "wódz", tower: "wieża", wave: "potwór z fali", army: "wojsko", worker: "robotnik", start: "baza", supply: "zaopatrzenie",
     producer: "szkoli wojsko", production: "przyzywa wojsko", caster: "czarodziej", holy: "święty", air: "lata", siege: "oblężnik",
   };
   const EXAMPLE = {
     td: "Na przykład: bagno pełne pająków, dużo wody, na końcu wielka pajęcza królowa",
+    own: "Na przykład: wyspa z czterema mostami, na środku skarb, którego pilnuje golem",
     script: "Na przykład: moja wersja Legion TD, w której stawiamy strażników, a co trzy fale przychodzi wódz",
   };
   const STATUS = { working: "Agent pracuje", ready: "Szkic", error: "Zatrzymane" };
@@ -51,7 +63,8 @@
 
   function writing(placeholder, rows) {
     const node = document.createElement("textarea");
-    node.maxLength = 2000;
+    // The server takes 2000 with the starting point added below the text.
+    node.maxLength = 1800;
     node.rows = rows;
     node.placeholder = placeholder;
     node.required = true;
@@ -60,6 +73,7 @@
 
   const bill = (from) => window.CGFMapList.bill(from);
   const mapUrl = (id, rest) => "/my-maps/" + encodeURIComponent(id) + (rest || "");
+  const pageUrl = (id) => "/editor/" + encodeURIComponent(id);
   function state(map) {
     if (map.status !== "ready") return STATUS[map.status];
     if (map.asking) return "Agent czeka na twoją odpowiedź";
@@ -69,19 +83,9 @@
   }
   const title = (map) => map.name || map.description;
 
-  function renderGate(root) {
-    const panel = el("section", "panel");
-    panel.append(el("h1", "", "Moje mapy"), el("p", "", "Mapy robione z agentem są dostępne po zalogowaniu."));
-    const go = (path) => () => {
-      sessionStorage.setItem("cgf.afterAuth", window.location.pathname);
-      window.CGFApp.startAuth(path);
-    };
-    panel.append(button("Zaloguj", "primary", go("/oauth2/authorize")), button("Zarejestruj", "", go("/signup")));
-    root.append(panel);
-  }
-
   function keyPanel(key, changed) {
-    const panel = el("section", "plate my-maps-key");
+    const panel = el("section", "side-block my-maps-key");
+    panel.id = "klucz";
     const status = el("p", "error");
     status.setAttribute("role", "alert");
     const act = async (path, body) => {
@@ -95,9 +99,9 @@
         status.textContent = error.message;
       }
     };
-    panel.append(el("h2", "", "Klucz API Claude"));
+    panel.append(el("h2", "", "Klucz Claude dla agenta"));
     if (key.set) {
-      panel.append(el("p", "", "Klucz ustawiony, kończy się na " + key.last4 + "."));
+      panel.append(el("p", "", "Klucz jest zapisany i kończy się na " + key.last4 + ". Używa go edytor map i każda rozmowa z agentem."));
       panel.append(button("Usuń klucz", "", () => {
         if (window.confirm("Usunąć klucz? Mapy zostaną, ale agent nie będzie mógł pracować.")) act("/agent/key/delete", {});
       }), status);
@@ -130,64 +134,112 @@
   }
 
   function mapCard(map) {
-    const card = el("a", "resources-card");
-    card.href = mapUrl(map.id);
+    const card = el("a", "map-card is-" + map.status);
+    card.href = pageUrl(map.id);
     card.append(el("strong", "", title(map)));
     card.append(el("span", map.status === "error" ? "error" : "muted", state(map) + (map.version ? " · wersja " + map.version : "")));
     card.append(el("span", "muted", (map.kind === "script" ? KIND.script + " · " : "") + DIFFICULTY[map.difficulty] + (map.seconds ? " · " + bill(map) : "")));
     return card;
   }
 
-  async function renderList(root, user) {
-    const wrap = el("div", "my-maps");
-    wrap.append(el("h1", "", "Moje mapy"), el("p", "muted", "Wczytuję…"));
-    root.append(wrap);
-    const [{ key }, { maps }, shelf] = await Promise.all([
-      window.CGFApp.api("/agent/key"), window.CGFApp.api("/my-maps"), window.CGFMapList.loadPlayerMaps().catch(() => []),
-    ]);
+  function cards(maps) {
+    const grid = el("div", "map-cards");
+    maps.forEach((map) => grid.append(mapCard(map)));
+    return grid;
+  }
 
-    const form = el("form", "plate my-maps-new");
+  // `from` is the official game the player has chosen on its own page.
+  function composer(admin, key, from) {
+    const form = el("form", "side-block composer");
     const text = writing(EXAMPLE.td, 4);
     const difficulty = select(DIFFICULTY);
     difficulty.value = "medium";
     const model = select(MODEL);
-    const submit = button("Zrób mapę", "primary");
+    const size = select(SIZES);
+    const sizeField = field("map-size", "Gracze", size);
+    const submit = button("Zbuduj mapę", "primary");
     submit.type = "submit";
-    submit.disabled = !key.set;
     const status = el("p", "error");
     status.setAttribute("role", "alert");
-    form.append(el("h2", "", "Nowa mapa"), field("map-text", "Opisz mapę", text));
-    const choices = el("div", "my-maps-row");
-    const kind = select(KIND);
-    const price = el("p", "muted", "Gra z własnymi zasadami to więcej pracy niż mapa Tower Defense. Agent zatrzymuje się po 3 USD na jedną wiadomość i pyta, czy pracować dalej.");
-    price.hidden = true;
-    kind.addEventListener("change", () => {
-      text.placeholder = EXAMPLE[kind.value];
-      price.hidden = kind.value !== "script";
+    const price = el("p", "muted");
+    const offered = STARTS.filter((start) => admin || start.kind === "td");
+    let chosen = offered.find((start) => start.id === from) || offered[0];
+
+    const starts = el("fieldset", "starts");
+    starts.append(el("legend", "", "Zacznij od"));
+    offered.forEach((start) => {
+      const label = el("label", "start");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "map-start";
+      radio.value = start.id;
+      radio.checked = start === chosen;
+      radio.addEventListener("change", () => {
+        chosen = start;
+        paint();
+      });
+      const picture = el("span", "start-picture");
+      if (start.art) picture.style.backgroundImage = "url(/art/card-" + start.art + ".jpg)";
+      label.append(radio, picture, el("strong", "", start.name), el("span", "muted", start.text));
+      starts.append(label);
     });
-    // The server checks it too.
-    if (user.groups && user.groups.includes("admin")) choices.append(field("map-kind", "Rodzaj", kind));
-    choices.append(field("map-difficulty", "Trudność", difficulty), field("map-model", "Model", model), submit);
-    form.append(choices, price);
-    if (shelf.length) form.append(el("p", "muted", "Opublikowane mapy: " + shelf.slice(0, 3).map((map) => map.name + " (" + bill(map) + ")").join(", ") + "."));
-    form.append(status);
+
+    function paint() {
+      const script = chosen.kind === "script";
+      text.placeholder = EXAMPLE[chosen.id] || EXAMPLE[chosen.kind];
+      sizeField.hidden = !script;
+      price.textContent = script
+        ? "Gra z własnymi zasadami to więcej pracy. Agent zatrzymuje się po 3 USD na jedną wiadomość i pyta, czy pracować dalej."
+        : "Taka mapa kosztuje zwykle kilka do kilkunastu centów z twojego klucza.";
+    }
+
+    const choices = el("div", "my-maps-row");
+    choices.append(sizeField, field("map-difficulty", "Trudność", difficulty), field("map-model", "Model", model), submit);
+    form.append(starts, field("map-text", "Opisz grę własnymi słowami", text), choices, price, status);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       submit.disabled = true;
       status.textContent = "";
+      const more = [];
+      if (chosen.say) more.push("Punkt wyjścia: " + chosen.say + ".");
+      if (chosen.id === "own") more.push("Punkt wyjścia: własny teren od zera.");
+      if (chosen.kind === "script" && size.value) more.push("Gracze: " + size.value + ".");
       try {
-        const answer = await window.CGFApp.api("/my-maps", { method: "POST", body: { text: text.value, kind: kind.value, difficulty: difficulty.value, model: model.value } });
-        window.location.assign(mapUrl(answer.map.id));
+        const answer = await window.CGFApp.api("/my-maps", {
+          method: "POST",
+          body: { text: [text.value.trim(), more.join(" ")].filter(Boolean).join("\n\n"), kind: chosen.kind, difficulty: difficulty.value, model: model.value },
+        });
+        window.location.assign(pageUrl(answer.map.id));
       } catch (error) {
         status.textContent = error.message;
         submit.disabled = false;
       }
     });
+    paint();
+    const keyed = (now) => { submit.disabled = !now.set; };
+    keyed(key);
+    return { form, keyed };
+  }
 
-    const grid = el("div", "resources-grid");
-    maps.forEach((map) => grid.append(mapCard(map)));
-    wrap.replaceChildren(el("h1", "", "Moje mapy"), keyPanel(key, (now) => { submit.disabled = !now.set; }), form,
-      maps.length ? grid : el("p", "muted", "Nie masz jeszcze żadnej mapy."));
+  async function renderList(root, user, from) {
+    const main = window.CGFStudio.shell(root, "maps");
+    main.append(el("h1", "", "Edytor map"), el("p", "muted", "Wczytuję…"));
+    const [{ key }, { maps }] = await Promise.all([window.CGFApp.api("/agent/key"), window.CGFApp.api("/my-maps")]);
+    const { form, keyed } = composer(Boolean(user.groups && user.groups.includes("admin")), key, from);
+    const wrap = el("div", "my-maps side-stack");
+    // The key matters here only until it is there. Later it is changed in the account.
+    if (!key.set) wrap.append(keyPanel(key, keyed));
+    else {
+      const note = el("p", "muted", "Agent pracuje na twoim kluczu …" + key.last4 + ". ");
+      const change = el("a", "", "Zmień klucz");
+      change.href = "/account#klucz";
+      note.append(change);
+      wrap.append(note);
+    }
+    const mine = el("section", "side-block");
+    mine.append(el("h2", "", "Moje mapy"), maps.length ? cards(maps) : el("p", "muted", "Nie masz jeszcze żadnej mapy."));
+    wrap.append(form, mine);
+    main.replaceChildren(el("h1", "", "Edytor map"), wrap);
   }
 
   function drawField(canvas, shown) {
@@ -271,6 +323,7 @@
     const rules = el("details");
     const code = el("pre", "my-maps-scroll", shown.script);
     rules.append(el("summary", "", "Skrypt zasad"), code);
+    canvas.dataset.tile = 10;
     return [
       canvas,
       el("p", "muted", "Niebieskie koła to budynki graczy, białe to start, pomarańczowe to kopalnie albo miejsca używane przez skrypt, linie to drogi."),
@@ -287,6 +340,7 @@
     const names = {};
     shown.monsters.forEach((monster) => { names[monster.id] = monster.label; });
     const legend = el("p", "muted", "Pole jednego gracza, drugi ma takie samo. Niebieski kwadrat to portal, pomarańczowe koło to wejście potworów, linia to ich droga bez wież.");
+    canvas.dataset.tile = 16;
     return [
       canvas,
       legend,
@@ -328,9 +382,9 @@
   }
 
   async function renderMap(root, id, here) {
-    const wrap = el("div", "my-maps my-maps-open");
-    const back = el("a", "", "Wszystkie moje mapy");
-    back.href = "/my-maps";
+    const wrap = el("div", "my-maps my-maps-open side-stack");
+    const back = el("a", "", "Wszystkie mapy");
+    back.href = "/editor";
     const heading = el("h1", "", "Wczytuję…");
     const facts = el("p", "muted");
     const log = el("div", "my-maps-log");
@@ -346,11 +400,21 @@
     const form = document.createElement("form");
     const actions = el("div", "my-maps-row");
     actions.append(send, again);
-    form.append(field("map-remark", "Napisz agentowi, co zmienić w mapie, albo o coś zapytaj", text), actions);
-    const talk = el("section", "plate my-maps-talk");
-    talk.append(el("h2", "", "Zmiany i rozmowa z agentem"), log, progress, status, form);
-    const preview = el("section", "plate my-maps-preview");
-    const publishing = el("section", "plate my-maps-publish");
+    form.append(field("map-remark", "Napisz, co zmienić, albo zapytaj. Kliknij mapę, żeby wskazać miejsce.", text), actions);
+    const talk = el("section", "side-block my-maps-talk");
+    talk.append(el("h2", "", "Rozmowa z agentem"), log, progress, status, form);
+    const preview = el("section", "side-block my-maps-preview");
+    // A click on the ground writes its place into the message, in the same tiles the agent counts in.
+    preview.addEventListener("click", (event) => {
+      const tile = Number(event.target.dataset && event.target.dataset.tile);
+      if (!tile) return;
+      const box = event.target.getBoundingClientRect();
+      const at = (from, size, pixels) => Math.max(0, Math.floor(((from / size) * pixels) / tile));
+      const place = "(x " + at(event.clientX - box.left, box.width, event.target.width) + ", y " + at(event.clientY - box.top, box.height, event.target.height) + ")";
+      text.value = (text.value + (text.value && !/\s$/.test(text.value) ? " " : "") + "w miejscu " + place + " ").slice(0, text.maxLength);
+      text.focus();
+    });
+    const publishing = el("section", "side-block my-maps-publish");
     publishing.hidden = true;
     const publishError = el("p", "error");
     publishError.setAttribute("role", "alert");
@@ -370,16 +434,18 @@
       if (!window.confirm("Usunąć mapę razem z rozmową? Zniknie też z półki dla graczy. Tego nie da się cofnąć.")) return;
       try {
         await window.CGFApp.api(mapUrl(id, "/delete"), { method: "POST", body: {} });
-        window.location.assign("/my-maps");
+        window.location.assign("/editor");
       } catch (error) {
         status.textContent = error.message;
       }
     });
     const columns = el("div", "my-maps-columns");
-    columns.append(talk, preview);
+    const side = el("div", "side-stack");
     const howPlace = el("div");
-    wrap.append(back, heading, facts, publishing, howPlace, columns, remove);
-    root.append(wrap);
+    side.append(preview, howPlace, publishing);
+    columns.append(talk, side);
+    wrap.append(back, heading, facts, columns, remove);
+    window.CGFStudio.shell(root, "maps").append(wrap);
 
     let version = -1;
     let entries = -1;
@@ -460,18 +526,13 @@
 
   async function render(root, user, id) {
     visit += 1;
-    root.replaceChildren();
-    if (!user) {
-      renderGate(root);
-      return;
-    }
     try {
       if (id) await renderMap(root, decodeURIComponent(id), visit);
-      else await renderList(root, user);
+      else await renderList(root, user, new URLSearchParams(window.location.search).get("start"));
     } catch (error) {
-      root.append(el("p", "error", error.message));
+      window.CGFStudio.shell(root, "maps").append(el("h1", "", "Edytor map"), el("p", "error", error.message));
     }
   }
 
-  window.CGFMyMaps = { render };
+  window.CGFMyMaps = { cards, keyPanel, render, starts: STARTS };
 })();

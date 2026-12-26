@@ -1,17 +1,18 @@
-# Edytor map
+# Edytor map i Studio
 
-Ustalone 20 grudnia 2026, Europe/Warsaw. Podgląd i przeglądanie map zamiast edycji: 21 grudnia 2026.
+Ustalone 20 grudnia 2026. Od 26 grudnia 2026 edytor jest miejscem pracy z agentem, a nie samym podglądem.
 
-Adres zakładki jest po angielsku: `/editor`. Etykieta w menu: **Edytor**. Nie ma adresu `/edytor`. Podgląd jednej mapy: `/editor/maps/{id}`.
+## Studio
 
-## Kto wchodzi
+Jedno menu boczne dla zalogowanego gracza (`apps/web/studio.js`): Start `/studio`, Edytor map `/editor`, Postacie i modele `/studio/models`, Kredyty `/credits`, Konto `/account`. Panel admina ma tę samą ramę.
 
-Po zalogowaniu. Bez sesji `/editor` prosi o logowanie, tak jak `/resources`. Zakładka **Edytor** w menu pojawia się po zalogowaniu. Landing nadal nie wymaga konta.
+## Edytor
 
-## Zakres
+- `/editor`: punkt wyjścia (nowe Tower Defense, od zera albo oficjalna gra), opis, liczba graczy, trudność i model. Pod spodem mapy gracza.
+- `/editor/{id}`: rozmowa z agentem i podgląd. Kliknięcie w mapę wpisuje miejsce do wiadomości.
+- `/editor/maps/{id}`: podgląd oficjalnej mapy i „Zrób własną wersję”.
+- `/my-maps` przekierowuje tutaj.
 
-Na razie edytor tylko przegląda i podgląda oficjalne mapy z `GET /api/maps`. Narzędzia edycji, wybór sprite'ów i składanie paczki są schowane. Na stronie jest polski komunikat **Wkrótce**: edycja map pojawi się później.
+Agent pracuje na kluczu Claude zapisanym na koncie gracza (`/account`). To jeden klucz dla wszystkiego. Bez niego edytor prosi o klucz.
 
-Lista map jest pod `/editor`. Karta otwiera `/editor/maps/{id}` z większym podglądem. Dwa obozy rysuje układ `/map-preview/two-camps.json`. Pozostałe mapy biorą `previewUrl` z API, tak jak półka zasobów.
-
-Paczka oficjalna i manifest klienta w `/download/client.json` zostają bez zmian. `GET /api/maps` się nie zmienia.
+Kto widzi agenta, mówi `mapAgent` w `config.js`, a pilnuje tego API (`AGENT_GROUPS`). Pozostali widzą oficjalne mapy i informację, że tworzenie jest w testach. Gry z własnymi zasadami robi na razie tylko administrator.

@@ -10,19 +10,17 @@ Admina dopisuje się tylko w konsoli Cognito. Panel i API nie nadają tej grupy,
 
 ## Co jest w środku
 
-Menu: Przegląd, Użytkownicy, Mapy, Modele, Kredyty, Pokoje, Klucze, Dziennik.
+Zakładka **Admin** w menu strony pojawia się tylko grupie `admin`. To skrót, prawa sprawdza API.
 
-- Użytkownicy: lista, blokada, zdjęcie grupy admin, wymuszenie MFA.
-- Mapy: półka oficjalna. Zdjęcie z półki nie kasuje obiektu pod hashem.
-- Modele: generowanie modelu 3D z opisu przez Tripo, podgląd, oficjalna półka. Zob. `docs/modele-3d.md`.
-- Kredyty: saldo i historia gracza, dodawanie kredytów testowych, cena modelu, wyłącznik generowania dla graczy.
-- Pokoje: lista i zamknięcie.
-- Klucze: Tripo i agenci AI. Zapis idzie do Secrets Manager (`customgamesfactory/tripo`, `customgamesfactory/ai-agent`). Przeglądarka widzi tylko, czy klucz jest ustawiony, i może go zastąpić. Wartości nie wracają do strony, repo, `config.js`, logów ani DynamoDB.
-- Dziennik: zapisy administratora.
+- **Przegląd:** „Do zrobienia” (brakujące klucze, mapy bez instrukcji, reklamacje wpłat), liczby i ostatnie zmiany. Każda pozycja prowadzi do właściwej strony.
+- **Gracze:** Konta (szukanie, blokada, zdjęcie grupy admin, wymuszenie MFA) i Pokoje.
+- **Treści:** Oficjalne mapy, Instrukcje „Jak grać”, Modele 3D (`docs/modele-3d.md`). Zdjęcie mapy z półki nie kasuje jej plików.
+- **Pieniądze:** Wpłaty i pakiety (`docs/platnosci-stripe.md`), Kredyty graczy.
+- **System:** Klucze i usługi (Stripe, Tripo, agenci AI, Sentry) i Dziennik. Klucz idzie do Secrets Manager i nie wraca do strony, repo, logów ani DynamoDB.
 
 ## Czego nie ma w tej wersji
 
-Płatności, kolejka akceptacji map społeczności, upload gracza, odczyt zapisanego klucza, edytor map, CGFClient, osobne hasło admina, drugi serwer, analityka.
+Kolejka akceptacji map społeczności, upload gracza, zużycie AWS, osobne hasło admina.
 
 ## Logowanie administratora
 

@@ -59,7 +59,8 @@ function fakeDdb(items = new Map()) {
           return {};
         case "QueryCommand": {
           const values = input.ExpressionAttributeValues;
-          const found = [...items.values()].filter((item) => item.pk === values[":pk"] && item.sk.startsWith(values[":sk"])).map((item) => structuredClone(item));
+          const key = input.IndexName ? "gsi1pk" : "pk";
+          const found = [...items.values()].filter((item) => item[key] === values[":pk"] && item.sk.startsWith(values[":sk"] || "")).map((item) => structuredClone(item));
           if (input.ScanIndexForward === false) found.sort((a, b) => (a.sk < b.sk ? 1 : -1));
           return { Items: input.Limit ? found.slice(0, input.Limit) : found };
         }

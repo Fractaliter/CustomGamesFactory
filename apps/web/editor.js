@@ -47,16 +47,7 @@
     return "";
   }
 
-  function soonNote() {
-    const note = el("p", "editor-soon");
-    note.append(el("strong", "", "Wkrótce"));
-    note.append(". Edycja map pojawi się później. Na razie przeglądasz oficjalne mapy i ich podgląd.");
-    return note;
-  }
-
   function renderGate(root) {
-    document.body.classList.add("editor-mode");
-    document.body.classList.remove("bnet-mode", "admin-mode", "resources-mode");
     root.innerHTML = "";
     const panel = el("section", "panel editor-gate");
     panel.append(el("h1", "", "Edytor map"));
@@ -86,56 +77,51 @@
     return card;
   }
 
-  async function renderList(root) {
-    const wrap = el("section", "editor");
-    wrap.append(el("h1", "", "Edytor map"));
-    wrap.append(soonNote());
-    wrap.append(el("p", "muted", "Wczytuję oficjalne mapy…"));
-    root.append(wrap);
+  function cardGrid(maps) {
+    const grid = el("div", "editor-maps");
+    window.CGFMapList.group(maps).forEach((map) => grid.append(mapCard(map)));
+    return grid;
+  }
+
+  // For an account without the agent the editor only shows the official maps.
+  async function renderShelf(root) {
+    const main = window.CGFStudio.shell(root, "maps");
+    const status = el("p", "muted", "Wczytuję oficjalne mapy…");
+    main.append(el("h1", "", "Edytor map"), el("p", "side-note", window.CGFStudio.CLOSED_MAPS + " Na razie obejrzyj oficjalne mapy."), status);
     try {
       const maps = await loadMaps();
-      wrap.replaceChildren();
-      wrap.append(el("h1", "", "Edytor map"));
-      wrap.append(soonNote());
-      if (!maps.length) {
-        wrap.append(el("p", "muted", "Nie ma jeszcze oficjalnych map do podglądu."));
-        return;
-      }
-      const grid = el("div", "editor-maps");
-      window.CGFMapList.group(maps).forEach((map) => grid.append(mapCard(map)));
-      wrap.append(grid);
+      if (maps.length) status.replaceWith(cardGrid(maps));
+      else status.textContent = "Nie ma jeszcze oficjalnych map do podglądu.";
     } catch (error) {
-      wrap.replaceChildren();
-      wrap.append(el("h1", "", "Edytor map"));
-      wrap.append(soonNote());
-      wrap.append(el("p", "error", error.message));
+      status.className = "error";
+      status.textContent = error.message;
     }
   }
 
-  async function renderMap(root, mapId) {
-    const wrap = el("section", "editor");
-    const back = el("a", "button", "Wróć do listy map");
+  async function renderMap(root, mapId, agent) {
+    const main = window.CGFStudio.shell(root, "maps");
+    const back = el("a", "", "Wróć do edytora");
     back.href = "/editor";
-    wrap.append(back);
-    wrap.append(soonNote());
-    wrap.append(el("p", "muted", "Wczytuję mapę…"));
-    root.append(wrap);
+    const status = el("p", "muted", "Wczytuję mapę…");
+    main.append(back, status);
     try {
       const map = await loadMap(mapId);
-      wrap.replaceChildren();
-      wrap.append(back);
-      wrap.append(el("h1", "", map.name));
-      wrap.append(soonNote());
-      wrap.append(mapPreview(map, "editor-map-hero"));
+      const parts = [el("h1", "", map.name), mapPreview(map, "editor-map-hero")];
       const versions = await window.CGFMapList.versionLinks(map, "/editor/maps/", loadMaps).catch(() => null);
-      if (versions) wrap.append(versions);
-      wrap.append(el("p", "", window.CGFMapList.note(map) + " · " + (map.bytes / 1048576).toFixed(1).replace(".", ",") + " MB"));
-      wrap.append(el("p", "muted editor-hash", "Hash: " + map.hash));
+      if (versions) parts.push(versions);
+      parts.push(el("p", "", window.CGFMapList.note(map) + " · " + (map.bytes / 1048576).toFixed(1).replace(".", ",") + " MB"));
+      const base = window.CGFMapList.baseOf(map.id);
+      if (agent && window.CGFMyMaps.starts.some((start) => start.id === base)) {
+        const own = el("a", "button primary", "Zrób własną wersję");
+        own.href = "/editor?start=" + encodeURIComponent(base);
+        parts.push(own);
+      }
+      const how = window.CGFMapList.howTo(map.how);
+      if (how) parts.push(how);
+      status.replaceWith(...parts);
     } catch (error) {
-      wrap.replaceChildren();
-      wrap.append(back);
-      wrap.append(soonNote());
-      wrap.append(el("p", "error", error.message));
+      status.className = "error";
+      status.textContent = error.message;
     }
   }
 
@@ -144,15 +130,11 @@
       renderGate(root);
       return;
     }
-    document.body.classList.add("editor-mode");
-    document.body.classList.remove("bnet-mode", "admin-mode", "resources-mode");
-    root.innerHTML = "";
+    const agent = Boolean(window.CGFApp && window.CGFApp.mapAgentOn(user));
     const mapId = mapIdFromPath(pathId || "");
-    if (mapId) {
-      await renderMap(root, mapId);
-      return;
-    }
-    await renderList(root);
+    if (mapId) await renderMap(root, mapId, agent);
+    else if (agent) await window.CGFMyMaps.render(root, user, pathId === "maps" ? "" : pathId);
+    else await renderShelf(root);
   }
 
   window.CGFEditor = { render };
