@@ -1,6 +1,6 @@
 # Plan: agent map i modele budynków i wież
 
-26 grudnia 2026. Etap 1 działa na stronie. Etap 2 jest zrobiony lokalnie i czeka na publikację oraz pierwszą prawdziwą mapę. Reszta to plan. Postacie z animacjami są na potem (na końcu).
+26 grudnia 2026. Etapy 1 i 2 działają na stronie. Reszta to plan. Postacie z animacjami są na potem (na końcu).
 
 ## Cel
 

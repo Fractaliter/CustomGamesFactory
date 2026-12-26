@@ -57,6 +57,8 @@ jobs:
           curl -fsS http://127.0.0.1:8088/credits | grep -q "Custom Games Factory"
           curl -fsS http://127.0.0.1:8088/regulamin | grep -q "/legal.js"
           curl -fsS http://127.0.0.1:8088/legal.js | grep -q "Polityka prywatności"
+          curl -fsS http://127.0.0.1:8088/logowanie | grep -q "/login.js"
+          curl -fsS http://127.0.0.1:8088/login.js | grep -q "Załóż konto"
           curl -fsS http://127.0.0.1:8088/editor.js | grep -q "/maps"
           curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Edytor map jest dostępny po zalogowaniu"
           if curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Złóż paczkę"; then exit 1; fi

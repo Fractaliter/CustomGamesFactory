@@ -159,6 +159,14 @@ main > .panel > :is(h1, h2, p, form) { flex-basis: 100%; }
   mask-image: linear-gradient(90deg, transparent, #000 10% 90%, transparent), linear-gradient(transparent, #000 7% 93%, transparent);
   mask-composite: intersect;
 }
+main > .login { max-width: 560px; }
+.login > button { flex: 1 1 200px; min-height: 60px; font-size: 20px; }
+.login-help { flex-basis: 100%; }
+.login-help summary { padding: 6px 0; color: var(--gold); cursor: pointer; }
+.login-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 6px 0 0; }
+.login-help dt { font-weight: 700; }
+.login-help dd { margin: 0; }
+@media (max-width: 480px) { .login-help dl { grid-template-columns: 1fr; gap: 0; } .login-help dd { margin-bottom: 8px; } }
 .home-enter { display: grid; gap: 16px; padding: 34px 32px; }
 .home-enter .primary { min-height: 76px; font-size: 28px; }
 .home-enter .client-gate-actions { display: grid; margin: 0; }
