@@ -11,6 +11,11 @@ const MAX_PROMPT = 1024;
 const MAX_NAME = 48;
 const MAX_WORKING = 3;
 const MAX_MODELS = 100;
+// What Tripo takes for one model with a texture. Only to say in advance whether its account is enough.
+const TRIPO_COST = 40;
+const CHECK_FRESH_MS = 10 * 60 * 1000;
+// Models of one map should look as if one person made them.
+const MAP_STYLE = "Stylized fantasy game asset, hand-painted colors, clean readable shape.";
 // What a model is. Tripo hears it too, so a tower does not come out as a figure in front of a castle.
 const KINDS = {
   unit: "Single full-body game character or creature, standing upright, arms slightly away from the body, no base.",
@@ -172,21 +177,49 @@ function readKind(kind) {
 }
 
 // Without a price the factory pays.
-async function createModel(ddb, table, sub, body, deps, price) {
+async function createModel(ddb, table, sub, body, deps, price, forMap) {
   const prompt = String(body.prompt || "").trim();
   if (!prompt) fail(400, "Opisz model.");
   if (prompt.length > MAX_PROMPT) fail(400, "Opis może mieć najwyżej " + MAX_PROMPT + " znaków.");
   const faces = Number(body.faces || FACES[2]);
   if (!FACES.includes(faces)) fail(400, "Nieznana szczegółowość.");
   const kind = readKind(body.kind || "unit");
-  await checkRoom(ddb, table, sub);
+  // Models of a map wait for each other in the worker, and checkOrder has counted them.
+  if (!forMap) await checkRoom(ddb, table, sub);
   const id = "t-" + Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
   return start(ddb, table, {
     pk: owner(sub), sk: modelSk(id), id, ownerSub: sub, prompt, faces, kind,
     name: String(body.name || "").trim().slice(0, MAX_NAME) || prompt.slice(0, MAX_NAME),
     createdAt: Date.now(),
     ...(price ? { price } : {}),
+    ...forMap,
   }, deps);
+}
+
+// Whether `count` new models can be made and paid for. The factory pays Tripo for the admin, a player pays in credits.
+async function checkOrder(ddb, table, sub, count, admin) {
+  const settings = await readSettings(ddb, table);
+  if (!admin && settings.access !== "all") fail(403, "Nowe modele do map są jeszcze wyłączone.");
+  const room = MAX_MODELS - (await listItems(ddb, table, owner(sub))).length;
+  if (count > room) fail(400, "Na twoim koncie jest miejsce na " + Math.max(0, room) + " modeli. Usuń któreś w zasobach.");
+  const enough = (balance, price) => "Starczy na " + Math.max(0, Math.floor(balance / price)) + " z " + count + ".";
+  if (!admin) {
+    const balance = await readBalance(ddb, table, sub);
+    if (balance < settings.price * count) fail(402, "Masz za mało kredytów: " + balance + ", a nowe modele kosztują " + settings.price * count + ". " + enough(balance, settings.price));
+    return settings.price;
+  }
+  const check = await getItem(ddb, table, owner(sub), CHECK_SK);
+  if (!check || check.waiting || check.at + CHECK_FRESH_MS < Date.now()) fail(409, "Nie znam jeszcze stanu konta Tripo. Spróbuj za chwilę.");
+  if (!check.ok) fail(409, check.error || "Nie udało się sprawdzić konta Tripo.");
+  if (check.balance < TRIPO_COST * count) fail(402, "Na koncie Tripo jest za mało kredytów: " + check.balance + ", a nowe modele kosztują około " + TRIPO_COST * count + ". " + enough(check.balance, TRIPO_COST));
+  return 0;
+}
+
+// One model for a map. `after` is the model whose end it waits for.
+async function orderForMap(ddb, table, sub, order, mapId, after, price, injected) {
+  const deps = depsOf(injected);
+  const prompt = order.prompt + "\n" + MAP_STYLE;
+  return createModel(ddb, table, sub, { prompt, name: order.name, kind: order.kind, faces: 20000 }, deps, price, { mapId, ...(after ? { after } : {}) });
 }
 
 async function retryModel(ddb, table, sub, id, deps) {
@@ -357,4 +390,4 @@ async function handleShelf(method, path, ddb, table, claims, injected) {
   };
 }
 
-module.exports = { CHECK_SK, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, orderText, owner, refund, releaseModels };
+module.exports = { CHECK_SK, MAX_WORKING, TRIPO_COST, checkOrder, orderForMap, publicModel, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, orderText, owner, refund, releaseModels };

@@ -1,6 +1,6 @@
 # Plan: agent map i modele budynków i wież
 
-26 grudnia 2026. Etap 1 jest zrobiony i czeka na publikację, reszta to plan. Postacie z animacjami są na potem (na końcu).
+26 grudnia 2026. Etap 1 działa na stronie. Etap 2 jest zrobiony lokalnie i czeka na publikację oraz pierwszą prawdziwą mapę. Reszta to plan. Postacie z animacjami są na potem (na końcu).
 
 ## Cel
 
@@ -42,7 +42,7 @@ Nowa wersja klienta raczej nie jest potrzebna. Trzeba to potwierdzić pierwszą 
 
 - Agent dopisuje do planu opis każdego nowego modelu. Zlecenie idzie do obecnego generatora dopiero po zgodzie.
 - Mapa nie czeka: powstaje od razu na modelach oficjalnych. Gdy nowe są gotowe, program podmienia je i zapisuje nową wersję. Czekanie nie kosztuje tokenów.
-- **Liczba.** Gracz podaje, ile nowych modeli chce. Agent planuje najwyżej tyle. Nie ma stałego limitu, granicą są kredyty.
+- **Liczba.** Gracz podaje, ile nowych modeli chce. Agent planuje najwyżej tyle. Granicą są kredyty i miejsce w zasobach (100 modeli na konto).
 - **Kredyty.** Formularz od razu liczy: liczba × cena, stan konta i ile zabraknie. Serwer sprawdza to samo przed startem agenta i drugi raz przy zgodzie na plan, bo stan mógł się zmienić. Gdy brakuje, nic się nie zleca, a gracz widzi, na ile modeli mu starczy, i odnośnik do kredytów.
 - Cała kwota schodzi z konta przy zgodzie na plan, więc praca nie urywa się w połowie. Za model, który się nie udał, kredyty wracają.
 - Administrator płaci kredytami Tripo, więc dla niego sprawdzamy stan konta Tripo.

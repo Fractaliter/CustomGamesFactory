@@ -27,7 +27,7 @@ const deps = {
   bucket: process.env.UPLOADS_BUCKET,
   s3: new S3Client({}),
   kms: new KMSClient({}),
-  queue: (job) => sqs.send(new SendMessageCommand({ QueueUrl: process.env.AGENT_QUEUE_URL, MessageBody: JSON.stringify(job) })),
+  queue: (job, seconds) => sqs.send(new SendMessageCommand({ QueueUrl: process.env.AGENT_QUEUE_URL, MessageBody: JSON.stringify(job), DelaySeconds: seconds || 0 })),
   run: (folder, item, key) => runSim([path.join(ROOT, "cgf-sim")], path.join(ROOT, "packs"), folder, item, key),
   how: (folder, item, key) => runHow([path.join(ROOT, "cgf-sim")], folder, item, key),
   pack: async (hash, name) => {

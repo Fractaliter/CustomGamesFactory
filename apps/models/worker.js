@@ -5,7 +5,7 @@ const path = require("path");
 const load = (name) => require(require.resolve(name, { paths: [__dirname, path.join(__dirname, "../api")] }));
 const { PutObjectCommand } = load("@aws-sdk/client-s3");
 const { GetCommand, PutCommand } = load("@aws-sdk/lib-dynamodb");
-const { CHECK_SK, fileKey, modelSk, orderText, owner, refund } = require("../api/models");
+const { CHECK_SK, fileKey, publicModel, modelSk, orderText, owner, refund } = require("../api/models");
 
 const TRIPO = "https://openapi.tripo3d.com/v3";
 const MODEL = "v3.5-20261108";
@@ -83,6 +83,13 @@ async function step(item, deps) {
   const key = await deps.key();
   if (!key) throw new Problem("Nie ma klucza Tripo. Dodaj go w zakładce Klucze.");
   if (!item.taskId) {
+    // Tripo makes only a few models at once, so those of a map go one after another.
+    if (item.after) {
+      const before = (await deps.ddb.send(new GetCommand({ TableName: deps.table, Key: { pk: item.pk, sk: modelSk(item.after) }, ConsistentRead: true }))).Item;
+      if (before && publicModel(before).status === "working") return true;
+      delete item.after;
+      item.startedAt = Date.now();
+    }
     let made;
     try {
       made = await ask(deps, key, "POST", "/generation/text-to-model", {
@@ -117,6 +124,7 @@ async function step(item, deps) {
   return true;
 }
 
+// dress(job): tells the map agent that a model of a map has ended.
 // deps: ddb, table, bucket, s3, key() -> Tripo key or "", queue(job, seconds), log(text), url and allowHttp for the local trial
 async function handleJob(job, deps) {
   const pk = owner(job.sub);
@@ -165,10 +173,17 @@ async function handleJob(job, deps) {
   // Tripo does not take credits for a model it did not make, and neither do we. With a task still there a retry is free.
   if (item.status === "error" && item.paid && !item.taskId) {
     await refund(deps.ddb, deps.table, item, "claimed = :step AND step = :step", { ":step": job.step });
+    await tellMap();
     return;
   }
   if (!(await put(item, "claimed = :step AND step = :step", { ":step": job.step }))) return;
   if (more) await deps.queue({ sub: job.sub, id: item.id, step: item.step }, WAIT_SEC);
+  else await tellMap();
+
+  // The map this model was ordered for puts it in once all its models have ended.
+  async function tellMap() {
+    if (item.mapId && deps.dress) await deps.dress({ sub: job.sub, id: item.mapId, dress: true });
+  }
 }
 
 module.exports = { handleJob };

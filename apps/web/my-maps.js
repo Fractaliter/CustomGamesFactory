@@ -21,6 +21,8 @@
   // Maps built from parts. In new versions of the maps seen from above the pictures stay official.
   const WITH_LOOKS = new Set(["own", "moba", "siege"]);
   const MODEL_KIND = { building: "budynek", tower: "wieża" };
+  // What Tripo takes for one model. The server counts the same (apps/api/models.js).
+  const TRIPO_COST = 40;
   const EXAMPLE = {
     td: "Na przykład: bagno pełne pająków, dużo wody, na końcu wielka pajęcza królowa",
     own: "Na przykład: wyspa z czterema mostami, na środku skarb, którego pilnuje golem",
@@ -180,16 +182,75 @@
     };
     const official = check("Oficjalne", true);
     const mine = check("Moje", false);
+    const fresh = check("Nowe", false);
     const sources = el("div", "looks-sources");
-    sources.append(official.label, mine.label);
+    sources.append(official.label, mine.label, fresh.label);
+    fresh.label.hidden = !admin;
     const grid = el("div", "starts");
     const note = el("p", "muted");
     const picked = new Set();
     let loaded = false;
+    // How many new models, what they cost, and whether the credits are enough. The admin pays with the credits of Tripo.
+    const number = document.createElement("input");
+    number.type = "number";
+    number.min = "1";
+    number.step = "1";
+    number.inputMode = "numeric";
+    number.value = "2";
+    const numberField = field("map-new-models", "Ile nowych modeli", number);
+    const cost = el("p", "looks-cost");
+    cost.setAttribute("role", "status");
+    let purse = null;
+
+    const wanted = () => (fresh.input.checked ? Number(number.value) : 0);
+    const badNumber = () => !Number.isInteger(wanted()) || wanted() < 1;
+    const lacking = () => (purse && purse.balance !== null ? Math.max(0, wanted() * purse.price - purse.balance) : 0);
+
+    function paintCost() {
+      const kind = admin ? " kredytów Tripo" : " kredytów";
+      cost.classList.toggle("error", badNumber() || lacking() > 0 || Boolean(purse && purse.error));
+      if (badNumber()) cost.textContent = "Podaj liczbę całkowitą od 1.";
+      else if (!purse) cost.textContent = "Sprawdzam stan kredytów…";
+      else if (purse.error) cost.textContent = purse.error;
+      else {
+        cost.textContent = "Koszt: " + (admin ? "około " : "") + wanted() * purse.price + kind + " (" + wanted() + " × " + purse.price + "). Masz " + purse.balance + ". "
+          + (lacking() ? "Brakuje " + lacking() + ". Starczy na " + Math.floor(purse.balance / purse.price) + "." : "Kredyty zejdą dopiero, gdy zatwierdzisz plan.");
+        if (lacking() && !admin) {
+          const link = el("a", "", "Doładuj kredyty");
+          link.href = "/credits";
+          cost.append(" ", link);
+        }
+      }
+    }
+
+    // The balance of Tripo is known only after its worker has asked.
+    async function readPurse() {
+      purse = null;
+      paintCost();
+      try {
+        if (!admin) {
+          const { price, balance } = await window.CGFApp.api("/my-models");
+          purse = { price, balance };
+        } else {
+          let { check: state } = await window.CGFApp.api("/admin/models/check", { method: "POST", body: {} });
+          for (let i = 0; i < 15 && state.waiting; i += 1) {
+            await new Promise((resolve) => window.setTimeout(resolve, 1500));
+            state = (await window.CGFApp.api("/admin/models")).check;
+          }
+          purse = state.ok ? { price: TRIPO_COST, balance: state.balance } : { price: TRIPO_COST, balance: null, error: state.error || "Tripo nie odpowiada. Spróbuj za chwilę." };
+        }
+      } catch (error) {
+        purse = { price: 0, balance: null, error: error.message };
+      }
+      paintCost();
+    }
+    number.addEventListener("input", paintCost);
+    // Players see this only when the admin has opened the generator.
+    if (!admin) window.CGFApp.api("/my-models").then((answer) => { fresh.label.hidden = !answer.enabled; }, () => {});
 
     function count() {
-      note.textContent = !mine.input.checked ? "Agent użyje modeli z oficjalnych gier."
-        : (picked.size ? "Wybrane: " + picked.size + ". " : "Wybierz modele, których agent może użyć. ") + "Przed budową mapy pokaże, co dostanie który budynek, i będzie można to zmienić. Zmienia się tylko wygląd.";
+      note.textContent = !mine.input.checked && !fresh.input.checked ? "Agent użyje modeli z oficjalnych gier."
+        : (!mine.input.checked ? "" : picked.size ? "Wybrane: " + picked.size + ". " : "Wybierz modele, których agent może użyć. ") + "Przed budową mapy pokaże, co dostanie który budynek, i będzie można to zmienić. Zmienia się tylko wygląd.";
     }
 
     async function load() {
@@ -228,19 +289,23 @@
 
     function paint() {
       grid.hidden = !mine.input.checked;
+      numberField.hidden = cost.hidden = !fresh.input.checked;
+      if (fresh.input.checked && (!purse || purse.error)) readPurse();
       if (mine.input.checked && !loaded) load();
       count();
     }
     official.input.addEventListener("change", paint);
     mine.input.addEventListener("change", paint);
-    box.append(sources, grid, note);
+    fresh.input.addEventListener("change", paint);
+    box.append(sources, grid, numberField, cost, note);
     paint();
     return {
       box,
       value() {
         const own = mine.input.checked ? [...picked] : [];
-        if (!official.input.checked && !own.length) throw new Error("Wybierz choć jeden własny model albo zaznacz oficjalne.");
-        return own.length ? { official: official.input.checked, own } : undefined;
+        if (!official.input.checked && !own.length && !wanted()) throw new Error("Wybierz choć jeden własny model albo zaznacz oficjalne lub nowe.");
+        if (fresh.input.checked && (badNumber() || !purse || purse.error || lacking())) throw new Error(badNumber() ? "Podaj, ile nowych modeli zrobić." : !purse ? "Poczekaj, sprawdzam stan kredytów." : purse.error || "Kredytów nie starczy na tyle nowych modeli.");
+        return own.length || wanted() ? { official: official.input.checked, own, fresh: wanted() } : undefined;
       },
     };
   }
@@ -490,22 +555,39 @@
   }
 
   // What each building will look like, as the agent proposes it. Before the answer every row can be changed.
-  function lookRows(line, open, accept) {
+  function lookRows(line, open, accept, looks) {
     const box = el("div", "look-rows");
     const rows = line.looks.map((look, index) => {
       const choice = document.createElement("select");
       line.models.forEach((model) => {
-        const option = el("option", "", model.name + (model.own ? " (moje)" : ""));
+        const option = el("option", "", model.name + (model.own ? " (moje)" : model.fresh ? " (nowy)" : ""));
         option.value = model.id;
         choice.append(option);
       });
       choice.value = look.model;
       choice.disabled = !open;
-      box.append(field("look-" + index, look.what, choice));
+      const row = field("look-" + index, look.what, choice);
+      const order = (line.orders || []).find((one) => one.id === look.model);
+      if (order) row.append(el("p", "muted look-order", "Opis dla generatora: " + order.prompt));
+      box.append(row);
       return { look, choice };
     });
     const say = (list) => (list.length ? "Modele: " + list.map(({ look, choice }) => look.what + ": " + choice.value + " (" + line.models.find((model) => model.id === choice.value).name + ")").join("; ") + "." : "");
-    if (open) box.append(button("Zatwierdź plan i modele", "primary", () => accept("Zgadzam się na ten plan. " + say(rows))));
+    // Only the new models that still stand in some row are ordered.
+    const ordered = () => (line.orders || []).map((order) => order.id).filter((id) => rows.some(({ choice }) => choice.value === id));
+    if (open) {
+      const agree = button("", "primary", () => {
+        const order = ordered();
+        accept({ text: "Zgadzam się na ten plan. " + say(rows) + (order.length ? " Zamawiam nowe modele: " + order.join(", ") + "." : ""), order, price: order.length * ((looks && looks.price) || 0) });
+      });
+      const name = () => {
+        const count = ordered().length;
+        agree.textContent = count ? "Zatwierdź i zamów nowe modele: " + count + " (" + (looks.tripo ? "około " : "") + count * looks.price + (looks.tripo ? " kredytów Tripo)" : " kredytów)") : "Zatwierdź plan i modele";
+      };
+      box.addEventListener("change", name);
+      name();
+      box.append(agree);
+    }
     return { box, changed: () => say(rows.filter(({ look, choice }) => choice.value !== look.model)) };
   }
 
@@ -519,6 +601,7 @@
     log.setAttribute("role", "log");
     log.setAttribute("aria-label", "Rozmowa z agentem");
     const progress = el("p", "my-maps-progress");
+    const orders = el("p", "my-maps-progress");
     const status = el("p", "error");
     status.setAttribute("role", "alert");
     const text = writing("Na przykład: daj trudniejsze fale albo zmień nazwę na Bagno", 3);
@@ -530,7 +613,7 @@
     actions.append(send, again);
     form.append(field("map-remark", "Napisz, co zmienić, albo zapytaj. Kliknij mapę, żeby wskazać miejsce.", text), actions);
     const talk = el("section", "side-block my-maps-talk");
-    talk.append(el("h2", "", "Rozmowa z agentem"), log, progress, status, form);
+    talk.append(el("h2", "", "Rozmowa z agentem"), log, progress, orders, status, form);
     const preview = el("section", "side-block my-maps-preview");
     // A click on the ground writes its place into the message, in the same tiles the agent counts in.
     preview.addEventListener("click", (event) => {
@@ -578,6 +661,8 @@
     let version = -1;
     let entries = -1;
     let looks = null;
+    // How many more times to look for the version with the new models.
+    let watching = 0;
     let timer = 0;
 
     async function refresh() {
@@ -589,7 +674,13 @@
         working = map.status === "working";
         heading.textContent = title(map);
         facts.textContent = state(map) + (map.version ? " · wersja " + map.version : "") + " · trudność na start: " + DIFFICULTY[map.difficulty].toLowerCase() + (map.seconds ? " · razem " + bill(map) : "");
-        progress.textContent = map.writing ? "Agent pisze instrukcję „Jak grać”. To trwa do minuty." : working ? "Agent pracuje, próba " + Math.min(map.attempt + 1, map.attempts || 5) + " z najwyżej " + (map.attempts || 5) + ". Jedna trwa od pół minuty do kilku minut. Możesz zamknąć stronę." : "";
+        progress.textContent = map.writing ? "Agent pisze instrukcję „Jak grać”. To trwa do minuty." : map.dressing ? "Wstawiam nowe modele do mapy." : working ? "Agent pracuje, próba " + Math.min(map.attempt + 1, map.attempts || 5) + " z najwyżej " + (map.attempts || 5) + ". Jedna trwa od pół minuty do kilku minut. Możesz zamknąć stronę." : "";
+        const made = map.orders || [];
+        const making = made.some((order) => order.status === "working");
+        orders.textContent = made.length ? "Nowe modele: " + made.map((order) => order.name + ": " + (order.status === "ready" ? "gotowy" : order.status === "working" ? (order.progress ? order.progress + "%" : "czeka") : "nie powstał, zostaje zwykły budynek (ponowisz w zasobach)")).join(" · ") + "."
+          + (making ? " Gdy skończą się robić, mapa sama dostanie nową wersję." : "") : "";
+        // Afterwards the map still has to get its new version.
+        watching = making ? 20 : Math.max(0, watching - 1);
         publishing.hidden = working || !map.version;
         if (!publishing.hidden) publishing.replaceChildren(...publishParts(map, publishAct, () => post({ retry: true })), publishError);
         send.disabled = working;
@@ -606,7 +697,7 @@
             row.append(el("strong", "", WHO[line.who] || line.who), el("p", "", line.who === "bot" ? line.text.replace(/ Życia na początku[^.]*\./, "") : line.text.replace(/\*\*(.+?)\*\*/g, "$1")));
             if (line.looks && line.models) {
               const open = map.asking && !working && index === lines.length - 1;
-              const made = lookRows(line, open, (answer) => post({ text: answer }));
+              const made = lookRows(line, open, post, map.looks);
               if (open) looks = made;
               row.append(made.box);
             }
@@ -633,7 +724,7 @@
           return;
         }
       }
-      if (working && here === visit) timer = window.setTimeout(refresh, POLL_MS);
+      if ((working || watching) && here === visit) timer = window.setTimeout(refresh, POLL_MS);
     }
 
     async function post(body) {

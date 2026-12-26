@@ -93,10 +93,13 @@ function pretendGame(client, messages) {
   if (!done.includes("open_skill")) return [call("open_skill", { name: "plan-gry" }), call("list_resources", { kind: "units" })];
   // The models of the player that fit: the first goes on the nexus, the last on the towers.
   const mine = [...String(messages[0].content).matchAll(/^- (moj-\d+): (?!.*NIE NADAJE)/gm)].map((found) => found[1]);
-  const rows = mine.length ? [{ what: "Nexus", model: mine[0] }, { what: "Wieże", model: mine.at(-1) }] : [];
+  const may = Number((String(messages[0].content).match(/nowe modele, najwyżej (\d+)/) || [])[1] || 0);
+  const orders = [{ id: "nowy-1", name: "Lodowa twierdza", kind: "building", prompt: "A fortress made of blue ice with white towers." }, { id: "nowy-2", name: "Lodowa wieża", kind: "tower", prompt: "A tall narrow tower made of blue ice." }].slice(0, may);
+  const pool = [...orders.map((order) => order.id), ...mine];
+  const rows = pool.length ? [{ what: "Nexus", model: pool[0] }, { what: "Wieże", model: orders.length ? orders.at(-1).id : pool.at(-1) }] : [];
   if (!done.includes("ask_player")) {
     return [call("ask_player", {
-      about: "resources", plan: "Bronicie nexusa przed falami. Złoto wydajecie na wojowników. Przegrywacie, gdy padnie nexus.", missing: "", looks: rows,
+      about: "resources", plan: "Bronicie nexusa przed falami. Złoto wydajecie na wojowników. Przegrywacie, gdy padnie nexus.", missing: "", looks: rows, new_models: orders,
       question: "Proponuję: tłum to Pełzacze i Biegacze, wojownicy to Słudzy i Zaklinacze, wódz to Herszt. Których użyć?", options: ["Użyj tej propozycji", "Wybierz sam"],
     })];
   }
@@ -220,8 +223,8 @@ async function main() {
   const packs = path.join(client, "Assets/StreamingAssets/Packs");
   const deps = {
     ddb: fakeDdb(items), table: "local", bucket: "local", s3: fakeS3(objects), kms: fakeKms(), kmsKey: "local",
-    queue: async (job) => {
-      setImmediate(() => handleJob(job, deps).then(() => save(items, objects), (error) => console.error("worker: " + error.name)));
+    queue: async (job, seconds) => {
+      setTimeout(() => handleJob(job, deps).then(() => save(items, objects), (error) => console.error("worker: " + error.name)), PRETEND && seconds ? 1000 : (seconds || 0) * 1000);
     },
     run: (folder, item, key) => runSim(command, packs, folder, item, key, extraEnv),
     how: (folder, item, key) => runHow(command, folder, item, key, extraEnv),
@@ -247,6 +250,8 @@ async function main() {
       setTimeout(() => handleModelJob(job, modelDeps).then(() => save(items, objects), (error) => console.error("models: " + error.name)), (PRETEND ? 1 : seconds || 0) * 1000);
     },
   };
+  modelDeps.dress = (job) => deps.queue(job);
+  deps.models = modelDeps;
   if (PRETEND) {
     const tripo = pretendTripo();
     await new Promise((resolve) => tripo.listen(0, "127.0.0.1", resolve));

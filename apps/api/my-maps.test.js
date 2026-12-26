@@ -1,11 +1,13 @@
-const { describe, it, beforeEach } = require("node:test");
+const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
+const http = require("http");
 const path = require("path");
 const { fakeDdb, fakeKms, fakeS3 } = require("../../tools/local-agent/fakes");
 const { handleMyMaps, markPlayed, releaseMyMaps, STEP_MS } = require("./my-maps");
 const { mapIsPlayable, isTestMapId } = require("./maps");
 const { handleJob, runSim } = require("../agent/worker");
+const { handleJob: handleModelJob } = require("../models/worker");
 
 const KEY = "sk-ant-api03-ThisIsOnlyATestKey-0123456789wxyz";
 const PACK = {
@@ -396,7 +398,7 @@ describe("player maps", () => {
       return talk(folder, ...rest);
     };
     const { map } = await admin(script({ official: false, own: ["t-1", "r-1", "t-1"] }));
-    assert.deepEqual(map.looks, { official: false, own: ["Moja baszta", "Postać z pliku"] });
+    assert.deepEqual(map.looks, { official: false, own: ["Moja baszta", "Postać z pliku"], fresh: 0 });
     await work();
     // The originals may go, the map keeps its copies.
     world.s3.objects.delete("models/alice/t-1/model.glb");
@@ -411,6 +413,161 @@ describe("player maps", () => {
     await call("alice", "POST", "/my-maps/" + map.id + "/delete");
     assert.equal([...world.s3.objects.keys()].some((key) => key.startsWith("drafts/")), false);
     assert.equal((await admin({ text: "Zwykła", kind: "script" })).map.looks, null);
+  });
+
+  // New models: how many, whether the credits are enough, and what happens when they are ready.
+  describe("new models", () => {
+    const ORDERS = ["Twierdza", "Wieża", "Brama", "Mur"].map((name, index) => ({ id: "nowy-" + (index + 1), name, kind: index ? "tower" : "building", prompt: "A " + name + " of ice" }));
+    const settings = (access, price) => world.ddb.items.set("SETTINGS\tMODELS", { pk: "SETTINGS", sk: "MODELS", access, price });
+    const credits = (balance) => world.ddb.items.set("USER#alice\tCREDITS", { pk: "USER#alice", sk: "CREDITS", balance });
+    const balance = () => item("alice", "CREDITS").balance;
+    const models = () => [...world.ddb.items.values()].filter((one) => one.sk.startsWith("MODEL#"));
+    let modelJobs;
+
+    async function ask(route, body, groups) {
+      const event = { requestContext: { http: { method: body ? "POST" : "GET" } }, rawPath: "/api/my-maps" + route };
+      const deps = { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k", models: { s3: world.s3, queue: async (job) => { modelJobs.push(job); } } };
+      return handleMyMaps(event, world.ddb, "test", { sub: "alice", "cognito:groups": groups === undefined ? "[admin]" : groups }, body || {}, (status, payload) => ({ status, ...payload }), "Ala", deps)
+        .catch((error) => { if (!error.status) throw error; return { status: error.status, error: error.message }; });
+    }
+
+    // Claude has asked, and the player sees `count` proposed models.
+    async function asked(count) {
+      world.ddb.items.set("USER#alice\tTRIPOCHECK", { pk: "USER#alice", sk: "TRIPOCHECK", at: Date.now(), ok: true, balance: 1000 });
+      await call("alice", "POST", "/agent/key", { key: KEY });
+      world.seen = [];
+      const steps = [{ asks: true, orders: ORDERS.slice(0, count) }, { version: 1 }];
+      world.run = async (folder, map) => {
+        const file = path.join(folder, "talk.json");
+        const talk = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { version: 0, name: "", log: [], attempts: 5, attempt: 1, usage: { usd: 0, seconds: 0 } };
+        world.seen.push({ dressing: Boolean(map.dressing), models: JSON.parse(fs.readFileSync(path.join(folder, "own/models.json"), "utf8")), files: fs.readdirSync(path.join(folder, "own")).sort() });
+        const next = map.dressing ? { version: talk.version + 1 } : steps.shift() || {};
+        if (map.pending) talk.log.push({ who: "player", text: map.pending });
+        talk.log.push({ who: "agent", text: "Tekst", orders: next.orders });
+        if (next.version) {
+          const pack = path.join(folder, "versions", String(next.version));
+          fs.mkdirSync(pack, { recursive: true });
+          for (const [name, value] of Object.entries(GAME)) fs.writeFileSync(path.join(pack, name), JSON.stringify(value));
+          talk.version = next.version;
+        }
+        Object.assign(talk, { status: "ready", error: "", waiting: next.asks ? [{}] : [] });
+        fs.writeFileSync(file, JSON.stringify(talk));
+        return { code: 0, problem: "" };
+      };
+      const { map, ...rest } = await ask("", { text: "Lodowa kraina", kind: "script", looks: { fresh: count } });
+      assert.equal(rest.status, 200, rest.error);
+      await work();
+      return map.id;
+    }
+
+    // One look of the worker at every waiting model.
+    async function tripo() {
+      const now = modelJobs.splice(0);
+      for (const job of now) {
+        await handleModelJob(job, {
+          ddb: world.ddb, table: "test", bucket: "drafts", s3: world.s3, url: world.url, allowHttp: true, key: async () => "tsk", log: (text) => world.logs.push(text),
+          queue: async (next) => { modelJobs.push(next); }, dress: async (next) => { world.jobs.push(next); },
+        });
+      }
+    }
+
+    beforeEach(() => {
+      modelJobs = [];
+      world.tasks = new Map();
+      world.http = http.createServer(async (request, response) => {
+        const parts = [];
+        for await (const part of request) parts.push(part);
+        const send = (data) => response.end(JSON.stringify({ code: 0, data }));
+        if (request.url === "/model.glb") return response.end(fs.readFileSync(path.join(__dirname, "../web/models/moba/demon-wieza.glb")));
+        if (request.method === "POST") {
+          const name = JSON.parse(Buffer.concat(parts)).prompt.match(/A (\S+) of ice/)[1];
+          world.tasks.set(name, "running");
+          return send({ task_id: encodeURIComponent(name) });
+        }
+        const status = world.tasks.get(decodeURIComponent(decodeURIComponent(request.url.split("/").pop())));
+        return send({ status, progress: 50, credits_consumed: 40, output: { model_url: world.url + "/model.glb" } });
+      });
+      return new Promise((resolve) => world.http.listen(0, "127.0.0.1", () => {
+        world.url = "http://127.0.0.1:" + world.http.address().port;
+        resolve();
+      }));
+    });
+    afterEach(() => world.http.close());
+
+    it("checks before the start whether the credits are enough", async () => {
+      await call("alice", "POST", "/agent/key", { key: KEY });
+      const start = (fresh, groups) => ask("", { text: "Mapa", kind: "script", looks: { fresh } }, groups);
+      assert.equal((await start(1.5)).status, 400);
+      assert.match((await start(2)).error, /Nie znam jeszcze stanu konta Tripo/);
+      const check = (value) => world.ddb.items.set("USER#alice\tTRIPOCHECK", { pk: "USER#alice", sk: "TRIPOCHECK", at: Date.now(), ok: true, balance: 100, ...value });
+      check({ at: Date.now() - 3600000 });
+      assert.equal((await start(2)).status, 409, "an old balance says nothing");
+      check({});
+      const poor = await start(3);
+      assert.ok(poor.status === 402 && /jest za mało kredytów: 100/.test(poor.error) && /Starczy na 2 z 3/.test(poor.error), poor.error);
+      check({ balance: 100000 });
+      assert.match((await start(101)).error, /jest miejsce na 100/);
+      assert.equal(models().length, 0);
+      const fine = await start(2);
+      assert.deepEqual(fine.map.looks, { official: true, own: [], fresh: 2 });
+    });
+
+    it("takes all credits with the agreement, once, and only for proposed models", async () => {
+      const { checkOrder } = require("./models");
+      settings("off", 50);
+      await assert.rejects(checkOrder(world.ddb, "test", "alice", 1, false), /wyłączone/);
+      settings("all", 50);
+      const id = await asked(4);
+      const agree = (order, price, groups) => ask("/" + id + "/messages", { text: "Zgoda", order, price }, groups);
+      const all = ORDERS.map((order) => order.id);
+      credits(120);
+      const poor = await agree(all, 200, "");
+      assert.ok(poor.status === 402 && /Starczy na 2 z 4/.test(poor.error), poor.error);
+      credits(230);
+      assert.equal((await agree(all, 100, "")).status, 409, "another price than on the screen");
+      assert.equal((await agree(["nowy-9"], 50, "")).status, 409);
+      assert.deepEqual([balance(), models().length, modelJobs.length], [230, 0, 0]);
+      const answers = await Promise.all([agree(all, 200, ""), agree(all, 200, "")]);
+      assert.deepEqual(answers.map((answer) => answer.status).sort(), [200, 409], JSON.stringify(answers));
+      assert.deepEqual([balance(), models().length], [30, 4]);
+      assert.equal(item("alice", "MYMAP#" + id).orders.length, 4);
+      assert.equal((await agree(all, 200, "")).status, 409);
+      assert.equal(balance(), 30);
+    });
+
+    it("makes the map at once and puts the models in when the last one is ready", async () => {
+      settings("all", 50);
+      credits(200);
+      const id = await asked(4);
+      assert.equal((await ask("/" + id + "/messages", { text: "Zgoda", order: ORDERS.map((order) => order.id), price: 200 }, "")).status, 200);
+      await work();
+      let shown = await ask("/" + id, null, "");
+      assert.deepEqual([shown.map.version, shown.map.looks.price, shown.map.orders.map((order) => order.status).join()], [1, 50, "working,working,working,working"]);
+      assert.ok(world.seen[1].models.models.every((model) => model.waiting) && world.seen[1].models.new === 4);
+
+      await tripo();
+      assert.deepEqual([...world.tasks.keys()], ["Twierdza", "Wieża", "Brama"], "three at once");
+      world.tasks.set("Twierdza", "success");
+      world.tasks.set("Wieża", "failed");
+      await tripo();
+      await work();
+      assert.equal(balance(), 50, "a failed model gives the credits back");
+      assert.equal((await ask("/" + id, null, "")).map.version, 1, "the others are still being made");
+      world.tasks.set("Brama", "success");
+      await tripo();
+      assert.ok(world.tasks.has("Mur"), "the fourth starts after the first");
+      world.tasks.set("Mur", "success");
+      while (modelJobs.length) await tripo();
+      await work();
+
+      shown = await ask("/" + id, null, "");
+      assert.deepEqual([shown.map.version, shown.map.status, shown.map.how !== "", shown.map.orders.map((order) => order.status).join()], [2, "ready", true, "ready,error,ready,ready"], world.logs.join());
+      assert.equal(world.howRuns.length, 1, "the same rules need no new instruction");
+      const last = world.seen.at(-1);
+      assert.deepEqual([last.dressing, last.files, world.seen.length], [true, ["models.json", "nowy-1.glb", "nowy-3.glb", "nowy-4.glb"], 3]);
+      assert.match(last.models.models[1].error, /nie zrobiło tego modelu/);
+      assert.equal(item("alice", "AGENTLOCK"), undefined);
+    });
   });
 
   it("lets the player choose from any number of own models", async () => {
