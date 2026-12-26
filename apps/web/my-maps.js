@@ -317,6 +317,14 @@
     dots(starts, "#ffffff", 4);
   }
 
+  // The same groups as on the shelf in /resources.
+  const BUILDING = new Set(["start", "supply", "producer", "production", "nexus", "portal", "resource"]);
+  function unitTables(units) {
+    const groupOf = (unit) => (unit.role === "tower" ? "Wieże" : BUILDING.has(unit.role) ? "Budynki" : "Postacie");
+    return ["Postacie", "Budynki", "Wieże"].map((caption) => [caption, units.filter((unit) => groupOf(unit) === caption)]).filter(([, group]) => group.length)
+      .map(([caption, group]) => table(caption, ["Nazwa", "Rodzaj", "Życie", "Obrażenia", "Zasięg"], group.map((unit) => [unit.name, ROLE[unit.role] || unit.role, unit.hp, unit.damage + " co " + String(unit.attackMs / 1000).replace(".", ",") + " s", String(unit.range).replace(".", ",")])));
+  }
+
   function previewGame(shown) {
     const canvas = el("canvas", "my-maps-canvas");
     drawGame(canvas, shown);
@@ -328,7 +336,7 @@
       canvas,
       el("p", "muted", "Niebieskie koła to budynki graczy, białe to start, pomarańczowe to kopalnie albo miejsca używane przez skrypt, linie to drogi."),
       el("p", "", "Gracze: " + shown.players + " · złoto na start: " + shown.gold),
-      table("Jednostki", ["Nazwa", "Rodzaj", "Życie", "Obrażenia", "Zasięg"], shown.units.map((unit) => [unit.name, ROLE[unit.role] || unit.role, unit.hp, unit.damage + " co " + String(unit.attackMs / 1000).replace(".", ",") + " s", String(unit.range).replace(".", ",")])),
+      ...unitTables(shown.units),
       rules,
     ];
   }

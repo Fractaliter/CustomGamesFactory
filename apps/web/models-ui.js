@@ -2,6 +2,14 @@
 (function () {
   const KINDS = { admin: "Od administratora", model: "Model", refund: "Zwrot za model", payment: "Doładowanie", payback: "Zwrot wpłaty" };
 
+  const TYPES = [["unit", "Postać"], ["building", "Budynek"], ["tower", "Wieża"], ["other", "Przedmiot"]];
+  const EXAMPLES = {
+    unit: "Opisz postać, np. kamienny golem z mchem na ramionach",
+    building: "Opisz budynek, np. chata zielarki kryta strzechą, z suszonymi ziołami na ścianach",
+    tower: "Opisz wieżę, np. lodowa wieża z kryształem na szczycie",
+    other: "Opisz przedmiot, np. stara skrzynia okuta żelazem",
+  };
+
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -14,6 +22,19 @@
     node.type = "button";
     node.addEventListener("click", onClick);
     return node;
+  }
+
+  function kindSelect(value) {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Rodzaj modelu");
+    (value ? TYPES : [["", "Wybierz rodzaj"], ...TYPES]).forEach(([id, label]) => {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = label;
+      select.append(option);
+    });
+    select.value = value;
+    return select;
   }
 
   function history(entries) {
@@ -51,7 +72,10 @@
 
     const form = el("form", "admin-model-form");
     const prompt = document.createElement("textarea");
-    prompt.placeholder = "Opisz model, np. kamienny golem z mchem na ramionach, stoi prosto, ręce lekko odsunięte";
+    const kind = kindSelect("unit");
+    const example = () => { prompt.placeholder = EXAMPLES[kind.value]; };
+    kind.addEventListener("change", example);
+    example();
     prompt.maxLength = 1024;
     prompt.rows = 4;
     prompt.required = true;
@@ -70,12 +94,12 @@
     });
     const send = el("button", "primary", "Wygeneruj");
     send.type = "submit";
-    form.append(prompt, name, faces, send, cost);
+    form.append(kind, prompt, name, faces, send, cost);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       send.disabled = true;
       act(async () => {
-        await api(path, { method: "POST", body: { prompt: prompt.value, name: name.value, faces: Number(faces.value), price } });
+        await api(path, { method: "POST", body: { prompt: prompt.value, name: name.value, faces: Number(faces.value), kind: kind.value, price } });
         prompt.value = "";
         name.value = "";
       }).finally(() => {
@@ -209,6 +233,12 @@
         actions.append(button(retryLabel(model), () => post("retry"), true));
       } else {
         card.append(el("span", "muted", (model.bytes / 1048576).toFixed(1).replace(".", ",") + " MB" + (model.listed ? " · na półce" : "")));
+        const type = kindSelect(model.kind);
+        type.addEventListener("change", () => act(async () => {
+          await api(path + "/" + encodeURIComponent(model.id) + "/kind", { method: "POST", body: { kind: type.value } });
+          await refresh();
+        }));
+        card.append(type);
         actions.append(button("Obejrzyj", () => act(() => show(model.id))));
         if (admin) actions.append(button(model.listed ? "Zdejmij z półki" : "Na półkę fabryki", () => post(model.listed ? "unpublish" : "publish"), !model.listed));
       }

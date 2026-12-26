@@ -356,10 +356,10 @@ canvas.resources-map-hero {
 .resources-upload-card { justify-items: start; }
 .resources-filters {
   display: grid;
-  grid-template-columns: auto minmax(8rem, 12rem) auto minmax(12rem, 1fr);
+  grid-template-columns: auto minmax(8rem, 11rem) auto minmax(8rem, 11rem) auto minmax(10rem, 1fr);
   gap: 8px 12px;
   align-items: center;
-  max-width: 36rem;
+  max-width: 52rem;
 }
 .resources-filters label { grid-column: auto; }
 .resources-filters select,
@@ -374,7 +374,16 @@ canvas.resources-map-hero {
   color: var(--steel);
   font-size: 0.85rem;
 }
-.resources-catalog { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.resources-catalog { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.resources-catalog .resources-card { align-content: start; min-width: 0; padding: 12px; overflow-wrap: anywhere; }
+.resources, .resources-section, .resources-upload { grid-template-columns: minmax(0, 1fr); }
+.resources-upload input { min-width: 0; max-width: 100%; }
+.resources-section { display: grid; gap: 12px; padding-top: 14px; border-top: 2px solid var(--line); }
+.resources-section[hidden], .resources-section [hidden], .resources-section-head [hidden] { display: none; }
+.resources-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 44px; }
+.resources .resources-section-head h2 { margin: 0; }
+.resources-count { color: var(--muted); font-weight: 400; }
+.resources-model-thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #28231f; color: var(--muted); font-size: 0.85rem; }
 .resources-pager {
   display: flex;
   gap: 12px;
@@ -385,8 +394,11 @@ canvas.resources-map-hero {
   opacity: 0.45;
   cursor: default;
 }
-@media (max-width: 640px) {
+@media (max-width: 800px) {
   .resources-filters { grid-template-columns: 1fr; }
+  .resources-catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .resources-catalog .resources-card { padding: 8px; }
+  .resources-catalog .resources-sprite { zoom: 0.8; }
 }
 
 .editor-maps {
@@ -456,7 +468,7 @@ canvas.resources-map-hero {
 /* Scanners need a light edge around the code. */
 .admin-qr { display: block; width: 240px; max-width: 100%; image-rendering: pixelated; background: #fff; }
 
-.resources { max-width: 1240px; gap: 18px; padding: 28px; background: rgba(12, 10, 9, 0.94); border: 2px solid var(--steel); }
+.resources { max-width: 1240px; gap: 18px; padding: clamp(14px, 3vw, 28px); background: rgba(12, 10, 9, 0.94); border: 2px solid var(--steel); }
 .resources-kind { color: var(--gold); }
 .editor-map-card { border-width: 2px; border-color: var(--steel); background: #12100e; }
 

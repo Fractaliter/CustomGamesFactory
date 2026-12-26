@@ -11,6 +11,13 @@ const MAX_PROMPT = 1024;
 const MAX_NAME = 48;
 const MAX_WORKING = 3;
 const MAX_MODELS = 100;
+// What a model is. Tripo hears it too, so a tower does not come out as a figure in front of a castle.
+const KINDS = {
+  unit: "Single full-body game character or creature, standing upright, arms slightly away from the body, no base.",
+  building: "Single standalone game building, whole building visible from outside, no characters.",
+  tower: "Single standalone defensive game tower, taller than wide, no characters.",
+  other: "Single standalone game prop, no characters.",
+};
 const FACES = [5000, 10000, 20000];
 // A job looks at the task every few seconds, so a record silent for this long has lost its worker.
 const SILENT_MS = 5 * 60 * 1000;
@@ -79,6 +86,7 @@ function publicModel(item) {
     name: item.name,
     prompt: item.prompt,
     faces: item.faces,
+    kind: item.kind || "",
     status: stopped ? "error" : item.status,
     error: stopped ? "Praca nad modelem stanęła. Ponów próbę." : item.error || "",
     progress: item.progress || 0,
@@ -101,6 +109,12 @@ async function withPreview(item, deps) {
   const model = publicModel(item);
   if (model.status === "ready" && item.preview) model.previewUrl = await deps.link(item.preview);
   return model;
+}
+
+// The words for Tripo. The player's own come first and never get cut.
+function orderText(item) {
+  const text = item.kind ? item.prompt + "\n" + KINDS[item.kind] : item.prompt;
+  return text.length > MAX_PROMPT ? item.prompt : text;
 }
 
 async function readOwned(ddb, table, sub, id) {
@@ -152,6 +166,11 @@ async function checkRoom(ddb, table, sub) {
   if (working.length >= MAX_WORKING) fail(409, "Naraz mogą powstawać najwyżej " + MAX_WORKING + " modele. Poczekaj na poprzednie.");
 }
 
+function readKind(kind) {
+  if (!Object.hasOwn(KINDS, kind)) fail(400, "Nieznany rodzaj modelu.");
+  return kind;
+}
+
 // Without a price the factory pays.
 async function createModel(ddb, table, sub, body, deps, price) {
   const prompt = String(body.prompt || "").trim();
@@ -159,10 +178,11 @@ async function createModel(ddb, table, sub, body, deps, price) {
   if (prompt.length > MAX_PROMPT) fail(400, "Opis może mieć najwyżej " + MAX_PROMPT + " znaków.");
   const faces = Number(body.faces || FACES[2]);
   if (!FACES.includes(faces)) fail(400, "Nieznana szczegółowość.");
+  const kind = readKind(body.kind || "unit");
   await checkRoom(ddb, table, sub);
   const id = "t-" + Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
   return start(ddb, table, {
-    pk: owner(sub), sk: modelSk(id), id, ownerSub: sub, prompt, faces,
+    pk: owner(sub), sk: modelSk(id), id, ownerSub: sub, prompt, faces, kind,
     name: String(body.name || "").trim().slice(0, MAX_NAME) || prompt.slice(0, MAX_NAME),
     createdAt: Date.now(),
     ...(price ? { price } : {}),
@@ -189,13 +209,25 @@ async function setListed(ddb, table, sub, id, listed) {
   if (listed) {
     await ddb.send(new PutCommand({
       TableName: table,
-      Item: { pk: SHELF, sk: modelSk(id), id, name: item.name, file: item.file, preview: item.preview, bytes: item.bytes, hash: item.hash, ownerSub: sub, createdAt: Date.now() },
+      Item: { pk: SHELF, sk: modelSk(id), id, name: item.name, kind: item.kind, file: item.file, preview: item.preview, bytes: item.bytes, hash: item.hash, ownerSub: sub, createdAt: Date.now() },
     }));
   } else {
     await ddb.send(new DeleteCommand({ TableName: table, Key: { pk: SHELF, sk: modelSk(id) } }));
   }
   item.listed = listed;
   await ddb.send(new PutCommand({ TableName: table, Item: item }));
+  return publicModel(item);
+}
+
+// Only where the model stands on the shelf. The model itself stays the same.
+async function setKind(ddb, table, sub, id, kind) {
+  readKind(kind);
+  const item = await readOwned(ddb, table, sub, id);
+  if (item.status !== "ready") fail(400, "Ten model nie jest jeszcze gotowy.");
+  item.kind = kind;
+  await ddb.send(new PutCommand({ TableName: table, Item: item }));
+  const shown = item.listed && await getItem(ddb, table, SHELF, modelSk(id));
+  if (shown) await ddb.send(new PutCommand({ TableName: table, Item: { ...shown, kind } }));
   return publicModel(item);
 }
 
@@ -254,14 +286,15 @@ async function handleAdminModels(method, path, ddb, table, sub, body, audit, inj
     return { model };
   }
   if (path === "/api/admin/models/check" && method === "POST") return { check: await startCheck(ddb, table, sub, deps) };
-  const match = path.match(/^\/api\/admin\/models\/([^/]+)(?:\/(retry|delete|publish|unpublish))?$/);
+  const match = path.match(/^\/api\/admin\/models\/([^/]+)(?:\/(retry|delete|publish|unpublish|kind))?$/);
   if (!match) fail(400, "Nieznana ścieżka.");
   const id = decodeURIComponent(match[1]);
   const action = match[2];
   if (method === "GET" && !action) return { model: await openModel(ddb, table, sub, id, deps) };
   if (method !== "POST" || !action) fail(400, "Nieznana ścieżka.");
   let result;
-  if (action === "retry") result = { model: await retryModel(ddb, table, sub, id, deps) };
+  if (action === "kind") result = { model: await setKind(ddb, table, sub, id, body.kind) };
+  else if (action === "retry") result = { model: await retryModel(ddb, table, sub, id, deps) };
   else if (action === "delete") {
     await deleteModel(ddb, table, sub, id, deps);
     result = { deleted: true };
@@ -296,11 +329,12 @@ async function handleMyModels(method, path, ddb, table, claims, body, injected) 
     if (await readBalance(ddb, table, sub) < settings.price) fail(402, "Masz za mało kredytów. Model kosztuje " + settings.price + ".");
     return { model: await createModel(ddb, table, sub, body, deps, settings.price) };
   }
-  const match = path.match(/^\/api\/my-models\/([^/]+)(?:\/(retry|delete))?$/);
+  const match = path.match(/^\/api\/my-models\/([^/]+)(?:\/(retry|delete|kind))?$/);
   if (!match) fail(400, "Nieznana ścieżka.");
   const id = decodeURIComponent(match[1]);
   if (method === "GET" && !match[2]) return { model: await openModel(ddb, table, sub, id, deps) };
   if (method === "POST" && match[2] === "retry") return { model: await retryModel(ddb, table, sub, id, deps) };
+  if (method === "POST" && match[2] === "kind") return { model: await setKind(ddb, table, sub, id, body.kind) };
   if (method === "POST" && match[2] === "delete") {
     await deleteModel(ddb, table, sub, id, deps);
     return { deleted: true };
@@ -316,11 +350,11 @@ async function handleShelf(method, path, ddb, table, claims, injected) {
   const items = await listItems(ddb, table, SHELF);
   return {
     models: await Promise.all(items.map(async (item) => ({
-      id: item.id, name: item.name, bytes: item.bytes, hash: item.hash,
+      id: item.id, name: item.name, kind: item.kind || "", bytes: item.bytes, hash: item.hash,
       fileUrl: await deps.link(item.file),
       previewUrl: item.preview ? await deps.link(item.preview) : "",
     }))),
   };
 }
 
-module.exports = { CHECK_SK, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, owner, refund, releaseModels };
+module.exports = { CHECK_SK, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, orderText, owner, refund, releaseModels };

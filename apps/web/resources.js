@@ -43,7 +43,7 @@
     { id: "sanktuarium", name: "Sanktuarium", note: "Budynek", file: "sanktuarium.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "gniazdo", name: "Gniazdo", note: "Budynek", file: "gniazdo.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "warsztat", name: "Warsztat", note: "Budynek", file: "warsztat.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "baszta", name: "Wieża", note: "Budynek", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "baszta", name: "Wieża", note: "Wieża", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "builder", name: "Chłop", note: "Budowniczy", file: "builder.png", previewClip: "walk", clips: BUILDER_CLIPS },
     { id: "budowniczy", name: "Budowniczy", note: "Budowniczy", file: "budowniczy.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "warrior", name: "Piechur", note: "Wojownik", file: "warrior.png", previewClip: "walk", clips: UNIT_CLIPS },
@@ -90,7 +90,7 @@
     { id: "aniol-sanktuarium", name: "Sanktuarium Aniołów", note: "Budynek", file: "aniol-sanktuarium.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-gniazdo", name: "Gniazdo Aniołów", note: "Budynek", file: "aniol-gniazdo.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-warsztat", name: "Warsztat Aniołów", note: "Budynek", file: "aniol-warsztat.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "aniol-baszta", name: "Wieża Aniołów", note: "Budynek", file: "aniol-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-baszta", name: "Wieża Aniołów", note: "Wieża", file: "aniol-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-miotacz", name: "Miotacz Demonów", note: "Jednostka", file: "demon-miotacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "demon-swietlisty", name: "Świetlisty Demonów", note: "Jednostka", file: "demon-swietlisty.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "demon-skrzydlak", name: "Skrzydlak Demonów", note: "Jednostka", file: "demon-skrzydlak.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
@@ -100,22 +100,40 @@
     { id: "demon-sanktuarium", name: "Sanktuarium Demonów", note: "Budynek", file: "demon-sanktuarium.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-gniazdo", name: "Gniazdo Demonów", note: "Budynek", file: "demon-gniazdo.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-warsztat", name: "Warsztat Demonów", note: "Budynek", file: "demon-warsztat.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "demon-baszta", name: "Wieża Demonów", note: "Budynek", file: "demon-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-baszta", name: "Wieża Demonów", note: "Wieża", file: "demon-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "dom", name: "Dom", note: "Budynek", file: "dom.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "rts-gold-mine", name: "Kopalnia RTS", note: "Budynek", file: "gold-mine.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, wide: true },
     { id: "rts-tree", name: "Drzewo RTS", note: "Dekoracja mapy", file: "tree.png", folder: "rts", map: "RTS" },
   ];
-  const PAGE_SIZE = 8;
+  const PAGE_SIZE = 10;
   const TYPE_LABELS = {
     all: "Wszystkie",
     sprite: "Sprite 2D",
     model: "Model 3D",
     map: "Mapa",
   };
+  const KIND_LABELS = { all: "Wszystkie", unit: "Postacie", building: "Budynki", tower: "Wieże", other: "Przedmioty" };
+  // One section of the shelf for each type and kind, in this order. Each has its own pages.
+  const SECTIONS = [{ name: "map", title: "Mapy", type: "map", kind: "" }];
+  [["model", " 3D"], ["sprite", " 2D"]].forEach(([type, ending]) => {
+    ["unit", "building", "tower", "other"].forEach((kind) => SECTIONS.push({ name: type + "-" + kind, title: KIND_LABELS[kind] + ending, type, kind }));
+  });
+
+  function spriteKind(sprite) {
+    if (!sprite.previewClip) return "other";
+    if (sprite.previewClip === "walk") return "unit";
+    return sprite.note === "Wieża" || /baszta/.test(sprite.id) ? "tower" : "building";
+  }
+
+  function modelKind(model) {
+    if (/-wieza$/.test(model.id)) return "tower";
+    return /-nexus$/.test(model.id) ? "building" : "unit";
+  }
   let viewer = null;
   let objectUrls = [];
   let animStops = [];
-  let listHref = "/resources";
+  // Every page loads anew, so the way back to the same place on the shelf is where the visitor came from.
+  let listHref = String(document.referrer || "").startsWith(window.location.origin + "/resources?") ? document.referrer : "/resources";
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -212,7 +230,8 @@
     let handle = 0;
     let stopped = false;
     function loop(now) {
-      if (stopped) return;
+      // A card that left the page stops by itself.
+      if (stopped || view.isConnected === false) return;
       if (!last) last = now;
       if (now - last >= delay) {
         const steps = Math.floor((now - last) / delay);
@@ -255,6 +274,11 @@
 
   function fileUrl(model) {
     return "/models/" + model.file;
+  }
+
+  // A small picture made by tools/make-model-thumbs.mjs, so the shelf does not download the models.
+  function thumbUrl(model) {
+    return "/models/thumbs/" + model.id + ".jpg";
   }
 
   function spriteUrl(sprite) {
@@ -375,19 +399,22 @@
   function readFilters() {
     const params = new URLSearchParams(window.location.search || "");
     const type = params.get("type") || "all";
-    const page = Number.parseInt(params.get("page") || "1", 10);
-    return {
-      type: TYPE_LABELS[type] ? type : "all",
-      q: String(params.get("q") || "").trim(),
-      page: Number.isFinite(page) && page > 0 ? page : 1,
-    };
+    const pages = {};
+    SECTIONS.forEach(({ name }) => {
+      const page = Number.parseInt(params.get("page-" + name) || "1", 10);
+      pages[name] = page > 0 ? page : 1;
+    });
+    return { type: TYPE_LABELS[type] ? type : "all", kind: KIND_LABELS[params.get("kind")] ? params.get("kind") : "all", q: String(params.get("q") || "").trim(), pages };
   }
 
   function filtersHref(filters) {
     const params = new URLSearchParams();
     if (filters.type && filters.type !== "all") params.set("type", filters.type);
+    if (filters.kind && filters.kind !== "all") params.set("kind", filters.kind);
     if (filters.q) params.set("q", filters.q);
-    if (filters.page && filters.page > 1) params.set("page", String(filters.page));
+    SECTIONS.forEach(({ name }) => {
+      if (filters.pages && filters.pages[name] > 1) params.set("page-" + name, String(filters.pages[name]));
+    });
     const query = params.toString();
     return query ? "/resources?" + query : "/resources";
   }
@@ -415,6 +442,7 @@
     SPRITES.forEach((sprite) => {
       items.push({
         type: "sprite",
+        kind: spriteKind(sprite),
         id: sprite.id,
         name: sprite.name,
         note: sprite.note,
@@ -426,22 +454,26 @@
     MODELS.forEach((model) => {
       items.push({
         type: "model",
+        kind: modelKind(model),
         id: model.id,
         name: model.name,
         note: model.note,
         href: "/resources/" + model.id,
-        previewUrl: "",
+        previewUrl: thumbUrl(model),
         search: [model.id, model.name, model.note, model.file, "model", "3d"].join(" "),
       });
     });
     (made || []).forEach((model) => {
       items.push({
         type: "model",
+        // Models from before the kinds have none.
+        kind: KIND_LABELS[model.kind] ? model.kind : "other",
         id: model.id,
         name: model.name,
         note: "Model fabryki",
         href: "/resources/made/" + encodeURIComponent(model.id),
         previewUrl: model.previewUrl,
+        fileUrl: model.fileUrl,
         search: [model.id, model.name, "model", "3d", "tripo"].join(" "),
       });
     });
@@ -452,6 +484,7 @@
     const needle = fold(filters.q);
     return items.filter((item) => {
       if (filters.type !== "all" && item.type !== filters.type) return false;
+      if (filters.kind && filters.kind !== "all" && item.kind !== filters.kind) return false;
       if (!needle) return true;
       return fold(item.search + " " + item.name + " " + item.note).includes(needle);
     });
@@ -504,13 +537,87 @@
       card.className += " resources-sprite-card";
       const sprite = spriteById(item.id);
       card.append(sprite ? spritePreview(sprite, "resources-sprite") : previewImage(item.previewUrl, item.name, "resources-sprite"));
-    } else if (item.previewUrl) {
-      card.append(previewImage(item.previewUrl, item.name, "resources-sprite"));
+    } else {
+      const thumb = previewImage(item.previewUrl, item.name, "resources-model-thumb");
+      card.append(thumb);
+      if (!item.previewUrl && item.fileUrl) whenSeen(card, () => drawModel(thumb, item.name, async () => item.fileUrl));
     }
-    card.append(el("span", "resources-kind", TYPE_LABELS[item.type]));
     card.append(el("strong", "", item.name));
     card.append(el("span", "muted", item.note));
     return card;
+  }
+
+  // Runs once, when the card comes near the screen.
+  function whenSeen(card, run) {
+    if (!window.IntersectionObserver) return run();
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      seen.disconnect();
+      run();
+    }, { rootMargin: "200px" });
+    seen.observe(card);
+  }
+
+  // Draws a picture of a model that has none. One at a time, because each one is a whole model to download and draw.
+  let drawing = Promise.resolve();
+  function drawModel(place, name, findUrl) {
+    drawing = drawing.then(async () => {
+      if (!place.isConnected) return;
+      const module = await import("/resources-viewer.js");
+      const blob = await module.snapshot(await findUrl());
+      place.replaceWith(previewImage(rememberUrl(URL.createObjectURL(blob)), name, "resources-model-thumb"));
+    }).catch(() => {
+      place.textContent = "Bez podglądu";
+    });
+  }
+
+  // A heading with the number of things, buttons of pages next to it and the cards below.
+  function shelfSection(title, name, onPage) {
+    const box = el("section", "resources-section");
+    box.setAttribute("aria-label", title);
+    box.dataset.section = name;
+    const heading = el("h2", "", title + " ");
+    const count = el("span", "resources-count");
+    heading.append(count);
+    const pager = el("nav", "resources-pager");
+    pager.setAttribute("aria-label", "Strony: " + title);
+    let page = 1;
+    const step = (label, by) => {
+      const button = el("button", "", label);
+      button.type = "button";
+      button.addEventListener("click", () => onPage(page + by));
+      return button;
+    };
+    const prev = step("Poprzednia", -1);
+    const next = step("Następna", 1);
+    const where = el("span", "muted");
+    pager.append(prev, where, next);
+    pager.hidden = true;
+    const head = el("div", "resources-section-head");
+    head.append(heading, pager);
+    const status = el("p", "muted", "Wczytuję…");
+    const grid = el("div", "resources-grid resources-catalog");
+    box.append(head, status, grid);
+    return {
+      box,
+      say(text, isError) {
+        status.className = isError ? "error" : "muted";
+        status.textContent = text;
+        status.hidden = !text;
+      },
+      // Returns the page that is really shown.
+      show(items, wanted, cardOf) {
+        const sliced = pageSlice(items, wanted);
+        page = sliced.page;
+        count.textContent = String(items.length);
+        where.textContent = page + " z " + sliced.pages;
+        prev.disabled = page <= 1;
+        next.disabled = page >= sliced.pages;
+        pager.hidden = sliced.pages < 2;
+        grid.replaceChildren(...sliced.items.map(cardOf));
+        return page;
+      },
+    };
   }
 
   function backLink() {
@@ -528,7 +635,7 @@
     root.innerHTML = "";
     const wrap = el("section", "resources");
     wrap.append(el("h1", "", "Zasoby"));
-    wrap.append(el("p", "muted", "Oficjalne mapy, sprite'y 2D i modele 3D fabryki. Filtruj po typie albo nazwie."));
+    wrap.append(el("p", "muted", "Oficjalne mapy, sprite'y 2D i modele 3D fabryki. Każdy rodzaj ma swoją sekcję."));
 
     const filters = readFilters();
     writeFilters(filters);
@@ -547,6 +654,18 @@
       typeSelect.append(option);
     });
     typeSelect.value = filters.type;
+    const kindLabel = el("label", "", "Rodzaj");
+    kindLabel.htmlFor = "resource-kind";
+    const kindSelect = document.createElement("select");
+    kindSelect.id = "resource-kind";
+    kindSelect.name = "kind";
+    Object.entries(KIND_LABELS).forEach(([value, label]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      kindSelect.append(option);
+    });
+    kindSelect.value = filters.kind;
     const searchLabel = el("label", "", "Szukaj");
     searchLabel.htmlFor = "resource-search";
     const searchInput = document.createElement("input");
@@ -555,22 +674,29 @@
     searchInput.type = "search";
     searchInput.placeholder = "Nazwa, plik albo opis";
     searchInput.value = filters.q;
-    form.append(typeLabel, typeSelect, searchLabel, searchInput);
+    form.append(typeLabel, typeSelect, kindLabel, kindSelect, searchLabel, searchInput);
     wrap.append(form);
 
-    const status = el("p", "muted", "Wczytuję oficjalne mapy…");
-    wrap.append(status);
-    const grid = el("div", "resources-grid resources-catalog");
-    wrap.append(grid);
-    const pager = el("nav", "resources-pager");
-    pager.setAttribute("aria-label", "Strony zasobów");
-    wrap.append(pager);
+    const nothing = el("p", "muted", "Brak zasobów dla tych filtrów.");
+    nothing.hidden = true;
+    wrap.append(nothing);
+    const sections = {};
+    SECTIONS.forEach(({ name, title }) => {
+      sections[name] = shelfSection(title, name, (page) => {
+        filters.pages[name] = page;
+        paintSection(name);
+      });
+      sections[name].box.hidden = true;
+      wrap.append(sections[name].box);
+    });
 
     // Stays empty until the admin turns it on.
     const maker = el("div", "resources-maker");
     wrap.append(maker);
 
-    wrap.append(el("h2", "", "Moje zasoby"));
+    let own = [];
+    const mine = shelfSection("Moje zasoby", "own", (page) => mine.show(own, page, uploadCard));
+    wrap.append(mine.box);
     wrap.append(el("p", "muted", "Wgraj własny obraz 2D albo model 3D. Widzisz je tylko Ty."));
     const uploadForm = el("form", "resources-upload");
     uploadForm.setAttribute("aria-label", "Wgraj własny zasób");
@@ -594,106 +720,88 @@
     const uploadStatus = el("p", "muted", "");
     uploadForm.append(fileLabel, fileInput, nameLabel, nameInput, uploadBtn, uploadStatus);
     wrap.append(uploadForm);
-    const uploadGrid = el("div", "resources-grid resources-uploads");
-    wrap.append(uploadGrid);
     root.append(wrap);
 
-    let maps = [];
-    let made = [];
+    let maps = null;
+    let made = null;
     let mapsError = "";
 
-    function paintCatalog(nextFilters) {
-      stopAnims();
-      const filtersNow = nextFilters || readFilters();
-      const matched = filterItems(officialItems(maps, made), filtersNow);
-      const sliced = pageSlice(matched, filtersNow.page);
-      filtersNow.page = sliced.page;
-      writeFilters(filtersNow);
-      grid.replaceChildren();
-      if (!matched.length) {
-        status.className = mapsError ? "error" : "muted";
-        status.textContent = mapsError || "Brak zasobów dla tych filtrów.";
-      } else {
-        status.className = mapsError ? "error" : "muted";
-        status.textContent = mapsError
-          ? mapsError
-          : matched.length + " zasobów · strona " + sliced.page + " z " + sliced.pages + ".";
-        sliced.items.forEach((item) => grid.append(catalogCard(item)));
-      }
-      pager.replaceChildren();
-      const prev = el("button", "", "Poprzednia");
-      prev.type = "button";
-      prev.disabled = sliced.page <= 1;
-      prev.addEventListener("click", () => {
-        paintCatalog({ type: filtersNow.type, q: filtersNow.q, page: sliced.page - 1 });
+    function paintSection(name) {
+      const shelf = sections[name];
+      const { type, kind } = SECTIONS.find((section) => section.name === name);
+      shelf.box.hidden = (filters.type !== "all" && filters.type !== type) || (filters.kind !== "all" && filters.kind !== kind);
+      if (type === "map" && !maps) return;
+      // A section hidden by the filter holds no cards, so nothing moves in it.
+      const matched = shelf.box.hidden ? [] : filterItems(officialItems(maps || [], made), { type, kind: kind || "all", q: filters.q });
+      const page = shelf.show(matched, filters.pages[name], catalogCard);
+      // Before the models made by Tripo arrive, a far page may not be there yet.
+      if (!shelf.box.hidden && (type !== "model" || made)) filters.pages[name] = page;
+      const error = name === "map" ? mapsError : "";
+      shelf.say(error, Boolean(error));
+      if (!matched.length && !error) shelf.box.hidden = true;
+      nothing.hidden = SECTIONS.some((other) => !sections[other.name].box.hidden);
+      writeFilters(filters);
+    }
+
+    function applyFilters() {
+      filters.type = typeSelect.value;
+      filters.kind = kindSelect.value;
+      filters.q = String(searchInput.value || "").trim();
+      SECTIONS.forEach(({ name }) => {
+        filters.pages[name] = 1;
+        paintSection(name);
       });
-      const next = el("button", "", "Następna");
-      next.type = "button";
-      next.disabled = sliced.page >= sliced.pages;
-      next.addEventListener("click", () => {
-        paintCatalog({ type: filtersNow.type, q: filtersNow.q, page: sliced.page + 1 });
-      });
-      pager.append(prev, el("span", "muted", "Strona " + sliced.page + " z " + sliced.pages), next);
     }
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      paintCatalog({ type: typeSelect.value, q: String(searchInput.value || "").trim(), page: 1 });
+      applyFilters();
     });
-    typeSelect.addEventListener("change", () => {
-      paintCatalog({ type: typeSelect.value, q: String(searchInput.value || "").trim(), page: 1 });
-    });
-    searchInput.addEventListener("input", () => {
-      paintCatalog({ type: typeSelect.value, q: String(searchInput.value || "").trim(), page: 1 });
-    });
+    typeSelect.addEventListener("change", applyFilters);
+    kindSelect.addEventListener("change", applyFilters);
+    searchInput.addEventListener("input", applyFilters);
 
     apiJson(user, "/my-models").then((first) => {
       if (!first.enabled || !maker.isConnected) return;
       maker.append(el("h2", "", "Zrób model 3D"));
-      maker.append(el("p", "muted", "Opisz postać, budowlę albo przedmiot. Model widzisz tylko Ty."));
+      maker.append(el("p", "muted", "Wybierz rodzaj: postać, budynek, wieża albo przedmiot, i opisz go. Model widzisz tylko Ty."));
       making = window.CGFModels.mount(maker, { api: (path, options) => apiJson(user, path, options), path: "/my-models", first });
     }).catch(() => {});
 
+    SECTIONS.forEach(({ name }) => paintSection(name));
     // Without these models the rest of the shelf still works.
-    const madeModels = loadMade(user).catch(() => []);
-    try {
-      maps = await loadMaps();
-    } catch (error) {
+    loadMade(user).catch(() => []).then((models) => {
+      made = models;
+      SECTIONS.filter((section) => section.type === "model").forEach(({ name }) => paintSection(name));
+    });
+    loadMaps().catch((error) => {
       mapsError = error.message;
+      return [];
+    }).then((list) => {
+      maps = list;
+      paintSection("map");
+    });
+
+    function uploadCard(item) {
+      const card = el("a", "resources-card resources-catalog-card resources-upload-card");
+      card.href = "/resources/uploads/" + encodeURIComponent(item.id);
+      const thumb = el("div", "resources-model-thumb");
+      card.append(thumb, el("strong", "", item.name), el("span", "muted", (item.kind === "3d" ? "Model 3D" : "Obraz 2D") + " · " + item.fileName));
+      const file = async () => rememberUrl(URL.createObjectURL(await apiFile(user, "/resources/" + encodeURIComponent(item.id) + "/file")));
+      whenSeen(card, () => {
+        if (item.kind === "3d") return drawModel(thumb, item.name, file);
+        file().then((url) => thumb.replaceWith(previewImage(url, item.name, "resources-model-thumb")), () => { thumb.textContent = "Bez podglądu"; });
+      });
+      return card;
     }
-    made = await madeModels;
-    paintCatalog(filters);
 
     async function paintUploads() {
-      uploadGrid.replaceChildren();
       try {
-        const data = await apiJson(user, "/resources");
-        const items = data.resources || [];
-        if (!items.length) {
-          uploadGrid.append(el("p", "muted", "Nie masz jeszcze własnych zasobów."));
-          return;
-        }
-        for (const item of items) {
-          const card = el("a", "resources-card resources-upload-card");
-          card.href = "/resources/uploads/" + encodeURIComponent(item.id);
-          if (item.kind === "2d") {
-            try {
-              const blob = await apiFile(user, "/resources/" + encodeURIComponent(item.id) + "/file");
-              const img = document.createElement("img");
-              img.className = "resources-sprite";
-              img.src = rememberUrl(URL.createObjectURL(blob));
-              img.alt = item.name;
-              card.append(img);
-            } catch {
-              card.append(el("span", "muted", "Podgląd 2D"));
-            }
-          }
-          card.append(el("strong", "", item.name));
-          card.append(el("span", "muted", (item.kind === "3d" ? "Model 3D" : "Obraz 2D") + " · " + item.fileName));
-          uploadGrid.append(card);
-        }
+        own = (await apiJson(user, "/resources")).resources || [];
+        mine.show(own, 1, uploadCard);
+        mine.say(own.length ? "" : "Nie masz jeszcze własnych zasobów.");
       } catch (error) {
-        uploadGrid.append(el("p", "error", error.message));
+        mine.say(error.message, true);
       }
     }
 

@@ -5,7 +5,7 @@ const path = require("path");
 const load = (name) => require(require.resolve(name, { paths: [__dirname, path.join(__dirname, "../api")] }));
 const { PutObjectCommand } = load("@aws-sdk/client-s3");
 const { GetCommand, PutCommand } = load("@aws-sdk/lib-dynamodb");
-const { CHECK_SK, fileKey, modelSk, owner, refund } = require("../api/models");
+const { CHECK_SK, fileKey, modelSk, orderText, owner, refund } = require("../api/models");
 
 const TRIPO = "https://openapi.tripo3d.com/v3";
 const MODEL = "v3.5-20261108";
@@ -86,7 +86,7 @@ async function step(item, deps) {
     let made;
     try {
       made = await ask(deps, key, "POST", "/generation/text-to-model", {
-        prompt: item.prompt, model: MODEL, face_limit: item.faces, texture: true, pbr: true, texture_quality: "standard",
+        prompt: orderText(item), model: MODEL, face_limit: item.faces, texture: true, pbr: true, texture_quality: "standard",
       });
     } catch (error) {
       if (error instanceof Problem) throw error;
