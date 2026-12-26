@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 const { SecretsManagerClient, GetSecretValueCommand } = require("@aws-sdk/client-secrets-manager");
 const { GetCommand, PutCommand, QueryCommand, UpdateCommand } = require("@aws-sdk/lib-dynamodb");
+const mail = require("./mail");
 const { move, readCredits, readSettings: readModelSettings } = require("./credits");
 
 const STRIPE_URL = "https://api.stripe.com/v1/checkout/sessions";
@@ -50,7 +51,7 @@ async function defaultKeys() {
   return kept.keys;
 }
 
-const defaultDeps = { keys: defaultKeys, fetch: (...args) => fetch(...args), url: STRIPE_URL, site: SITE_URL };
+const defaultDeps = { keys: defaultKeys, fetch: (...args) => fetch(...args), url: STRIPE_URL, site: SITE_URL, mail };
 
 function forgetKeys() {
   kept = null;
@@ -87,6 +88,7 @@ async function savePaySettings(ddb, table, body, deps = defaultDeps) {
     if (!keys.secret || !keys.webhook) fail(400, "Najpierw wpisz oba klucze Stripe w zakładce Klucze.");
     // With a test key everybody could pay with the test card.
     if (access === "all" && modeOf(keys.secret) !== "live") fail(400, "Klucz jest testowy. Dla wszystkich graczy włączysz sprzedaż dopiero z kluczem na żywo.");
+    if (access === "all" && !(await deps.mail.ready())) fail(400, "Potwierdzenia zakupu nie dojdą do graczy, bo poczta nie jest gotowa. Zobacz docs/platnosci-stripe.md.");
   }
   await ddb.send(new PutCommand({ TableName: table, Item: { ...SETTINGS, access, tax: body.tax === true, packages } }));
   return { access, tax: body.tax === true, packages };
@@ -183,7 +185,7 @@ function checkSignature(raw, header, secret, now = Date.now()) {
   });
 }
 
-async function settle(ddb, table, session, live) {
+async function settle(ddb, table, session, live, deps) {
   const id = session.metadata && session.metadata.order;
   // A payment method that takes days sends async_payment_succeeded later.
   if (!id || session.payment_status !== "paid") return;
@@ -204,6 +206,28 @@ async function settle(ddb, table, session, live) {
     { Item: paid, ConditionExpression: "paidAt = :open", ExpressionAttributeValues: { ":open": 0 } });
   // "used" and "also" both mean that the same message came twice at once.
   if (stopped && (await readOrder(ddb, table, id)).status !== "paid") fail(500, "Wpłata nie została zapisana.");
+  // The credits are there already. A mail that fails must not make Stripe send the payment again, the admin sees it in the panel.
+  if (!stopped) await confirm(ddb, table, paid, session, deps).catch((error) => console.error("purchase mail: " + error.name));
+}
+
+async function confirm(ddb, table, order, session, deps) {
+  const to = session.customer_details && session.customer_details.email;
+  if (!to) fail(400, "Stripe nie podał adresu e-mail kupującego.");
+  await deps.mail.send(to, mail.confirmation(order));
+  await ddb.send(new UpdateCommand({ TableName: table, Key: orderKey(order.id), UpdateExpression: "SET mailedAt = :at", ExpressionAttributeValues: { ":at": Date.now() } }));
+}
+
+// The admin sends the confirmation again. The address is only in Stripe.
+async function resendConfirmation(ddb, table, id, deps = defaultDeps) {
+  const order = await readOrder(ddb, table, String(id));
+  if (!order || !order.paidAt || !order.checkout) fail(400, "Nie ma takiej wpłaty.");
+  const session = await askStripe(deps, "checkout/sessions/" + order.checkout);
+  try {
+    await confirm(ddb, table, order, session, deps);
+  } catch (error) {
+    console.error("purchase mail: " + error.name);
+    fail(400, error.status ? error.message : "E-mail nie wyszedł. Sprawdź, czy poczta jest gotowa.");
+  }
 }
 
 // A message about a refund or a dispute names only the payment. The link may be missing for two reasons:
@@ -281,7 +305,7 @@ async function handleWebhook(event, ddb, table, deps = defaultDeps) {
   const { webhook } = await deps.keys();
   if (!checkSignature(raw, headers["stripe-signature"] || headers["Stripe-Signature"], webhook)) fail(400, "Zły podpis.");
   const { type, data, livemode } = JSON.parse(raw.toString("utf8"));
-  if (type === "checkout.session.completed" || type === "checkout.session.async_payment_succeeded") await settle(ddb, table, data.object, Boolean(livemode));
+  if (type === "checkout.session.completed" || type === "checkout.session.async_payment_succeeded") await settle(ddb, table, data.object, Boolean(livemode), deps);
   else if (["charge.refunded", "refund.updated", "refund.failed"].includes(type)) {
     const order = await orderOfIntent(ddb, table, data.object.payment_intent, deps);
     if (order) await balanceOrder(ddb, table, order, deps);
@@ -293,14 +317,14 @@ async function listPayments(ddb, table) {
   const page = await ddb.send(new QueryCommand({
     TableName: table, IndexName: "gsi1", KeyConditionExpression: "gsi1pk = :pk", ExpressionAttributeValues: { ":pk": "PAYMENTS" }, ScanIndexForward: false, Limit: 200,
   }));
-  return (page.Items || []).map(({ id, sub, credits, amount, status, live, createdAt, paidAt, returned, disputed, tax, lost }) => ({
-    id, sub, credits, amount, status, live, createdAt, paidAt, returned: returned || 0, disputed: Boolean(disputed), tax: tax || 0, lost: lost || 0,
+  return (page.Items || []).map(({ id, sub, credits, amount, status, live, createdAt, paidAt, returned, disputed, tax, lost, mailedAt }) => ({
+    id, sub, credits, amount, status, live, createdAt, paidAt, returned: returned || 0, disputed: Boolean(disputed), tax: tax || 0, lost: lost || 0, mailed: Boolean(mailedAt),
   }));
 }
 
 async function readPayments(ddb, table, deps = defaultDeps) {
-  const [settings, payments, keys] = await Promise.all([readPaySettings(ddb, table), listPayments(ddb, table), deps.keys()]);
-  return { settings, payments, mode: modeOf(keys.secret), ready: Boolean(keys.secret && keys.webhook), webhookUrl: deps.site + "/api/stripe/webhook" };
+  const [settings, payments, keys, mailReady] = await Promise.all([readPaySettings(ddb, table), listPayments(ddb, table), deps.keys(), deps.mail.ready()]);
+  return { settings, payments, mode: modeOf(keys.secret), ready: Boolean(keys.secret && keys.webhook), mailReady, webhookUrl: deps.site + "/api/stripe/webhook" };
 }
 
-module.exports = { STRIPE_SECRETS: SECRETS, checkSignature, checkStripeKey, forgetKeys, handleWebhook, modeOf, readPayments, readWallet, savePaySettings, startCheckout };
+module.exports = { STRIPE_SECRETS: SECRETS, checkSignature, checkStripeKey, forgetKeys, handleWebhook, modeOf, readPayments, readWallet, resendConfirmation, savePaySettings, startCheckout };
