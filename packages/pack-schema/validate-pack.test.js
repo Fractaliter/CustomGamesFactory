@@ -17,6 +17,9 @@ function oldPack(name) {
   const folder = copyPack(path.join(__dirname, "..", "official-maps", name));
   fs.rmSync(path.join(folder, "script.luau"));
   fs.cpSync(path.join(__dirname, "old-rules", name), folder, { recursive: true });
+  // The pictures of items that came later.
+  const listed = fs.readFileSync(path.join(folder, "catalog.json"), "utf8");
+  fs.readdirSync(path.join(folder, "textures")).filter((file) => file.startsWith("item-") && !listed.includes(file)).forEach((file) => fs.rmSync(path.join(folder, "textures", file)));
   return folder;
 }
 

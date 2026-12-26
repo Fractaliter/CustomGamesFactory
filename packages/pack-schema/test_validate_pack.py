@@ -31,6 +31,11 @@ def old_pack(name):
     folder = copy_pack(ROOT / "packages" / "official-maps" / name)
     (folder / "script.luau").unlink()
     shutil.copytree(ROOT / "packages" / "pack-schema" / "old-rules" / name, folder, dirs_exist_ok=True)
+    # The pictures of items that came later.
+    listed = (folder / "catalog.json").read_text(encoding="utf-8")
+    for picture in (folder / "textures").glob("item-*.png"):
+        if picture.name not in listed:
+            picture.unlink()
     return folder
 
 
@@ -209,7 +214,7 @@ class PackContractTests(unittest.TestCase):
             ground = json.loads(json.dumps(world))
             next(place for place in ground["structures"] if "nexus" not in place["id"])["road"] = road
             ground["starts"] = [dict(ground["starts"][i % 2], id=f"start-{i + 1}", y=ground["starts"][i % 2]["y"] + i // 2) for i in range(players)]
-            for name, page in (("map", ground), ("logic", {**logic, "scriptApi": 5, "laneRules": True, **rules}), ("manifest", {**manifest, "players": players})):
+            for name, page in (("map", ground), ("logic", {**logic, "scriptApi": 6, "laneRules": True, **rules}), ("manifest", {**manifest, "players": players})):
                 (folder / f"{name}.json").write_text(json.dumps(page), encoding="utf-8")
             reseal(folder)
             validate_folder(folder)

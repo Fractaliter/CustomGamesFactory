@@ -1025,12 +1025,32 @@
       "texture": "textures/przyzwanie-bestii.png"
     },
     {
-      "id": "item-ostrze",
-      "texture": "textures/item-ostrze.png"
+      "id": "item-sztylet",
+      "texture": "textures/item-sztylet.png"
     },
     {
-      "id": "item-klinga",
-      "texture": "textures/item-klinga.png"
+      "id": "item-krysztal",
+      "texture": "textures/item-krysztal.png"
+    },
+    {
+      "id": "item-amulet",
+      "texture": "textures/item-amulet.png"
+    },
+    {
+      "id": "item-tarcza",
+      "texture": "textures/item-tarcza.png"
+    },
+    {
+      "id": "item-rubin",
+      "texture": "textures/item-rubin.png"
+    },
+    {
+      "id": "item-buty",
+      "texture": "textures/item-buty.png"
+    },
+    {
+      "id": "item-ostrze",
+      "texture": "textures/item-ostrze.png"
     },
     {
       "id": "item-rozdzka",
@@ -1045,8 +1065,36 @@
       "texture": "textures/item-serce.png"
     },
     {
-      "id": "item-buty",
-      "texture": "textures/item-buty.png"
+      "id": "item-skrzydla",
+      "texture": "textures/item-skrzydla.png"
+    },
+    {
+      "id": "item-klinga",
+      "texture": "textures/item-klinga.png"
+    },
+    {
+      "id": "item-klepsydra",
+      "texture": "textures/item-klepsydra.png"
+    },
+    {
+      "id": "item-zacmienie",
+      "texture": "textures/item-zacmienie.png"
+    },
+    {
+      "id": "item-kostur",
+      "texture": "textures/item-kostur.png"
+    },
+    {
+      "id": "item-korona",
+      "texture": "textures/item-korona.png"
+    },
+    {
+      "id": "item-bastion",
+      "texture": "textures/item-bastion.png"
+    },
+    {
+      "id": "item-tytan",
+      "texture": "textures/item-tytan.png"
     }
   ]
 }
