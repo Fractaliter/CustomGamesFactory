@@ -18,6 +18,10 @@
     melee: "wręcz", ranged: "strzelec", boss: "wódz", tower: "wieża", wave: "potwór z fali", army: "wojsko", worker: "robotnik", start: "baza", supply: "zaopatrzenie",
     producer: "szkoli wojsko", production: "przyzywa wojsko", caster: "czarodziej", holy: "święty", air: "lata", siege: "oblężnik",
   };
+  // Maps built from parts. In new versions of the maps seen from above the pictures stay official.
+  const WITH_LOOKS = new Set(["own", "moba", "siege"]);
+  const MODEL_KIND = { building: "budynek", tower: "wieża" };
+  const MAX_LOOKS = 8;
   const EXAMPLE = {
     td: "Na przykład: bagno pełne pająków, dużo wody, na końcu wielka pajęcza królowa",
     own: "Na przykład: wyspa z czterema mostami, na środku skarb, którego pilnuje golem",
@@ -148,6 +152,101 @@
     return grid;
   }
 
+  // Pictures of uploaded models are drawn here, one after another.
+  let drawing = Promise.resolve();
+  function drawUpload(place, id) {
+    drawing = drawing.then(async () => {
+      const file = await window.CGFApp.file("/resources/" + encodeURIComponent(id) + "/file");
+      const url = URL.createObjectURL(file);
+      try {
+        const viewer = await import("/resources-viewer.js");
+        place.style.backgroundImage = "url(" + URL.createObjectURL(await viewer.snapshot(url)) + ")";
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }).catch(() => {});
+  }
+
+  // Which models buildings and towers of the new map may have. value() is what the API takes, or throws what is missing.
+  function lookChooser(admin) {
+    const box = el("fieldset", "looks");
+    box.append(el("legend", "", "Modele budynków i wież"));
+    const check = (text, checked) => {
+      const label = el("label", "looks-source");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = checked;
+      label.append(input, document.createTextNode(text));
+      return { label, input };
+    };
+    const official = check("Oficjalne", true);
+    const mine = check("Moje", false);
+    const sources = el("div", "looks-sources");
+    sources.append(official.label, mine.label);
+    const grid = el("div", "starts");
+    const note = el("p", "muted");
+    const picked = new Set();
+    let loaded = false;
+
+    function count() {
+      note.textContent = !mine.input.checked ? "Agent użyje modeli z oficjalnych gier."
+        : (picked.size ? "Wybrane: " + picked.size + " z " + MAX_LOOKS + ". " : "Wybierz modele, których agent może użyć. ") + "Przed budową mapy pokaże, co dostanie który budynek, i będzie można to zmienić. Zmienia się tylko wygląd.";
+    }
+
+    async function load() {
+      loaded = true;
+      grid.replaceChildren(el("p", "muted", "Wczytuję modele…"));
+      const [made, sent] = await Promise.allSettled([window.CGFApp.api(admin ? "/admin/models" : "/my-models"), window.CGFApp.api("/resources")]);
+      const models = [
+        ...((made.value && made.value.models) || []).filter((model) => model.status === "ready" && model.kind !== "unit").map((model) => ({ id: model.id, name: model.name, note: MODEL_KIND[model.kind] || "inny model", picture: model.previewUrl })),
+        ...((sent.value && sent.value.resources) || []).filter((item) => item.kind === "3d").map((item) => ({ id: item.id, name: item.name, note: "wgrany plik", upload: true })),
+      ];
+      const link = el("a", "", "Dodaj model w zasobach");
+      link.href = "/resources";
+      if (!models.length) {
+        const empty = el("p", "muted", made.status === "rejected" && sent.status === "rejected" ? "Nie udało się wczytać modeli. " : "Nie masz jeszcze modelu budynku ani wieży. ");
+        empty.append(link);
+        grid.replaceChildren(empty);
+        return;
+      }
+      grid.replaceChildren(...models.map((model) => {
+        const label = el("label", "start");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = model.id;
+        input.addEventListener("change", () => {
+          if (input.checked && picked.size >= MAX_LOOKS) input.checked = false;
+          if (input.checked) picked.add(model.id);
+          else picked.delete(model.id);
+          count();
+        });
+        const picture = el("span", "start-picture");
+        if (model.picture) picture.style.backgroundImage = "url(" + JSON.stringify(model.picture) + ")";
+        if (model.upload) drawUpload(picture, model.id);
+        label.append(input, picture, el("strong", "", model.name), el("span", "muted", model.note));
+        return label;
+      }));
+    }
+
+    function paint() {
+      grid.hidden = !mine.input.checked;
+      if (mine.input.checked && !loaded) load();
+      count();
+    }
+    official.input.addEventListener("change", paint);
+    mine.input.addEventListener("change", paint);
+    box.append(sources, grid, note);
+    paint();
+    return {
+      box,
+      value() {
+        const own = mine.input.checked ? [...picked] : [];
+        if (!official.input.checked && !own.length) throw new Error("Wybierz choć jeden własny model albo zaznacz oficjalne.");
+        return own.length ? { official: official.input.checked, own } : undefined;
+      },
+    };
+  }
+
   // `from` is the official game the player has chosen on its own page.
   function composer(admin, key, from) {
     const form = el("form", "side-block composer");
@@ -188,14 +287,17 @@
       const script = chosen.kind === "script";
       text.placeholder = EXAMPLE[chosen.id] || EXAMPLE[chosen.kind];
       sizeField.hidden = !script;
+      looks.box.hidden = !WITH_LOOKS.has(chosen.id);
       price.textContent = script
         ? "Gra z własnymi zasadami to więcej pracy. Agent zatrzymuje się po 3 USD na jedną wiadomość i pyta, czy pracować dalej."
         : "Taka mapa kosztuje zwykle kilka do kilkunastu centów z twojego klucza.";
     }
 
+    const looks = lookChooser(admin);
     const choices = el("div", "my-maps-row");
-    choices.append(sizeField, field("map-difficulty", "Trudność", difficulty), field("map-model", "Model", model), submit);
-    form.append(starts, field("map-text", "Opisz grę własnymi słowami", text), choices, price, status);
+    choices.append(sizeField, field("map-difficulty", "Trudność", difficulty), field("map-model", "Model agenta", model), submit);
+    form.append(starts, field("map-text", "Opisz grę własnymi słowami", text), looks.box, choices, price, status);
+    form.addEventListener("input", () => { status.textContent = ""; });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       submit.disabled = true;
@@ -207,7 +309,7 @@
       try {
         const answer = await window.CGFApp.api("/my-maps", {
           method: "POST",
-          body: { text: [text.value.trim(), more.join(" ")].filter(Boolean).join("\n\n"), kind: chosen.kind, difficulty: difficulty.value, model: model.value },
+          body: { text: [text.value.trim(), more.join(" ")].filter(Boolean).join("\n\n"), kind: chosen.kind, difficulty: difficulty.value, model: model.value, looks: WITH_LOOKS.has(chosen.id) ? looks.value() : undefined },
         });
         window.location.assign(pageUrl(answer.map.id));
       } catch (error) {
@@ -389,6 +491,26 @@
     return [...parts, row];
   }
 
+  // What each building will look like, as the agent proposes it. Before the answer every row can be changed.
+  function lookRows(line, open, accept) {
+    const box = el("div", "look-rows");
+    const rows = line.looks.map((look, index) => {
+      const choice = document.createElement("select");
+      line.models.forEach((model) => {
+        const option = el("option", "", model.name + (model.own ? " (moje)" : ""));
+        option.value = model.id;
+        choice.append(option);
+      });
+      choice.value = look.model;
+      choice.disabled = !open;
+      box.append(field("look-" + index, look.what, choice));
+      return { look, choice };
+    });
+    const say = (list) => (list.length ? "Modele: " + list.map(({ look, choice }) => look.what + ": " + choice.value + " (" + line.models.find((model) => model.id === choice.value).name + ")").join("; ") + "." : "");
+    if (open) box.append(button("Zatwierdź plan i modele", "primary", () => accept("Zgadzam się na ten plan. " + say(rows))));
+    return { box, changed: () => say(rows.filter(({ look, choice }) => choice.value !== look.model)) };
+  }
+
   async function renderMap(root, id, here) {
     const wrap = el("div", "my-maps my-maps-open side-stack");
     const back = el("a", "", "Wszystkie mapy");
@@ -457,6 +579,7 @@
 
     let version = -1;
     let entries = -1;
+    let looks = null;
     let timer = 0;
 
     async function refresh() {
@@ -479,9 +602,16 @@
         status.textContent = map.status === "error" && !(last && last.text === map.error) ? map.error : "";
         if (lines.length !== entries) {
           entries = lines.length;
-          log.replaceChildren(...lines.map((line) => {
+          looks = null;
+          log.replaceChildren(...lines.map((line, index) => {
             const row = el("div", "my-maps-line is-" + line.who);
             row.append(el("strong", "", WHO[line.who] || line.who), el("p", "", line.who === "bot" ? line.text.replace(/ Życia na początku[^.]*\./, "") : line.text.replace(/\*\*(.+?)\*\*/g, "$1")));
+            if (line.looks && line.models) {
+              const open = map.asking && !working && index === lines.length - 1;
+              const made = lookRows(line, open, (answer) => post({ text: answer }));
+              if (open) looks = made;
+              row.append(made.box);
+            }
             if (line.seconds) row.append(el("p", "muted", "Ta wersja: " + bill(line)));
             return row;
           }));
@@ -523,7 +653,8 @@
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      post({ text: text.value });
+      // Models changed in the rows go with the message.
+      post({ text: [text.value.trim(), looks ? looks.changed() : ""].filter(Boolean).join("\n") });
     });
     // The author comes back here from a match in the client.
     window.addEventListener("focus", () => {

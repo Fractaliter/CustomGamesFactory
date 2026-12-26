@@ -363,6 +363,56 @@ describe("player maps", () => {
     assert.equal((await call("alice", "GET", "/my-maps/" + map.id)).status, 404);
   });
 
+  it("gives the agent copies of the chosen models, made once", async () => {
+    const admin = async (body) => {
+      const event = { requestContext: { http: { method: "POST" } }, rawPath: "/api/my-maps" };
+      const claims = { sub: "alice", "cognito:groups": "[admin]" };
+      return handleMyMaps(event, world.ddb, "test", claims, body, (status, payload) => ({ status, ...payload }), "Ala", { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k" })
+        .catch((error) => ({ status: error.status, error: error.message }));
+    };
+    const put = (sub, sk, value) => world.ddb.items.set("USER#" + sub + "\t" + sk, { pk: "USER#" + sub, sk, ...value });
+    const models = path.join(__dirname, "../web/models");
+    put("alice", "MODEL#t-1", { name: "Moja\nbaszta", kind: "tower", status: "ready", file: "models/alice/t-1/model.glb" });
+    put("alice", "MODEL#t-2", { name: "Rycerz", kind: "unit", status: "ready", file: "models/alice/t-2/model.glb" });
+    put("alice", "MODEL#t-3", { name: "Zamek", kind: "building", status: "working" });
+    put("alice", "RES#r-1", { name: "Postać z pliku", kind: "3d", status: "ready", s3Key: "resources/alice/r-1" });
+    put("alice", "RES#r-2", { name: "Obraz", kind: "2d", status: "ready", s3Key: "resources/alice/r-2" });
+    put("bob", "MODEL#t-9", { name: "Cudzy", kind: "tower", status: "ready", file: "models/bob/t-9/model.glb" });
+    world.s3.objects.set("models/alice/t-1/model.glb", fs.readFileSync(path.join(models, "moba/aniol-wieza.glb")));
+    world.s3.objects.set("resources/alice/r-1", fs.readFileSync(path.join(models, "noctis.glb")));
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    const script = (looks) => ({ text: "Obrona", kind: "script", looks });
+    for (const [looks, reason] of [[{ official: false }, /choć jeden/], [{ own: ["t-9"] }, /Nie ma gotowego/], [{ own: ["t-3"] }, /Nie ma gotowego/], [{ own: ["r-2"] }, /Nie ma gotowego/], [{ own: ["t-2"] }, /to postać/], [{ own: [..."123456789"] }, /najwyżej 8/]]) {
+      const answer = await admin(script(looks));
+      assert.ok(answer.status === 400 && reason.test(answer.error), JSON.stringify(answer));
+    }
+
+    const seen = [];
+    plan({ status: "ready", asks: true }, { status: "ready", version: 1, pack: GAME });
+    const talk = world.run;
+    world.run = async (folder, ...rest) => {
+      const own = path.join(folder, "own");
+      seen.push({ list: JSON.parse(fs.readFileSync(path.join(own, "models.json"), "utf8")), files: fs.readdirSync(own).sort() });
+      return talk(folder, ...rest);
+    };
+    const { map } = await admin(script({ official: false, own: ["t-1", "r-1", "t-1"] }));
+    assert.deepEqual(map.looks, { official: false, own: ["Moja baszta", "Postać z pliku"] });
+    await work();
+    // The originals may go, the map keeps its copies.
+    world.s3.objects.delete("models/alice/t-1/model.glb");
+    await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Tak" });
+    await work();
+    assert.equal((await call("alice", "GET", "/my-maps/" + map.id)).map.version, 1, world.logs.join());
+    assert.deepEqual(seen[0], seen[1]);
+    assert.deepEqual(seen[0].files, ["models.json", "moj-1.glb"]);
+    const [tower, figure] = seen[0].list.models;
+    assert.deepEqual([seen[0].list.official, tower.id, tower.name, tower.kind, tower.error], [false, "moj-1", "Moja baszta", "tower", undefined]);
+    assert.ok(tower.wide > 0.6 && tower.wide < 0.7 && /szkielet/.test(figure.error));
+    await call("alice", "POST", "/my-maps/" + map.id + "/delete");
+    assert.equal([...world.s3.objects.keys()].some((key) => key.startsWith("drafts/")), false);
+    assert.equal((await admin({ text: "Zwykła", kind: "script" })).map.looks, null);
+  });
+
   it("a player tests a version, publishes it and takes it down", async () => {
     process.env.PACKS_BUCKET = "packs";
     await call("alice", "POST", "/agent/key", { key: KEY });

@@ -14,6 +14,8 @@ const STEP_MS = 20 * 60 * 1000;
 const KINDS = ["td", "script"];
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"];
+// Models of the player in one map. A pack may have 32 MB and one prepared model takes up to 3.
+const MAX_LOOKS = 8;
 const MAX_PUBLISHED_A_DAY = 3;
 const PACKS_URL = "https://dcebka9tigz8y.cloudfront.net";
 const KEY_FORMAT = /^sk-ant-[A-Za-z0-9_-]{20,200}$/;
@@ -131,6 +133,8 @@ function publicMap(item, state) {
     writing: Boolean(item.writing && item.status === "working"),
     difficulty: item.difficulty,
     model: item.model,
+    // Names of the player's own models of buildings and towers, and whether the official ones may be used too.
+    looks: item.looks ? { official: item.looks.official, own: item.looks.own.map((look) => look.name) } : null,
     status: stopped ? "error" : item.status,
     error: stopped ? "Agent przerwał pracę. Ponów próbę." : item.error || "",
     version: item.version,
@@ -232,6 +236,29 @@ async function start(ddb, table, sub, item, deps) {
   return publicMap(item);
 }
 
+// What the player has chosen for buildings and towers. The files stay where they are, the worker makes copies fit for the game.
+async function readLooks(ddb, table, sub, raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const official = raw.official !== false;
+  const ids = Array.isArray(raw.own) ? [...new Set(raw.own.map(String))] : [];
+  if (!ids.length) {
+    if (!official) fail(400, "Wybierz choć jeden własny model albo zaznacz oficjalne.");
+    return null;
+  }
+  if (ids.length > MAX_LOOKS) fail(400, "Do jednej mapy możesz dodać najwyżej " + MAX_LOOKS + " modeli.");
+  const own = [];
+  for (const id of ids) {
+    const made = await getItem(ddb, table, sub, "MODEL#" + id);
+    const sent = made ? null : await getItem(ddb, table, sub, "RES#" + id);
+    const model = made || sent;
+    if (!model || model.status !== "ready" || (sent && sent.kind !== "3d")) fail(400, "Nie ma gotowego modelu, który został wybrany. Odśwież stronę.");
+    if (model.kind === "unit") fail(400, "„" + model.name + "” to postać. Do map można na razie dodać budynki i wieże.");
+    // The agent and the script know a model by a short name.
+    own.push({ ref: "moj-" + (own.length + 1), name: String(model.name).replace(/\s+/g, " ").trim().slice(0, 48), kind: made ? model.kind || "" : "", file: made ? model.file : model.s3Key });
+  }
+  return { official, own };
+}
+
 async function createMap(ddb, table, sub, body, deps, admin) {
   const text = readText(body.text);
   const difficulty = String(body.difficulty || "medium");
@@ -241,11 +268,12 @@ async function createMap(ddb, table, sub, body, deps, admin) {
   if (kind === "script" && !admin) fail(403, "Gry z własnymi zasadami robi na razie tylko administrator.");
   if (!DIFFICULTIES.includes(difficulty)) fail(400, "Nieznana trudność.");
   if (!MODELS.includes(model)) fail(400, "Nieznany model.");
+  const looks = kind === "script" ? await readLooks(ddb, table, sub, body.looks) : null;
   if ((await ownMaps(ddb, table, sub)).length >= MAX_MAPS) fail(400, "Możesz mieć najwyżej " + MAX_MAPS + " map. Usuń którąś.");
   const id = "m-" + Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
   return start(ddb, table, sub, {
     pk: owner(sub), sk: mapSk(id), id, name: "", description: text.slice(0, 120), kind, difficulty, model,
-    version: 0, pending: text, createdAt: Date.now(),
+    version: 0, pending: text, createdAt: Date.now(), ...(looks ? { looks } : {}),
   }, deps);
 }
 
@@ -272,7 +300,7 @@ async function openMap(ddb, table, sub, id, deps) {
   const item = await readOwned(ddb, table, sub, id);
   const talk = item.saved ? await readJson(deps.s3, draftPrefix(sub, id) + "talk.json") : { log: [] };
   // The rest of the saved talk (messages to the model) stays on the server.
-  const log = talk.log.map((entry) => ({ who: entry.who, text: entry.text, version: entry.version, usd: entry.usd, seconds: entry.seconds }));
+  const log = talk.log.map((entry) => ({ who: entry.who, text: entry.text, version: entry.version, usd: entry.usd, seconds: entry.seconds, looks: entry.looks, models: entry.models }));
   if (item.pending) log.push({ who: "player", text: item.pending, version: item.version });
   return { map: publicMap(item, await getItem(ddb, table, sub, pubSk(id))), log };
 }

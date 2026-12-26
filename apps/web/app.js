@@ -185,6 +185,13 @@
     return data;
   }
 
+  // A private file of the player.
+  async function file(path) {
+    const response = await fetch(apiBase() + path, { headers: { authorization: "Bearer " + accessToken(currentUser()) } });
+    if (!response.ok) throw new Error("Nie udało się pobrać pliku.");
+    return response.blob();
+  }
+
   async function deleteAccount() {
     const user = currentUser();
     if (!user) return;
@@ -740,7 +747,7 @@
     window.CGFAdmin.render(app);
   }
 
-  window.CGFApp = { api, currentUser, mapAgentOn, startAuth };
+  window.CGFApp = { api, currentUser, file, mapAgentOn, startAuth };
 
   route();
 })();
