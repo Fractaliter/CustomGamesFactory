@@ -225,7 +225,7 @@ function createDom(options) {
         };
       }
       if (String(url).includes("/api/resources")) {
-        return { ok: true, json: async () => ({ resources: [] }) };
+        return { ok: true, json: async () => ({ resources: settings.own || [] }) };
       }
       return { ok: false, json: async () => ({}) };
     },
@@ -250,6 +250,11 @@ function signedIn() {
     sub: "alice",
     tokens: { id_token: "token", access_token: "token" },
   };
+}
+
+// The sections on the screen with the number of cards in each.
+function sectionsOf(env) {
+  return Array.from(env.app.querySelectorAll(".resources-section").filter((box) => !box.hidden), (box) => box.dataset.section + ": " + box.querySelectorAll(".resources-catalog-card").length);
 }
 
 async function renderSignedIn(env) {
@@ -330,7 +335,10 @@ describe("factory resources page", () => {
     assert.match(env.app.textContent, /Typ/);
     assert.match(env.app.textContent, /Szukaj/);
     const cards = env.app.querySelectorAll(".resources-catalog-card");
-    assert.equal(cards.length, api.PAGE_SIZE);
+    // One map and a full page of models and of sprites, each in its own section.
+    assert.equal(api.PAGE_SIZE, 10);
+    assert.equal(cards.length, 1 + 2 * api.PAGE_SIZE);
+    assert.deepEqual(sectionsOf(env), ["map: 1", "model: 10", "sprite: 10", "own: 0"]);
     assert.equal(env.app.textContent.includes("Castle Fight"), false);
     assert.match(env.app.textContent, /Następna/);
     const items = api.officialItems([{ id: "two-camps", name: "Dwa obozy", players: 2, view: "isometric" }]);
@@ -524,14 +532,19 @@ describe("factory resources page", () => {
         assert.deepEqual(size(stem + "-" + clip + ".png"), [width * spec.frames, 96], sprite.id + " " + clip);
       });
     });
-    api.MODELS.forEach((model) => assert.equal(fs.existsSync(path.join(rootDir, "models", model.file)), true, model.id));
+    api.MODELS.forEach((model) => {
+      assert.equal(fs.existsSync(path.join(rootDir, "models", model.file)), true, model.id);
+      assert.equal(fs.existsSync(path.join(rootDir, "models/thumbs", model.id + ".jpg")), true, model.id + ": run tools/make-model-thumbs.mjs");
+    });
   });
 
   it("filters the signed-in shelf by type and search", async () => {
     const env = createDom({ search: "?type=model" });
     await renderSignedIn(env);
     const cards = env.app.querySelectorAll(".resources-catalog-card");
-    assert.equal(cards.length, 8);
+    assert.equal(cards.length, 10);
+    assert.equal(cards[0].querySelector("img").src, "/models/thumbs/bonebeast.jpg");
+    assert.deepEqual(sectionsOf(env), ["model: 10", "own: 0"]);
     assert.match(env.app.textContent, /Kościana Bestia/);
     assert.equal(env.app.textContent.includes("Kopalnia"), false);
 
@@ -542,20 +555,42 @@ describe("factory resources page", () => {
     input.dispatch("input");
     const found = searchEnv.app.querySelectorAll(".resources-catalog-card");
     assert.equal(found.length, 2);
+    assert.deepEqual(sectionsOf(searchEnv), ["sprite: 2", "own: 0"]);
     assert.match(searchEnv.app.textContent, /Drzewo/);
     assert.equal(searchEnv.location.search.includes("q=drzewo"), true);
+  });
+
+  it("pages through my own things without touching the rest", async () => {
+    const own = Array.from({ length: 12 }, (_, i) => ({ id: "r-" + i, name: "Moje " + i, kind: "2d", fileName: i + ".png" }));
+    const env = createDom({ own });
+    await renderSignedIn(env);
+    assert.equal(sectionsOf(env).at(-1), "own: 10");
+    const mine = env.app.querySelectorAll(".resources-section").at(-1);
+    mine.querySelectorAll("button").find((button) => button.textContent === "Następna").click();
+    assert.deepEqual(sectionsOf(env), ["map: 1", "model: 10", "sprite: 10", "own: 2"]);
   });
 
   it("pages through the catalog", async () => {
     const env = createDom();
     await renderSignedIn(env);
-    const first = env.app.querySelectorAll(".resources-catalog-card").map((card) => card.textContent);
-    const next = env.app.querySelectorAll("button").find((button) => button.textContent === "Następna");
+    const names = (section) => env.app.querySelectorAll(".resources-section").find((box) => box.dataset.section === section).querySelectorAll(".resources-catalog-card").map((card) => card.textContent);
+    const models = names("model");
+    const sprites = names("sprite");
+    const shelf = env.app.querySelectorAll(".resources-section").find((box) => box.dataset.section === "model");
+    const [prev, next] = shelf.querySelectorAll("button");
+    assert.equal(prev.disabled, true);
     next.click();
-    const second = env.app.querySelectorAll(".resources-catalog-card").map((card) => card.textContent);
-    assert.notDeepEqual(first, second);
-    assert.equal(env.location.search.includes("page=2"), true);
-    assert.equal(second.length > 0, true);
+    assert.equal(names("model").length, env.windowObj.CGFResources.MODELS.length - 10);
+    assert.notDeepEqual(names("model"), models);
+    assert.deepEqual(names("sprite"), sprites);
+    assert.equal(next.disabled, true);
+    assert.equal(env.location.search, "?page-model=2");
+
+    // The address brings back the same pages, and a page that is too far becomes the last one.
+    const back = createDom({ search: "?page-model=2&page-sprite=99" });
+    await renderSignedIn(back);
+    assert.deepEqual(sectionsOf(back), ["map: 1", "model: 9", "sprite: 10", "own: 0"]);
+    assert.equal(back.location.search, "?page-model=2&page-sprite=7");
   });
 
   it("shows the plain sprite type on the detail page", async () => {

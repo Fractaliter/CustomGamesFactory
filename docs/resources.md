@@ -12,9 +12,11 @@ Po zalogowaniu. Bez sesji `/resources` prosi o logowanie, tak jak `/lobby`. Land
 
 ## Filtry i strony
 
-Po zalogowaniu półka jest jedną listą. Filtr **Typ** zostawia sprite 2D, model 3D albo mapę. Pole **Szukaj** porównuje nazwę, plik i opis, bez rozróżniania wielkości liter i polskich znaków. Osiem kart mieści się na stronie. Przyciski **Poprzednia** i **Następna** przechodzą dalej. Stan filtrów zostaje w adresie: `/resources?type=sprite&q=kopalnia&page=2`. Parametry są po angielsku, etykiety na stronie po polsku.
+Po zalogowaniu każdy rodzaj ma swoją sekcję: **Mapy**, **Modele 3D**, **Sprite'y 2D**, a na dole **Moje zasoby**. Sekcja pokazuje 10 kart i ma własne przyciski **Poprzednia** i **Następna**. Filtr **Typ** zostawia jedną sekcję. Pole **Szukaj** porównuje nazwę, plik i opis, bez rozróżniania wielkości liter i polskich znaków, i chowa sekcje bez wyników. Stan zostaje w adresie: `/resources?type=sprite&q=kopalnia&page-sprite=2`. Parametry są po angielsku, etykiety na stronie po polsku.
 
-Prywatny upload zostaje pod listą, w sekcji **Moje zasoby**.
+## Miniatury modeli
+
+Miniatury modeli fabryki to gotowe obrazki `apps/web/models/thumbs/{id}.jpg`. Robi je `tools/make-model-thumbs.mjs`, uruchom go po dodaniu albo zmianie modelu (brak obrazka łapie test). Model fabryki z Tripo ma obrazek od Tripo. Własny model gracza rysuje przeglądarka, gdy karta zbliża się do ekranu, po jednym naraz.
 
 ## Mapy
 
