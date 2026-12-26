@@ -657,6 +657,14 @@
       window.location.replace("/editor" + path.slice("/my-maps".length));
       return;
     }
+    if (window.CGFLegal.has(path)) {
+      window.CGFLegal.render(app, path);
+      return;
+    }
+    if (path === "/terms" || path === "/privacy") {
+      window.location.replace(path === "/terms" ? "/regulamin" : "/prywatnosc");
+      return;
+    }
     if (path === "/callback") {
       app.innerHTML = "<p class='muted'>Kończę logowanie…</p>";
       finishCallback().catch(() => renderError("Logowanie nie powiodło się."));

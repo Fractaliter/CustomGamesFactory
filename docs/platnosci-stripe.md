@@ -32,6 +32,7 @@ Lokalnie: `node tools/local-agent/server.js --pretend` ma udawaną stronę Strip
 ## Przed sprzedażą na żywo
 
 - osobne konto Stripe dla fabryki, dane sprzedawcy i VAT,
-- regulamin, zasady zwrotów i zgoda na natychmiastowe dostarczenie treści cyfrowej, z linkami przy zakupie,
+- regulamin i zgoda przy zakupie są (`docs/regulaminy.md`). Brakuje sprawdzenia przez prawnika,
+- e-mail z potwierdzeniem zakupu i treścią umowy (trwały nośnik),
 - ostateczne ceny pakietów. Obecne (100 za 10 zł, 300 za 27 zł, 1000 za 80 zł) to propozycja,
 - rachunki albo faktury dla graczy.

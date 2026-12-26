@@ -26,7 +26,7 @@ describe("payments", () => {
   });
   const save = (access, packages = PACKAGES) => savePaySettings(ddb, "t", { access, packages }, deps());
   const buy = async (admin = true, choice = "c100-1000") => {
-    await startCheckout(ddb, "t", "ala", admin, { package: choice }, deps());
+    await startCheckout(ddb, "t", "ala", admin, { package: choice, agreed: true }, deps());
     return asked.at(-1).form["metadata[order]"];
   };
   const wallet = (order, admin = true, sub = "ala") => readWallet(ddb, "t", sub, admin, order, deps());
@@ -41,7 +41,7 @@ describe("payments", () => {
 
   it("sells nothing until the admin switches it on", async () => {
     assert.deepEqual((await wallet()).packages, []);
-    await assert.rejects(startCheckout(ddb, "t", "ala", true, { package: "p1" }, deps()), /wyłączone/);
+    await assert.rejects(startCheckout(ddb, "t", "ala", true, { package: "p1", agreed: true }, deps()), /wyłączone/);
     keys = { secret: "", webhook: "" };
     await assert.rejects(save("admin"), /oba klucze/);
     assert.equal(asked.length, 0);
@@ -70,7 +70,18 @@ describe("payments", () => {
     assert.equal(form.success_url, "https://site.test/credits?order=" + order);
     assert.equal(headers["idempotency-key"], order);
     assert.ok(!asked[0].body.includes("ala"));
-    await assert.rejects(startCheckout(ddb, "t", "ala", true, { package: "c100-1" }, deps()), /zmienił/);
+    await assert.rejects(startCheckout(ddb, "t", "ala", true, { package: "c100-1", agreed: true }, deps()), /zmienił/);
+  });
+
+  it("takes no order without the consent to the terms, and keeps which terms they were", async () => {
+    await save("admin");
+    await assert.rejects(startCheckout(ddb, "t", "ala", true, { package: "c100-1000" }, deps()), /regulamin/);
+    assert.equal(asked.length, 0);
+    await buy();
+    const { PAGES, VERSION } = require("../web/legal.js");
+    const order = [...ddb.items.values()].find((item) => item.terms);
+    assert.ok(VERSION.includes("Wersja " + order.terms + ","));
+    assert.ok(PAGES["/regulamin"] && PAGES["/prywatnosc"]);
   });
 
   it("adds credits once, only after a signed payment", async () => {
