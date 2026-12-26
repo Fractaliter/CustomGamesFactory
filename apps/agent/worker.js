@@ -17,6 +17,9 @@ const RUN_MS = 14 * 60 * 1000;
 function runSim(command, packs, folder, item, key, extraEnv) {
   // A game with its own rules has another agent, but the same talk and the same steps.
   const work = item.kind === "script" ? ["game", folder, "--packs", packs] : ["talk", folder, "--template", path.join(packs, "tower-defense")];
+  // The models the player has chosen for buildings and towers.
+  const own = path.join(folder, "own");
+  if (item.kind === "script" && fs.existsSync(own)) work.push("--own", own);
   const args = [...command.slice(1), ...work, "--step", "--difficulty", item.difficulty, "--model", item.model];
   if (item.pending) args.push("--say", item.pending);
   return runProgram(command, args, key, extraEnv);
@@ -50,6 +53,48 @@ function listFiles(folder, base) {
     const name = base ? base + "/" + entry.name : entry.name;
     return entry.isDirectory() ? listFiles(path.join(folder, entry.name), name) : [name];
   });
+}
+
+// Copies of the chosen models, made fit for the game once and kept with the map. A model deleted later stays in the maps that use it.
+// A model the game cannot use does not stop the work: the agent reads the reason and tells the player.
+async function bringLooks(deps, item, folder, prefix) {
+  const { s3, bucket } = deps;
+  const own = path.join(folder, "own");
+  fs.mkdirSync(own);
+  const read = async (key) => Buffer.from(await (await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }))).Body.transformToByteArray());
+  const write = (name, body) => s3.send(new PutObjectCommand({ Bucket: bucket, Key: prefix + "own/" + name, Body: body }));
+  if (item.looksReady) {
+    const list = await read(prefix + "own/models.json");
+    fs.writeFileSync(path.join(own, "models.json"), list);
+    await Promise.all(JSON.parse(list.toString("utf8")).models.filter((model) => !model.error)
+      .map(async (model) => fs.writeFileSync(path.join(own, model.id + ".glb"), await read(prefix + "own/" + model.id + ".glb"))));
+    return;
+  }
+  // Heavy, and most maps do without it.
+  const { ModelProblem, prepareModel } = require("./model");
+  const models = [];
+  for (const look of item.looks.own) {
+    const model = { id: look.ref, name: look.name, kind: look.kind };
+    try {
+      const source = await read(look.file).catch((error) => {
+        if (error.name === "NoSuchKey") throw new ModelProblem("Tego modelu już nie ma.");
+        throw error;
+      });
+      const made = await prepareModel(source);
+      model.wide = Math.round(made.wide * 100) / 100;
+      fs.writeFileSync(path.join(own, look.ref + ".glb"), made.bytes);
+      await write(look.ref + ".glb", made.bytes);
+    } catch (error) {
+      if (!(error instanceof ModelProblem)) throw error;
+      model.error = error.message;
+      if (error.cause) deps.log("model for " + item.id + ": " + error.cause.message);
+    }
+    models.push(model);
+  }
+  const list = JSON.stringify({ official: item.looks.official, models });
+  fs.writeFileSync(path.join(own, "models.json"), list);
+  await write("models.json", list);
+  item.looksReady = true;
 }
 
 const RULES = ["manifest.json", "map.json", "catalog.json", "logic.json"];
@@ -178,6 +223,7 @@ async function handleJob(job, deps) {
       const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: prefix + "talk.json" }));
       fs.writeFileSync(file, Buffer.from(await object.Body.transformToByteArray()));
     }
+    if (item.looks) await bringLooks(deps, item, folder, prefix);
     const done = await deps.run(folder, item, key);
     if ((done.code !== 0 && done.code !== 1) || !fs.existsSync(file)) {
       deps.log("agent " + job.id + ": cgf-sim " + done.code + " " + done.problem.trim());

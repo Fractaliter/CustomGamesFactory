@@ -91,11 +91,23 @@ function pretendGame(client, messages) {
   const call = (name, input) => ({ type: "tool_use", id: "toolu_" + name + "_" + messages.length, name, input });
   const done = messages.filter((message) => message.role === "assistant").flatMap((message) => message.content).filter((part) => part.type === "tool_use").map((part) => part.name);
   if (!done.includes("open_skill")) return [call("open_skill", { name: "plan-gry" }), call("list_resources", { kind: "units" })];
+  // The models of the player that fit: the first goes on the nexus, the last on the towers.
+  const mine = [...String(messages[0].content).matchAll(/^- (moj-\d+): (?!.*NIE NADAJE)/gm)].map((found) => found[1]);
+  const rows = mine.length ? [{ what: "Nexus", model: mine[0] }, { what: "Wieże", model: mine.at(-1) }] : [];
   if (!done.includes("ask_player")) {
+    return [call("ask_player", {
+      about: "resources", plan: "Bronicie nexusa przed falami. Złoto wydajecie na wojowników. Przegrywacie, gdy padnie nexus.", missing: "", looks: rows,
+      question: "Proponuję: tłum to Pełzacze i Biegacze, wojownicy to Słudzy i Zaklinacze, wódz to Herszt. Których użyć?", options: ["Użyj tej propozycji", "Wybierz sam"],
+    })];
+  }
+  if (!done.includes("write_map")) {
+    const answer = JSON.stringify(messages);
+    const said = (row) => [...answer.matchAll(new RegExp(row.what + ": ([a-z0-9-]+) \\(", "g"))].map((found) => found[1]).pop() || row.model;
     return [call("write_map", {
       name: "Straż Świtu", players: 4, nexus: true, roads: ["polnoc", "srodek", "poludnie"], points: [{ id: "oboz", x: 30, y: 23 }],
       towers: [{ x: 27, y: 7.6 }, { x: 28.4, y: 26.6 }, { x: 27, y: 38.4 }, { x: 20, y: 18 }, { x: 20, y: 28 }],
-    }), call("ask_player", { about: "resources", question: "Proponuję: tłum to Pełzacze i Biegacze, wojownicy to Słudzy i Zaklinacze, wódz to Herszt. Których użyć?", options: ["Użyj tej propozycji", "Wybierz sam"] })];
+      ...(rows.length ? { looks: { nexus: said(rows[0]), towers: said(rows[1]) } } : {}),
+    })];
   }
   if (!done.includes("write_units")) return [call("write_units", { units: ["pelzacz", "biegacz", "sluga", "zaklinacz", "pancerny", "herszt", "kolos"].map((id) => ({ id, from: id, name: id[0].toUpperCase() + id.slice(1) })) })];
   if (!done.includes("write_script")) return [call("write_script", { script: fs.readFileSync(path.join(client, "tools/maps/legion.luau"), "utf8") })];
@@ -148,12 +160,14 @@ function pretendTripo() {
   const tasks = new Map();
   const server = http.createServer(async (request, response) => {
     const here = "http://127.0.0.1:" + server.address().port;
-    if (request.url === "/model.glb") return response.end(fs.readFileSync(path.join(WEB, "models/bonebeast.glb")));
+    const model = request.url.match(/^\/model-([a-z/-]+)\.glb$/);
+    if (model) return response.end(fs.readFileSync(path.join(WEB, "models", model[1] + ".glb")));
     if (request.url === "/preview.png") return response.end(fs.readFileSync(path.join(WEB, "sprites/tower-defense/kamienna.png")));
     if (request.url === "/account/balance") return json(response, 200, { code: 0, data: { balance: 600, frozen: 0 } });
     if (request.method === "POST") {
       const id = "task-" + (tasks.size + 1);
-      tasks.set(id, { looks: 0, bad: /zepsuj/i.test(JSON.parse(await readBody(request)).prompt) });
+      const { prompt } = JSON.parse(await readBody(request));
+      tasks.set(id, { looks: 0, bad: /zepsuj/i.test(prompt), model: /game tower/.test(prompt) ? "moba/demon-wieza" : /game building/.test(prompt) ? "moba/demon-nexus" : "bonebeast" });
       return json(response, 200, { code: 0, data: { task_id: id } });
     }
     const task = tasks.get(request.url.split("/").pop());
@@ -161,7 +175,7 @@ function pretendTripo() {
     task.looks += 1;
     if (task.looks < 4) return json(response, 200, { code: 0, data: { status: "running", progress: task.looks * 25 } });
     if (task.bad) return json(response, 200, { code: 0, data: { status: "failed", error_code: 1 } });
-    return json(response, 200, { code: 0, data: { status: "success", progress: 100, credits_consumed: 40, output: { model_url: here + "/model.glb", rendered_image_url: here + "/preview.png" } } });
+    return json(response, 200, { code: 0, data: { status: "success", progress: 100, credits_consumed: 40, output: { model_url: here + "/model-" + task.model + ".glb", rendered_image_url: here + "/preview.png" } } });
   });
   return server;
 }

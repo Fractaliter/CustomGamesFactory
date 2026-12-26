@@ -6,6 +6,7 @@ Thumbs.db
 *.pem
 __pycache__/
 apps/api/node_modules/
+apps/agent/model/node_modules/
 apps/match/node_modules/
 apps/api/function.zip
 infra/aws/.tmp-*

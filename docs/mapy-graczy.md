@@ -36,6 +36,18 @@ Administrator wybiera na `/my-maps` rodzaj „Gra z własnymi zasadami”. Droga
 
 Skrypt: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.md`.
 
+## Własne modele budynków i wież
+
+W grach składanych z części (Od zera, MOBA, Oblężenie) formularz pyta, których modeli może użyć agent: oficjalnych, własnych albo obu. Własne to gotowe modele z generatora i pliki GLB wgrane w zasobach, bez limitu liczby. Granicą jest tylko waga gotowej mapy (32 MB): gdy użyte modele się nie mieszczą, agent dostaje o tym wiadomość i bierze ich mniej. Postaci nie można dodać.
+
+- `POST /api/my-maps` przyjmuje `looks: { official, own: [id] }`. Rekord mapy trzyma listę `moj-1`, `moj-2`….
+- Worker raz robi z każdego modelu kopię dla gry (`apps/agent/model`): jedna siatka, jedna tekstura do 1024 px, najwyżej 15 000 trójkątów, stopy na zerze. Kopie leżą w `drafts/{konto}/{mapa}/own/`, więc usunięcie modelu z zasobów nie psuje mapy.
+- Model, którego nie da się użyć (szkielet, kilka tekstur, uszkodzony plik), nie przerywa pracy. Agent dostaje powód i mówi o nim graczowi.
+- Agent pokazuje w pytaniu o plan, który budynek dostanie który model. Gracz zmienia to w wierszach pod pytaniem.
+- Zmienia się tylko wygląd. Życie, zasięg i promień zostają, więc wynik meczu botów jest ten sam. Szeroki model jest niższy, żeby nie zasłaniał drogi.
+
+Plan dalszych etapów: `docs/plan-modele-agenta.md`.
+
 ## Koszt i czas
 
 Każda mapa pokazuje koszt i czas generacji: osobno dla każdej wersji i łącznie dla całej rozmowy. Liczą się też nieudane próby, bo gracz za nie płaci. Suma obejmuje również odpowiedzi samym tekstem. Czas to praca agenta (model, składanie paczki, mecze bota), bez czekania na gracza i bez czekania w kolejce. Koszt pochodzi z cennika dostawcy i liczby tokenów, więc rachunek dostawcy może się trochę różnić.
