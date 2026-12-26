@@ -14,17 +14,26 @@ describe("payments", () => {
   let keys;
   let asked;
   let answer;
+  let refunds;
+  let intents;
   const deps = () => ({
-    keys: async () => keys, url: "https://stripe.test", site: "https://site.test",
-    fetch: async (url, options) => { asked.push({ url, ...options, form: Object.fromEntries(new URLSearchParams(options.body)) }); return answer(); },
+    keys: async () => keys, url: "https://stripe.test/v1/checkout/sessions", site: "https://site.test",
+    fetch: async (url, options) => {
+      const [, what, id] = url.match(/\/(refunds|payment_intents)(?:\/(\w+))?/) || [];
+      if (what === "refunds") return { ok: true, json: async () => ({ data: refunds }) };
+      if (what) return { ok: true, json: async () => ({ id, metadata: intents[id] || {} }) };
+      asked.push({ url, ...options, form: Object.fromEntries(new URLSearchParams(options.body)) }); return answer();
+    },
   });
   beforeEach(() => {
     ddb = fakeDdb();
     asked = [];
+    refunds = [];
+    intents = {};
     keys = { secret: "sk_test_abcdefghijkl", webhook: WEBHOOK };
-    answer = () => ({ ok: true, json: async () => ({ url: "https://checkout.stripe.test/c/1" }) });
+    answer = () => ({ ok: true, json: async () => ({ id: "cs_1", url: "https://checkout.stripe.test/c/1" }) });
   });
-  const save = (access, packages = PACKAGES) => savePaySettings(ddb, "t", { access, packages }, deps());
+  const save = (access, packages = PACKAGES, tax = false) => savePaySettings(ddb, "t", { access, packages, tax }, deps());
   const buy = async (admin = true, choice = "c100-1000") => {
     await startCheckout(ddb, "t", "ala", admin, { package: choice, agreed: true }, deps());
     return asked.at(-1).form["metadata[order]"];
@@ -36,8 +45,10 @@ describe("payments", () => {
     const mark = crypto.createHmac("sha256", change.secret || WEBHOOK).update(time + "." + raw).digest("hex");
     return handleWebhook({ body: change.raw || (change.base64 ? Buffer.from(raw).toString("base64") : raw), isBase64Encoded: Boolean(change.base64), headers: { "stripe-signature": "t=" + time + ",v0=aa,v1=" + mark } }, ddb, "t", deps());
   }
-  const session = (order, more) => ({ metadata: { order }, payment_status: "paid", amount_total: 1000, currency: "pln", payment_intent: "pi_1", ...more });
-  const charge = (order, back) => ({ metadata: { order }, amount_refunded: back });
+  const session = (order, more) => ({ id: "cs_1", metadata: { order }, payment_status: "paid", amount_total: 1000, currency: "pln", payment_intent: "pi_1", ...more });
+  // The message only says that something changed. The amounts come from the list of refunds in Stripe.
+  const refund = (type = "charge.refunded") => send(type, { payment_intent: "pi_1" });
+  const last = async () => (await readPayments(ddb, "t", deps())).payments[0];
 
   it("sells nothing until the admin switches it on", async () => {
     assert.deepEqual((await wallet()).packages, []);
@@ -116,34 +127,108 @@ describe("payments", () => {
     await send("checkout.session.completed", session(order, { amount_total: 1 }));
     assert.equal((await wallet()).balance, 0);
     assert.equal((await readPayments(ddb, "t", deps())).payments[0].status, "check");
-    await send("charge.refunded", charge(order, 1000));
+    refunds = [{ amount: 1000, status: "succeeded" }];
+    await refund();
     assert.equal((await wallet()).balance, 0);
   });
 
   it("takes credits back with the money, in parts, in any order and once", async () => {
     await save("admin");
     const order = await buy();
-    await assert.rejects(send("charge.refunded", charge(order, 1000)), { status: 500 });
+    intents.pi_1 = { order };
+    refunds = [{ amount: 500, status: "succeeded" }];
+    await assert.rejects(refund(), { status: 500 });
     await send("checkout.session.completed", session(order));
     await handleAdminCredits("POST", "/api/admin/credits/ala", ddb, "t", { amount: -90, key: "key-00000000" }, "szef", async (name) => name, async () => {});
-    await send("charge.refunded", charge(order, 500));
-    await send("charge.refunded", charge(order, 500));
+    await refund();
+    await refund("refund.updated");
     assert.equal((await wallet()).balance, -40);
-    await send("charge.refunded", charge(order, 1000));
-    await send("charge.refunded", charge(order, 500));
+    refunds.push({ amount: 500, status: "pending" });
+    await refund();
+    await refund();
     const { balance, entries } = await wallet();
     assert.equal(balance, -90);
     assert.equal(entries.reduce((sum, entry) => sum + entry.amount, 0), balance);
     assert.equal((await readPayments(ddb, "t", deps())).payments[0].status, "refunded");
   });
 
+  it("returns the credits when a refund fails, and takes them again with the next one", async () => {
+    await save("admin");
+    const order = await buy();
+    await send("checkout.session.completed", session(order));
+    refunds = [{ amount: 1000, status: "succeeded" }];
+    await refund();
+    assert.equal((await wallet()).balance, 0);
+    refunds[0].status = "failed";
+    await refund("refund.failed");
+    // The older message comes once more.
+    await refund();
+    assert.equal((await wallet()).balance, 100);
+    assert.deepEqual([(await last()).status, (await last()).returned], ["paid", 0]);
+    refunds.push({ amount: 1000, status: "succeeded" });
+    await refund();
+    assert.equal((await wallet()).balance, 0);
+    assert.equal((await last()).status, "refunded");
+  });
+
+  it("stops when another message changed the payment meanwhile", async () => {
+    await save("admin");
+    const order = await buy();
+    await send("checkout.session.completed", session(order));
+    refunds = [{ amount: 500, status: "succeeded" }];
+    const both = await Promise.allSettled([refund(), refund("refund.updated")]);
+    assert.ok(both.some((item) => item.status === "fulfilled"));
+    await refund();
+    assert.equal((await wallet()).balance, 50);
+  });
+
+  it("takes credits after a lost dispute once, also with the messages in the wrong order", async () => {
+    await save("admin");
+    const order = await buy();
+    await send("checkout.session.completed", session(order));
+    const item = { id: "dp_1", payment_intent: "pi_1", amount: 1000, currency: "pln" };
+    await send("charge.dispute.closed", { ...item, status: "lost" });
+    await send("charge.dispute.created", { ...item, status: "needs_response" });
+    await send("charge.dispute.closed", { ...item, status: "lost" });
+    assert.equal((await wallet()).balance, 0);
+    const { status, disputed, lost } = await last();
+    assert.deepEqual({ status, disputed, lost }, { status: "lost", disputed: false, lost: 1000 });
+  });
+
+  it("ignores payments that are not ours", async () => {
+    await refund();
+    await send("charge.dispute.created", { id: "dp_2", payment_intent: "pi_9", status: "needs_response" });
+    assert.equal((await readPayments(ddb, "t", deps())).payments.length, 0);
+  });
+
+  it("asks for tax inside the price only when it is on, and keeps its amount", async () => {
+    await save("admin");
+    await buy();
+    assert.equal(asked[0].form["automatic_tax[enabled]"], undefined);
+    await save("admin", PACKAGES, true);
+    const order = await buy();
+    assert.equal(asked[1].form["automatic_tax[enabled]"], "true");
+    assert.equal(asked[1].form["line_items[0][price_data][tax_behavior]"], "inclusive");
+    await send("checkout.session.completed", session(order, { total_details: { amount_tax: 187 } }));
+    assert.equal((await wallet()).balance, 100);
+    assert.equal((await readPayments(ddb, "t", deps())).payments.find((item) => item.id === order).tax, 187);
+  });
+
+  it("does not accept another checkout for the same order", async () => {
+    await save("admin");
+    const order = await buy();
+    await send("checkout.session.completed", session(order, { id: "cs_2" }));
+    assert.equal((await wallet()).balance, 0);
+    assert.equal((await last()).status, "check");
+  });
+
   it("shows a dispute and keeps the payment after the account is gone", async () => {
     await save("admin");
     const order = await buy();
     await send("checkout.session.completed", session(order));
-    await send("charge.dispute.created", { payment_intent: "pi_1" });
+    await send("charge.dispute.created", { id: "dp_1", payment_intent: "pi_1", status: "needs_response" });
     assert.equal((await readPayments(ddb, "t", deps())).payments[0].disputed, true);
-    await send("charge.dispute.closed", { payment_intent: "pi_1", status: "won" });
+    await send("charge.dispute.closed", { id: "dp_1", payment_intent: "pi_1", status: "won" });
     assert.equal((await readPayments(ddb, "t", deps())).payments[0].disputed, false);
     await releaseCredits(ddb, "t", "ala");
     assert.equal((await wallet()).balance, 0);

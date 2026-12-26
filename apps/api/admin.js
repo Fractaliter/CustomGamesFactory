@@ -338,7 +338,7 @@ const MONTH_MS = 30 * 86400 * 1000;
 
 function moneyOf({ settings, payments, mode }) {
   const paid = payments.filter((item) => item.paidAt && item.live && item.paidAt > Date.now() - MONTH_MS);
-  return { access: settings.access, mode, count: paid.length, amount: paid.reduce((sum, item) => sum + item.amount - item.returned, 0) };
+  return { access: settings.access, mode, count: paid.length, amount: paid.reduce((sum, item) => sum + item.amount - item.returned - (item.lost || 0), 0) };
 }
 
 // What waits for the admin. `view` is the page of the panel where it is done.
@@ -426,7 +426,7 @@ async function handleAdmin(event, ddb, claims, body, reply) {
   if (path === "/api/admin/payments") {
     if (method === "POST") {
       const saved = await savePaySettings(ddb, TABLE, body);
-      await writeAudit(ddb, actor, "payments.settings", saved.access + " " + saved.packages.map((item) => item.id).join(" "));
+      await writeAudit(ddb, actor, "payments.settings", saved.access + (saved.tax ? " vat " : " ") + saved.packages.map((item) => item.id).join(" "));
     }
     return reply(200, await readPayments(ddb, TABLE));
   }

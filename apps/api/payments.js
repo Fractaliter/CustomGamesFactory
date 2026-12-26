@@ -13,7 +13,7 @@ const FORMATS = { stripe: /^(sk|rk)_(test|live)_[A-Za-z0-9]{10,240}$/, "stripe-w
 const SETTINGS = { pk: "SETTINGS", sk: "PAYMENTS" };
 const ACCESS = ["off", "admin", "all"];
 // Prices in grosze. A proposal, the admin changes it in /admin.
-const DEFAULTS = { access: "off", packages: [{ id: "p1", credits: 100, price: 1000 }, { id: "p2", credits: 300, price: 2700 }, { id: "p3", credits: 1000, price: 8000 }] };
+const DEFAULTS = { access: "off", tax: false, packages: [{ id: "p1", credits: 100, price: 1000 }, { id: "p2", credits: 300, price: 2700 }, { id: "p3", credits: 1000, price: 8000 }] };
 const MAX_PACKAGES = 6;
 const SIGNATURE_AGE = 300;
 const SECRETS_MS = 60000;
@@ -66,7 +66,7 @@ function checkStripeKey(name, value) {
 
 async function readPaySettings(ddb, table) {
   const item = (await ddb.send(new GetCommand({ TableName: table, Key: SETTINGS, ConsistentRead: true }))).Item || {};
-  return { access: ACCESS.includes(item.access) ? item.access : DEFAULTS.access, packages: item.packages || DEFAULTS.packages };
+  return { access: ACCESS.includes(item.access) ? item.access : DEFAULTS.access, tax: item.tax === true, packages: item.packages || DEFAULTS.packages };
 }
 
 async function savePaySettings(ddb, table, body, deps = defaultDeps) {
@@ -88,8 +88,8 @@ async function savePaySettings(ddb, table, body, deps = defaultDeps) {
     // With a test key everybody could pay with the test card.
     if (access === "all" && modeOf(keys.secret) !== "live") fail(400, "Klucz jest testowy. Dla wszystkich graczy włączysz sprzedaż dopiero z kluczem na żywo.");
   }
-  await ddb.send(new PutCommand({ TableName: table, Item: { ...SETTINGS, access, packages } }));
-  return { access, packages };
+  await ddb.send(new PutCommand({ TableName: table, Item: { ...SETTINGS, access, tax: body.tax === true, packages } }));
+  return { access, tax: body.tax === true, packages };
 }
 
 function mayBuy(settings, keys, admin) {
@@ -143,6 +143,8 @@ async function startCheckout(ddb, table, sub, admin, body, deps = defaultDeps) {
     "line_items[0][price_data][currency]": "pln",
     "line_items[0][price_data][unit_amount]": String(chosen.price),
     "line_items[0][price_data][product_data][name]": chosen.credits + " kredytów Custom Games Factory",
+    // The price already has the tax in it, so the player pays the same. Stripe counts it only where a registration was added in its panel.
+    ...(settings.tax ? { "automatic_tax[enabled]": "true", "line_items[0][price_data][tax_behavior]": "inclusive" } : {}),
     success_url: deps.site + "/credits?order=" + id,
     cancel_url: deps.site + "/credits",
   });
@@ -162,6 +164,9 @@ async function startCheckout(ddb, table, sub, admin, body, deps = defaultDeps) {
     fail(502, "Operator płatności nie odpowiada. Nic nie zapłacono, spróbuj za chwilę.");
   }
   if (!/^https:\/\//.test(session.url || "") && !deps.pretend) fail(502, "Operator płatności nie odpowiada. Nic nie zapłacono, spróbuj za chwilę.");
+  if (session.id) {
+    await ddb.send(new UpdateCommand({ TableName: table, Key: orderKey(id), UpdateExpression: "SET checkout = :id", ExpressionAttributeValues: { ":id": session.id } }));
+  }
   return { url: session.url };
 }
 
@@ -185,41 +190,88 @@ async function settle(ddb, table, session, live) {
   const order = await readOrder(ddb, table, id);
   if (!order) fail(500, "Nie ma zamówienia.");
   if (order.status !== "open") return;
-  const { expiresAt, ...rest } = order;
-  if (session.amount_total !== order.amount || session.currency !== order.currency || live !== order.live) {
+  const { expiresAt, ...old } = order;
+  // The message can come before startCheckout writes the id down.
+  const rest = { ...old, checkout: order.checkout || session.id || "" };
+  if ((session.id || "") !== rest.checkout || session.amount_total !== order.amount || session.currency !== order.currency || live !== order.live) {
     await ddb.send(new PutCommand({ TableName: table, Item: { ...rest, status: "check" } }));
     return;
   }
   const intent = String(session.payment_intent || "");
   if (intent) await ddb.send(new PutCommand({ TableName: table, Item: { ...intentKey(intent), order: id } }));
-  const paid = { ...rest, status: "paid", paidAt: Date.now(), intent };
+  const paid = { ...rest, status: "paid", paidAt: Date.now(), intent, tax: (session.total_details && session.total_details.amount_tax) || 0 };
   const stopped = await move(ddb, table, order.sub, { amount: order.credits, ref: "stripe#" + id, kind: "payment", note: zloty(order.amount) + (live ? "" : " (test)") },
     { Item: paid, ConditionExpression: "paidAt = :open", ExpressionAttributeValues: { ":open": 0 } });
   // "used" and "also" both mean that the same message came twice at once.
   if (stopped && (await readOrder(ddb, table, id)).status !== "paid") fail(500, "Wpłata nie została zapisana.");
 }
 
-// Money back takes the credits back, also below zero when the player has already used them.
-async function takeBack(ddb, table, charge) {
-  const id = charge.metadata && charge.metadata.order;
-  if (!id) return;
-  const order = await readOrder(ddb, table, id);
-  // Messages may come in another order. Stripe sends this one again after an error.
-  if (!order || order.status === "open") fail(500, "Wpłata nie jest jeszcze zapisana.");
-  const all = charge.amount_refunded >= order.amount;
-  const due = all ? order.credits : Math.floor(order.credits * charge.amount_refunded / order.amount);
-  const amount = due - order.refunded;
-  // A payment that waits for a check gave no credits.
-  if (amount <= 0 || !order.paidAt) return;
-  const stopped = await move(ddb, table, order.sub, { amount: -amount, debt: true, ref: "refund#" + id + "#" + due, kind: "payback", note: zloty(charge.amount_refunded) },
-    { Item: { ...order, refunded: due, returned: charge.amount_refunded, status: all ? "refunded" : "paid" }, ConditionExpression: "refunded = :old", ExpressionAttributeValues: { ":old": order.refunded } });
-  if (stopped === "also") fail(500, "Zwrot zapisuje się równolegle.");
+// A message about a refund or a dispute names only the payment. The link may be missing for two reasons:
+// the payment is not ours, or the message about it has not come yet and Stripe should ask again.
+async function orderOfIntent(ddb, table, intent, deps) {
+  if (!/^pi_\w+$/.test(intent || "")) return null;
+  const link = (await ddb.send(new GetCommand({ TableName: table, Key: intentKey(intent), ConsistentRead: true }))).Item;
+  if (link) return readOrder(ddb, table, link.order);
+  const { metadata } = await askStripe(deps, "payment_intents/" + intent);
+  const order = metadata && metadata.order ? await readOrder(ddb, table, metadata.order) : null;
+  if (order && order.status === "open") fail(500, "Wpłata nie jest jeszcze zapisana.");
+  return null;
 }
 
-async function dispute(ddb, table, item, open) {
-  const link = (await ddb.send(new GetCommand({ TableName: table, Key: intentKey(String(item.payment_intent || "")) }))).Item;
-  if (!link) return;
-  await ddb.send(new UpdateCommand({ TableName: table, Key: orderKey(link.order), UpdateExpression: "SET disputed = :state", ExpressionAttributeValues: { ":state": open } }));
+// Reads from Stripe. An error becomes 500, so the same message comes again later.
+async function askStripe(deps, path) {
+  const { secret } = await deps.keys();
+  let answer;
+  try {
+    const response = await deps.fetch(deps.url.replace(/checkout\/sessions$/, "") + path, {
+      headers: { authorization: "Bearer " + secret, "stripe-version": STRIPE_VERSION },
+      signal: AbortSignal.timeout(10000),
+    });
+    answer = await response.json();
+    if (!response.ok) throw Object.assign(new Error("stripe"), { code: (answer.error && (answer.error.code || answer.error.type)) || response.status });
+  } catch (error) {
+    console.error("stripe read: " + (error.code || error.name));
+    fail(500, "Stripe nie odpowiada.");
+  }
+  return answer;
+}
+
+// Credits follow the money: what was given back or lost in a dispute takes them, also below zero,
+// and a refund that failed returns them. Messages come in any order, so the refunds are read from Stripe.
+// The order is read before them. If another message changes it meanwhile, the condition stops this one.
+async function balanceOrder(ddb, table, order, deps, change = {}) {
+  // A payment that waits for a check gave no credits.
+  if (!order.paidAt) return;
+  const list = await askStripe(deps, "refunds?limit=100&payment_intent=" + order.intent);
+  const returned = list.data.filter((item) => item.status !== "failed" && item.status !== "canceled").reduce((sum, item) => sum + item.amount, 0);
+  const next = { ...order, ...change, returned };
+  const gone = returned + (next.lost || 0);
+  const all = gone >= order.amount;
+  const due = all ? order.credits : Math.floor(order.credits * gone / order.amount);
+  const amount = order.refunded - due;
+  Object.assign(next, { refunded: due, status: next.lost ? "lost" : returned >= order.amount ? "refunded" : "paid", moves: (order.moves || 0) + (amount ? 1 : 0) });
+  const same = { ConditionExpression: "refunded = :old", ExpressionAttributeValues: { ":old": order.refunded } };
+  if (!amount) {
+    await ddb.send(new PutCommand({ TableName: table, Item: next, ...same }));
+    return;
+  }
+  const note = amount > 0 ? "zwrot się nie udał" : next.lost && !order.lost ? "reklamacja w banku" : zloty(returned);
+  const stopped = await move(ddb, table, order.sub, { amount, debt: true, ref: "payback#" + order.id + "#" + next.moves, kind: "payback", note }, { Item: next, ...same });
+  if (stopped) fail(500, "Zwrot zapisuje się równolegle.");
+}
+
+async function dispute(ddb, table, item, deps) {
+  const order = await orderOfIntent(ddb, table, item.payment_intent, deps);
+  // The message about the end may come before the one about the start.
+  if (!order || order.disputeEnded === item.id) return;
+  const ended = ["won", "lost", "warning_closed", "prevented"].includes(item.status);
+  const change = { disputed: !ended, ...(ended ? { disputeEnded: item.id } : {}) };
+  if (item.status === "lost") return balanceOrder(ddb, table, order, deps, { ...change, lost: item.currency === order.currency ? Math.min(item.amount, order.amount) : order.amount });
+  const names = Object.keys(change);
+  await ddb.send(new UpdateCommand({
+    TableName: table, Key: orderKey(order.id), UpdateExpression: "SET " + names.map((name) => name + " = :" + name).join(", "),
+    ExpressionAttributeValues: Object.fromEntries(names.map((name) => [":" + name, change[name]])),
+  }));
 }
 
 // CloudFront turns 403 and 404 into the start page with 200, so a refusal here is 400 and "send it again" is 500.
@@ -230,9 +282,10 @@ async function handleWebhook(event, ddb, table, deps = defaultDeps) {
   if (!checkSignature(raw, headers["stripe-signature"] || headers["Stripe-Signature"], webhook)) fail(400, "Zły podpis.");
   const { type, data, livemode } = JSON.parse(raw.toString("utf8"));
   if (type === "checkout.session.completed" || type === "checkout.session.async_payment_succeeded") await settle(ddb, table, data.object, Boolean(livemode));
-  else if (type === "charge.refunded") await takeBack(ddb, table, data.object);
-  else if (type === "charge.dispute.created") await dispute(ddb, table, data.object, true);
-  else if (type === "charge.dispute.closed") await dispute(ddb, table, data.object, data.object.status !== "won");
+  else if (["charge.refunded", "refund.updated", "refund.failed"].includes(type)) {
+    const order = await orderOfIntent(ddb, table, data.object.payment_intent, deps);
+    if (order) await balanceOrder(ddb, table, order, deps);
+  } else if (type === "charge.dispute.created" || type === "charge.dispute.closed") await dispute(ddb, table, data.object, deps);
   return { received: true };
 }
 
@@ -240,8 +293,8 @@ async function listPayments(ddb, table) {
   const page = await ddb.send(new QueryCommand({
     TableName: table, IndexName: "gsi1", KeyConditionExpression: "gsi1pk = :pk", ExpressionAttributeValues: { ":pk": "PAYMENTS" }, ScanIndexForward: false, Limit: 200,
   }));
-  return (page.Items || []).map(({ id, sub, credits, amount, status, live, createdAt, paidAt, returned, disputed }) => ({
-    id, sub, credits, amount, status, live, createdAt, paidAt, returned: returned || 0, disputed: Boolean(disputed),
+  return (page.Items || []).map(({ id, sub, credits, amount, status, live, createdAt, paidAt, returned, disputed, tax, lost }) => ({
+    id, sub, credits, amount, status, live, createdAt, paidAt, returned: returned || 0, disputed: Boolean(disputed), tax: tax || 0, lost: lost || 0,
   }));
 }
 

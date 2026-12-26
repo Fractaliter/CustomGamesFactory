@@ -16,7 +16,7 @@
     "room.close": "Zamknięcie pokoju", "key.replace": "Zmiana klucza", "key.test": "Próba usługi",
     "credits.settings": "Ustawienia modeli", "credits.grant": "Zmiana kredytów", "payments.settings": "Ustawienia sprzedaży",
   };
-  const PAY_STATUS = { open: "Nieopłacona", paid: "Opłacona", refunded: "Zwrócona", check: "Niezgodna kwota" };
+  const PAY_STATUS = { open: "Nieopłacona", paid: "Opłacona", refunded: "Zwrócona", check: "Do sprawdzenia", lost: "Przegrana reklamacja" };
   const ACCESS = [["off", "Wyłączone"], ["admin", "Tylko admin, do testów"], ["all", "Wszyscy gracze"]];
   const zloty = (amount) => (amount / 100).toLocaleString("pl-PL", { minimumFractionDigits: 2 }) + " zł";
 
@@ -447,13 +447,18 @@
           problem.textContent = saved.textContent = "";
           if (access.value() === "all" && !window.confirm("Kredyty kupią wszyscy gracze, za prawdziwe pieniądze. Włączyć?")) return;
           try {
-            await api("/admin/payments", { method: "POST", body: { access: access.value(), packages: Array.from(list.children, (item) => item.read()) } });
+            await api("/admin/payments", { method: "POST", body: { access: access.value(), tax: tax.checked, packages: Array.from(list.children, (item) => item.read()) } });
             saved.textContent = "Zapisano";
           } catch (error) {
             problem.textContent = error.message;
           }
         }, true), saved);
-        sale.append(access, list, row, problem);
+        const tax = document.createElement("input");
+        tax.type = "checkbox";
+        tax.checked = data.settings.tax === true;
+        const taxRow = el("label", "legal-consent", "");
+        taxRow.append(tax, el("span", "", "Naliczaj VAT przez Stripe Tax. Cena dla gracza się nie zmienia, VAT jest w niej zawarty."));
+        sale.append(access, list, taxRow, el("p", "muted", "Najpierw dodaj w panelu Stripe rejestrację VAT, w Tax → Registrations. Bez niej podatek wyniesie 0 zł."), row, problem);
 
         const past = window.CGFStudio.block("Wpłaty");
         if (!data.payments.length) past.append(el("p", "muted", "Nie ma jeszcze żadnej wpłaty."));
@@ -463,13 +468,13 @@
             cell(new Date(item.paidAt || item.createdAt).toLocaleString("pl-PL")),
             cell(names.get(item.sub) || "konto usunięte"),
             cell(String(item.credits)),
-            cell(zloty(item.amount) + (item.returned ? ", oddano " + zloty(item.returned) : "")),
+            cell(zloty(item.amount) + (item.tax ? ", w tym VAT " + zloty(item.tax) : "") + (item.returned ? ", oddano " + zloty(item.returned) : "")),
             cell(PAY_STATUS[item.status] + (item.live ? "" : " (test)") + (item.disputed ? ", reklamacja w banku" : "")),
           );
-          if (item.disputed || item.status === "check") line.className = "is-bad";
+          if (item.disputed || item.status === "check" || item.status === "lost") line.className = "is-bad";
           return line;
         })));
-        past.append(el("p", "muted", "Pieniądze oddajesz w panelu Stripe. Kredyty znikną wtedy z konta gracza same."));
+        past.append(el("p", "muted", "Pieniądze oddajesz w panelu Stripe. Kredyty znikną wtedy z konta gracza same, tak samo po przegranej reklamacji. Gdy zwrot się nie uda, wrócą."));
         stack.append(sale, past);
         main.append(stack);
       }
@@ -736,7 +741,7 @@
         steps.append(
           el("li", "", "W Stripe otwórz konto fabryki i na początek zostań w trybie testowym."),
           el("li", "", "Skopiuj tajny klucz (sk_test_…) do pierwszego pola."),
-          el("li", "", "Dodaj webhook z adresem " + address + " i zdarzeniami: checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded, charge.dispute.created, charge.dispute.closed."),
+          el("li", "", "Dodaj webhook z adresem " + address + " i zdarzeniami: checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded, refund.updated, refund.failed, charge.dispute.created, charge.dispute.closed."),
           el("li", "", "Skopiuj jego sekret (whsec_…) do drugiego pola. Potem włącz sprzedaż w zakładce Wpłaty i pakiety."),
         );
         stripe.append(steps);
