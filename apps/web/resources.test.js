@@ -252,6 +252,8 @@ function signedIn() {
   };
 }
 
+const ALL = ["map: 1", "model-unit: 10", "model-building: 2", "model-tower: 2", "sprite-unit: 10", "sprite-building: 10", "sprite-tower: 10", "sprite-other: 3", "own: 0"];
+
 // The sections on the screen with the number of cards in each.
 function sectionsOf(env) {
   return Array.from(env.app.querySelectorAll(".resources-section").filter((box) => !box.hidden), (box) => box.dataset.section + ": " + box.querySelectorAll(".resources-catalog-card").length);
@@ -335,10 +337,13 @@ describe("factory resources page", () => {
     assert.match(env.app.textContent, /Typ/);
     assert.match(env.app.textContent, /Szukaj/);
     const cards = env.app.querySelectorAll(".resources-catalog-card");
-    // One map and a full page of models and of sprites, each in its own section.
+    // At most ten things in each section.
     assert.equal(api.PAGE_SIZE, 10);
-    assert.equal(cards.length, 1 + 2 * api.PAGE_SIZE);
-    assert.deepEqual(sectionsOf(env), ["map: 1", "model: 10", "sprite: 10", "own: 0"]);
+    assert.deepEqual(sectionsOf(env), ALL);
+    assert.equal(cards.length, 1 + 10 + 2 + 2 + 10 + 10 + 10 + 3);
+    const kinds = {};
+    api.officialItems([], [{ id: "t-1", name: "Stary" }, { id: "t-2", name: "Nowa", kind: "tower" }]).forEach((item) => { kinds[item.type + "-" + item.kind] = (kinds[item.type + "-" + item.kind] || 0) + 1; });
+    assert.deepEqual(kinds, { "sprite-building": 28, "sprite-unit": 26, "sprite-other": 3, "sprite-tower": 13, "model-unit": 15, "model-tower": 3, "model-building": 2, "model-other": 1 });
     assert.equal(env.app.textContent.includes("Castle Fight"), false);
     assert.match(env.app.textContent, /Następna/);
     const items = api.officialItems([{ id: "two-camps", name: "Dwa obozy", players: 2, view: "isometric" }]);
@@ -371,7 +376,7 @@ describe("factory resources page", () => {
     const polishTower = api.filterItems(items, { type: "sprite", q: "lucznicza", page: 1 });
     assert.equal(polishTower[0].id, "lucznicza");
     const towerKind = api.filterItems(items, { type: "sprite", q: "wieza", page: 1 });
-    assert.equal(towerKind.filter((item) => item.note === "Wieża").length, 10);
+    assert.equal(towerKind.filter((item) => item.note === "Wieża").length, 13);
     assert.equal(towerKind.length, 13);
     const tdMap = api.filterItems(items, { type: "sprite", q: "tower defense", page: 1 });
     assert.equal(tdMap.length, 15);
@@ -396,7 +401,7 @@ describe("factory resources page", () => {
     const env = createDom({ search: "?type=sprite" });
     await renderSignedIn(env);
     const cards = env.app.querySelectorAll(".resources-catalog-card");
-    assert.equal(cards.length, env.windowObj.CGFResources.PAGE_SIZE);
+    assert.equal(cards.length, 33);
     const castleCard = cards.find((card) => card.textContent.includes("Ratusz"));
     const castleAnim = castleCard.querySelector(".resources-sprite-anim");
     assert.equal(castleAnim.dataset.clip, "idle");
@@ -542,9 +547,9 @@ describe("factory resources page", () => {
     const env = createDom({ search: "?type=model" });
     await renderSignedIn(env);
     const cards = env.app.querySelectorAll(".resources-catalog-card");
-    assert.equal(cards.length, 10);
+    assert.equal(cards.length, 14);
     assert.equal(cards[0].querySelector("img").src, "/models/thumbs/bonebeast.jpg");
-    assert.deepEqual(sectionsOf(env), ["model: 10", "own: 0"]);
+    assert.deepEqual(sectionsOf(env), ["model-unit: 10", "model-building: 2", "model-tower: 2", "own: 0"]);
     assert.match(env.app.textContent, /Kościana Bestia/);
     assert.equal(env.app.textContent.includes("Kopalnia"), false);
 
@@ -555,7 +560,7 @@ describe("factory resources page", () => {
     input.dispatch("input");
     const found = searchEnv.app.querySelectorAll(".resources-catalog-card");
     assert.equal(found.length, 2);
-    assert.deepEqual(sectionsOf(searchEnv), ["sprite: 2", "own: 0"]);
+    assert.deepEqual(sectionsOf(searchEnv), ["sprite-other: 2", "own: 0"]);
     assert.match(searchEnv.app.textContent, /Drzewo/);
     assert.equal(searchEnv.location.search.includes("q=drzewo"), true);
   });
@@ -567,30 +572,34 @@ describe("factory resources page", () => {
     assert.equal(sectionsOf(env).at(-1), "own: 10");
     const mine = env.app.querySelectorAll(".resources-section").at(-1);
     mine.querySelectorAll("button").find((button) => button.textContent === "Następna").click();
-    assert.deepEqual(sectionsOf(env), ["map: 1", "model: 10", "sprite: 10", "own: 2"]);
+    assert.deepEqual(sectionsOf(env), [...ALL.slice(0, -1), "own: 2"]);
   });
 
   it("pages through the catalog", async () => {
     const env = createDom();
     await renderSignedIn(env);
     const names = (section) => env.app.querySelectorAll(".resources-section").find((box) => box.dataset.section === section).querySelectorAll(".resources-catalog-card").map((card) => card.textContent);
-    const models = names("model");
-    const sprites = names("sprite");
-    const shelf = env.app.querySelectorAll(".resources-section").find((box) => box.dataset.section === "model");
+    const models = names("model-unit");
+    const sprites = names("sprite-unit");
+    const shelf = env.app.querySelectorAll(".resources-section").find((box) => box.dataset.section === "model-unit");
     const [prev, next] = shelf.querySelectorAll("button");
     assert.equal(prev.disabled, true);
     next.click();
-    assert.equal(names("model").length, env.windowObj.CGFResources.MODELS.length - 10);
-    assert.notDeepEqual(names("model"), models);
-    assert.deepEqual(names("sprite"), sprites);
+    assert.equal(names("model-unit").length, 5);
+    assert.notDeepEqual(names("model-unit"), models);
+    assert.deepEqual(names("sprite-unit"), sprites);
     assert.equal(next.disabled, true);
-    assert.equal(env.location.search, "?page-model=2");
+    assert.equal(env.location.search, "?page-model-unit=2");
 
     // The address brings back the same pages, and a page that is too far becomes the last one.
-    const back = createDom({ search: "?page-model=2&page-sprite=99" });
+    const back = createDom({ search: "?page-model-unit=2&page-sprite-unit=99" });
     await renderSignedIn(back);
-    assert.deepEqual(sectionsOf(back), ["map: 1", "model: 9", "sprite: 10", "own: 0"]);
-    assert.equal(back.location.search, "?page-model=2&page-sprite=7");
+    assert.deepEqual(sectionsOf(back), ALL.map((line) => ({ "model-unit: 10": "model-unit: 5", "sprite-unit: 10": "sprite-unit: 6" })[line] || line));
+    assert.equal(back.location.search, "?page-model-unit=2&page-sprite-unit=3");
+
+    const towers = createDom({ search: "?kind=tower" });
+    await renderSignedIn(towers);
+    assert.deepEqual(sectionsOf(towers), ["model-tower: 2", "sprite-tower: 10", "own: 0"]);
   });
 
   it("shows the plain sprite type on the detail page", async () => {

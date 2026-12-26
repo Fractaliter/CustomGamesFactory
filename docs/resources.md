@@ -12,7 +12,7 @@ Po zalogowaniu. Bez sesji `/resources` prosi o logowanie, tak jak `/lobby`. Land
 
 ## Filtry i strony
 
-Po zalogowaniu każdy rodzaj ma swoją sekcję: **Mapy**, **Modele 3D**, **Sprite'y 2D**, a na dole **Moje zasoby**. Sekcja pokazuje 10 kart i ma własne przyciski **Poprzednia** i **Następna**. Filtr **Typ** zostawia jedną sekcję. Pole **Szukaj** porównuje nazwę, plik i opis, bez rozróżniania wielkości liter i polskich znaków, i chowa sekcje bez wyników. Stan zostaje w adresie: `/resources?type=sprite&q=kopalnia&page-sprite=2`. Parametry są po angielsku, etykiety na stronie po polsku.
+Po zalogowaniu każdy rodzaj ma swoją sekcję: **Mapy**, potem **Postacie**, **Budynki**, **Wieże** i **Przedmioty**, osobno 3D i 2D, a na dole **Moje zasoby**. Pusta sekcja się nie pokazuje. Sekcja pokazuje 10 kart i ma własne przyciski **Poprzednia** i **Następna**. Filtr **Typ** wybiera mapy, 3D albo 2D, a **Rodzaj** postacie, budynki, wieże albo przedmioty. Pole **Szukaj** porównuje nazwę, plik i opis, bez rozróżniania wielkości liter i polskich znaków, i chowa sekcje bez wyników. Stan zostaje w adresie: `/resources?type=sprite&kind=building&page-sprite-building=2`. Parametry są po angielsku, etykiety na stronie po polsku.
 
 ## Miniatury modeli
 

@@ -35,6 +35,7 @@ ROUTES = [
     "POST /api/admin/models/{id}/publish", "POST /api/admin/models/{id}/unpublish",
     "GET /api/admin/credits", "POST /api/admin/credits", "GET /api/admin/credits/{username}", "POST /api/admin/credits/{username}",
     "GET /api/my-models", "POST /api/my-models", "GET /api/my-models/{id}", "POST /api/my-models/{id}/retry", "POST /api/my-models/{id}/delete",
+    "POST /api/admin/models/{id}/kind", "POST /api/my-models/{id}/kind",
 ]
 
 

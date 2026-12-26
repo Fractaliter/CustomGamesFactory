@@ -43,7 +43,7 @@
     { id: "sanktuarium", name: "Sanktuarium", note: "Budynek", file: "sanktuarium.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "gniazdo", name: "Gniazdo", note: "Budynek", file: "gniazdo.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "warsztat", name: "Warsztat", note: "Budynek", file: "warsztat.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "baszta", name: "Wieża", note: "Budynek", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "baszta", name: "Wieża", note: "Wieża", file: "baszta.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "builder", name: "Chłop", note: "Budowniczy", file: "builder.png", previewClip: "walk", clips: BUILDER_CLIPS },
     { id: "budowniczy", name: "Budowniczy", note: "Budowniczy", file: "budowniczy.png", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "warrior", name: "Piechur", note: "Wojownik", file: "warrior.png", previewClip: "walk", clips: UNIT_CLIPS },
@@ -90,7 +90,7 @@
     { id: "aniol-sanktuarium", name: "Sanktuarium Aniołów", note: "Budynek", file: "aniol-sanktuarium.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-gniazdo", name: "Gniazdo Aniołów", note: "Budynek", file: "aniol-gniazdo.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-warsztat", name: "Warsztat Aniołów", note: "Budynek", file: "aniol-warsztat.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "aniol-baszta", name: "Wieża Aniołów", note: "Budynek", file: "aniol-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "aniol-baszta", name: "Wieża Aniołów", note: "Wieża", file: "aniol-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-miotacz", name: "Miotacz Demonów", note: "Jednostka", file: "demon-miotacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "demon-swietlisty", name: "Świetlisty Demonów", note: "Jednostka", file: "demon-swietlisty.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
     { id: "demon-skrzydlak", name: "Skrzydlak Demonów", note: "Jednostka", file: "demon-skrzydlak.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
@@ -100,7 +100,7 @@
     { id: "demon-sanktuarium", name: "Sanktuarium Demonów", note: "Budynek", file: "demon-sanktuarium.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-gniazdo", name: "Gniazdo Demonów", note: "Budynek", file: "demon-gniazdo.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-warsztat", name: "Warsztat Demonów", note: "Budynek", file: "demon-warsztat.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "demon-baszta", name: "Wieża Demonów", note: "Budynek", file: "demon-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "demon-baszta", name: "Wieża Demonów", note: "Wieża", file: "demon-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "dom", name: "Dom", note: "Budynek", file: "dom.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "rts-gold-mine", name: "Kopalnia RTS", note: "Budynek", file: "gold-mine.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, wide: true },
     { id: "rts-tree", name: "Drzewo RTS", note: "Dekoracja mapy", file: "tree.png", folder: "rts", map: "RTS" },
@@ -112,8 +112,23 @@
     model: "Model 3D",
     map: "Mapa",
   };
-  // One section of the shelf for each type, in this order. Each has its own pages.
-  const SECTIONS = [["map", "Mapy"], ["model", "Modele 3D"], ["sprite", "Sprite'y 2D"]];
+  const KIND_LABELS = { all: "Wszystkie", unit: "Postacie", building: "Budynki", tower: "Wieże", other: "Przedmioty" };
+  // One section of the shelf for each type and kind, in this order. Each has its own pages.
+  const SECTIONS = [{ name: "map", title: "Mapy", type: "map", kind: "" }];
+  [["model", " 3D"], ["sprite", " 2D"]].forEach(([type, ending]) => {
+    ["unit", "building", "tower", "other"].forEach((kind) => SECTIONS.push({ name: type + "-" + kind, title: KIND_LABELS[kind] + ending, type, kind }));
+  });
+
+  function spriteKind(sprite) {
+    if (!sprite.previewClip) return "other";
+    if (sprite.previewClip === "walk") return "unit";
+    return sprite.note === "Wieża" || /baszta/.test(sprite.id) ? "tower" : "building";
+  }
+
+  function modelKind(model) {
+    if (/-wieza$/.test(model.id)) return "tower";
+    return /-nexus$/.test(model.id) ? "building" : "unit";
+  }
   let viewer = null;
   let objectUrls = [];
   let animStops = [];
@@ -385,18 +400,19 @@
     const params = new URLSearchParams(window.location.search || "");
     const type = params.get("type") || "all";
     const pages = {};
-    SECTIONS.forEach(([name]) => {
+    SECTIONS.forEach(({ name }) => {
       const page = Number.parseInt(params.get("page-" + name) || "1", 10);
       pages[name] = page > 0 ? page : 1;
     });
-    return { type: TYPE_LABELS[type] ? type : "all", q: String(params.get("q") || "").trim(), pages };
+    return { type: TYPE_LABELS[type] ? type : "all", kind: KIND_LABELS[params.get("kind")] ? params.get("kind") : "all", q: String(params.get("q") || "").trim(), pages };
   }
 
   function filtersHref(filters) {
     const params = new URLSearchParams();
     if (filters.type && filters.type !== "all") params.set("type", filters.type);
+    if (filters.kind && filters.kind !== "all") params.set("kind", filters.kind);
     if (filters.q) params.set("q", filters.q);
-    SECTIONS.forEach(([name]) => {
+    SECTIONS.forEach(({ name }) => {
       if (filters.pages && filters.pages[name] > 1) params.set("page-" + name, String(filters.pages[name]));
     });
     const query = params.toString();
@@ -426,6 +442,7 @@
     SPRITES.forEach((sprite) => {
       items.push({
         type: "sprite",
+        kind: spriteKind(sprite),
         id: sprite.id,
         name: sprite.name,
         note: sprite.note,
@@ -437,6 +454,7 @@
     MODELS.forEach((model) => {
       items.push({
         type: "model",
+        kind: modelKind(model),
         id: model.id,
         name: model.name,
         note: model.note,
@@ -448,6 +466,8 @@
     (made || []).forEach((model) => {
       items.push({
         type: "model",
+        // Models from before the kinds have none.
+        kind: KIND_LABELS[model.kind] ? model.kind : "other",
         id: model.id,
         name: model.name,
         note: "Model fabryki",
@@ -464,6 +484,7 @@
     const needle = fold(filters.q);
     return items.filter((item) => {
       if (filters.type !== "all" && item.type !== filters.type) return false;
+      if (filters.kind && filters.kind !== "all" && item.kind !== filters.kind) return false;
       if (!needle) return true;
       return fold(item.search + " " + item.name + " " + item.note).includes(needle);
     });
@@ -633,6 +654,18 @@
       typeSelect.append(option);
     });
     typeSelect.value = filters.type;
+    const kindLabel = el("label", "", "Rodzaj");
+    kindLabel.htmlFor = "resource-kind";
+    const kindSelect = document.createElement("select");
+    kindSelect.id = "resource-kind";
+    kindSelect.name = "kind";
+    Object.entries(KIND_LABELS).forEach(([value, label]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      kindSelect.append(option);
+    });
+    kindSelect.value = filters.kind;
     const searchLabel = el("label", "", "Szukaj");
     searchLabel.htmlFor = "resource-search";
     const searchInput = document.createElement("input");
@@ -641,18 +674,19 @@
     searchInput.type = "search";
     searchInput.placeholder = "Nazwa, plik albo opis";
     searchInput.value = filters.q;
-    form.append(typeLabel, typeSelect, searchLabel, searchInput);
+    form.append(typeLabel, typeSelect, kindLabel, kindSelect, searchLabel, searchInput);
     wrap.append(form);
 
     const nothing = el("p", "muted", "Brak zasobów dla tych filtrów.");
     nothing.hidden = true;
     wrap.append(nothing);
     const sections = {};
-    SECTIONS.forEach(([name, title]) => {
+    SECTIONS.forEach(({ name, title }) => {
       sections[name] = shelfSection(title, name, (page) => {
         filters.pages[name] = page;
         paintSection(name);
       });
+      sections[name].box.hidden = true;
       wrap.append(sections[name].box);
     });
 
@@ -694,23 +728,26 @@
 
     function paintSection(name) {
       const shelf = sections[name];
-      shelf.box.hidden = filters.type !== "all" && filters.type !== name;
-      if ((name === "map" && !maps) || (name === "model" && !made)) return;
+      const { type, kind } = SECTIONS.find((section) => section.name === name);
+      shelf.box.hidden = (filters.type !== "all" && filters.type !== type) || (filters.kind !== "all" && filters.kind !== kind);
+      if (type === "map" && !maps) return;
       // A section hidden by the filter holds no cards, so nothing moves in it.
-      const matched = shelf.box.hidden ? [] : filterItems(officialItems(maps || [], made), { type: name, q: filters.q });
+      const matched = shelf.box.hidden ? [] : filterItems(officialItems(maps || [], made), { type, kind: kind || "all", q: filters.q });
       const page = shelf.show(matched, filters.pages[name], catalogCard);
-      if (!shelf.box.hidden) filters.pages[name] = page;
+      // Before the models made by Tripo arrive, a far page may not be there yet.
+      if (!shelf.box.hidden && (type !== "model" || made)) filters.pages[name] = page;
       const error = name === "map" ? mapsError : "";
       shelf.say(error, Boolean(error));
       if (!matched.length && !error) shelf.box.hidden = true;
-      nothing.hidden = SECTIONS.some(([other]) => !sections[other].box.hidden);
+      nothing.hidden = SECTIONS.some((other) => !sections[other.name].box.hidden);
       writeFilters(filters);
     }
 
     function applyFilters() {
       filters.type = typeSelect.value;
+      filters.kind = kindSelect.value;
       filters.q = String(searchInput.value || "").trim();
-      SECTIONS.forEach(([name]) => {
+      SECTIONS.forEach(({ name }) => {
         filters.pages[name] = 1;
         paintSection(name);
       });
@@ -721,20 +758,21 @@
       applyFilters();
     });
     typeSelect.addEventListener("change", applyFilters);
+    kindSelect.addEventListener("change", applyFilters);
     searchInput.addEventListener("input", applyFilters);
 
     apiJson(user, "/my-models").then((first) => {
       if (!first.enabled || !maker.isConnected) return;
       maker.append(el("h2", "", "Zrób model 3D"));
-      maker.append(el("p", "muted", "Opisz postać, budowlę albo przedmiot. Model widzisz tylko Ty."));
+      maker.append(el("p", "muted", "Wybierz rodzaj: postać, budynek, wieża albo przedmiot, i opisz go. Model widzisz tylko Ty."));
       making = window.CGFModels.mount(maker, { api: (path, options) => apiJson(user, path, options), path: "/my-models", first });
     }).catch(() => {});
 
-    SECTIONS.forEach(([name]) => paintSection(name));
+    SECTIONS.forEach(({ name }) => paintSection(name));
     // Without these models the rest of the shelf still works.
     loadMade(user).catch(() => []).then((models) => {
       made = models;
-      paintSection("model");
+      SECTIONS.filter((section) => section.type === "model").forEach(({ name }) => paintSection(name));
     });
     loadMaps().catch((error) => {
       mapsError = error.message;

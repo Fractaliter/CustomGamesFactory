@@ -356,10 +356,10 @@ canvas.resources-map-hero {
 .resources-upload-card { justify-items: start; }
 .resources-filters {
   display: grid;
-  grid-template-columns: auto minmax(8rem, 12rem) auto minmax(12rem, 1fr);
+  grid-template-columns: auto minmax(8rem, 11rem) auto minmax(8rem, 11rem) auto minmax(10rem, 1fr);
   gap: 8px 12px;
   align-items: center;
-  max-width: 36rem;
+  max-width: 52rem;
 }
 .resources-filters label { grid-column: auto; }
 .resources-filters select,
@@ -394,7 +394,7 @@ canvas.resources-map-hero {
   opacity: 0.45;
   cursor: default;
 }
-@media (max-width: 640px) {
+@media (max-width: 800px) {
   .resources-filters { grid-template-columns: 1fr; }
   .resources-catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .resources-catalog .resources-card { padding: 8px; }

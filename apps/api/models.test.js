@@ -73,7 +73,7 @@ describe("3D models", () => {
     assert.equal((await admin("GET", "/" + id)).model.seconds, 90);
     assert.equal(model.fileUrl, "signed:models/ala/" + id + "/model.glb");
     assert.deepEqual(world.s3.objects.get("models/ala/" + id + "/model.glb"), GLB);
-    assert.deepEqual(world.orders.map((order) => [order.prompt, order.face_limit]), [["Kamienny golem", 20000]]);
+    assert.deepEqual(world.orders.map((order) => [order.prompt, order.face_limit]), [["Kamienny golem\nSingle full-body game character or creature, standing upright, arms slightly away from the body, no base.", 20000]]);
     assert.deepEqual((await shelf()).models, []);
     await admin("POST", "/" + id + "/publish");
     const [public_] = (await shelf()).models;
@@ -85,6 +85,24 @@ describe("3D models", () => {
     await admin("POST", "/" + id + "/delete");
     assert.equal(world.s3.objects.size, 0);
     assert.deepEqual(world.audit, ["model.create", "model.publish", "model.unpublish", "model.delete"]);
+  });
+
+  it("makes a character, a building or a tower, and the shelf knows which", async () => {
+    const { model } = await admin("POST", "", { prompt: "Lodowa", kind: "tower" });
+    await assert.rejects(admin("POST", "/" + model.id + "/kind", { kind: "building" }), /gotowy/);
+    await work();
+    assert.match(world.orders[0].prompt, /^Lodowa\n.*tower/);
+    await admin("POST", "/" + model.id + "/publish");
+    assert.equal((await shelf()).models[0].kind, "tower");
+    await admin("POST", "/" + model.id + "/kind", { kind: "building" });
+    assert.equal((await shelf()).models[0].kind, "building");
+    assert.equal((await admin("GET", "/" + model.id)).model.kind, "building");
+    await assert.rejects(admin("POST", "/" + model.id + "/kind", { kind: "constructor" }), /rodzaj/);
+    await assert.rejects(admin("POST", "", { prompt: "x", kind: "smok" }), /rodzaj/);
+    // Long words of the player go to Tripo whole.
+    await admin("POST", "", { prompt: "y".repeat(1020), kind: "unit" });
+    await work();
+    assert.equal(world.orders[1].prompt, "y".repeat(1020));
   });
 
   it("does not order twice when the queue repeats a job", async () => {

@@ -29,6 +29,8 @@ nasz prywatny bucket models/{sub}/{id}/model.glb i podgląd
 
 API: `GET`, `POST /api/admin/models`, `POST /api/admin/models/check`, `GET /api/admin/models/{id}`, `POST /api/admin/models/{id}/retry|delete|publish|unpublish`, oraz `GET /api/models` z półką dla zalogowanych.
 
+Rodzaj modelu (`kind`): postać, budynek, wieża albo przedmiot. Wybiera się go przed opisem, dopisuje się do zlecenia dla Tripo i decyduje o sekcji w `/resources`. Gotowemu modelowi można go zmienić na karcie, bez opłaty (`POST .../{id}/kind`). Modele sprzed rodzajów trafiają do przedmiotów, dopóki ktoś im go nie nada.
+
 ### Uruchomienie
 
 Lokalnie, bez .NET i repo klienta. Adminem jest alicja, klucz wpisuje się w `/admin#keys`:
