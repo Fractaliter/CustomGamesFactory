@@ -20,6 +20,7 @@ describe("English of the site", () => {
     assert.equal(translate("Wybrane: 2. Przed budową mapy pokaże, co dostanie który budynek, i będzie można to zmienić. Zmienia się tylko wygląd."), "Chosen: 2. Before building the map it shows which building gets which model, and you can change that. Only the look changes.");
     assert.equal(translate("Wieża Aniołów MOBA"), "MOBA Angel Tower");
     assert.equal(translate("Opublikuj mapę. Wszyscy zobaczą nazwę, autora i pracę agenta: koszt około 0,42 USD · czas 7 s."), "Publish the map. Everyone will see the name, the author and the work of the agent: cost about 0.42 USD · time 7 s.");
+    assert.equal(translate(" 0,45 "), " 0.45 ");
     assert.equal(translate("Kup za 10,00 zł"), "Buy for PLN 10.00");
   });
 

@@ -63,7 +63,7 @@
 
     return function translate(text) {
       const [, before, core, after] = String(text).match(/^(\s*)([\s\S]*?)(\s*)$/);
-      if (!/\p{L}/u.test(core)) return text;
+      if (!/\p{L}/u.test(core)) return before + part(core) + after;
       if (!known.has(core)) {
         if (known.size > 5000) known.clear();
         known.set(core, find(core));
