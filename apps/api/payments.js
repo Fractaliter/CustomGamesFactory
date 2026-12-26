@@ -18,6 +18,8 @@ const MAX_PACKAGES = 6;
 const SIGNATURE_AGE = 300;
 const SECRETS_MS = 60000;
 // An order nobody paid for disappears by itself. A paid one stays for the books, also after the account is gone.
+// The version of apps/web/legal.js that the player agrees to when buying.
+const TERMS_VERSION = "1.0";
 const OPEN_DAYS = 30;
 const orderKey = (id) => ({ pk: "PAYMENT#" + id, sk: "META" });
 const intentKey = (id) => ({ pk: "PAYINTENT#" + id, sk: "META" });
@@ -121,12 +123,13 @@ async function startCheckout(ddb, table, sub, admin, body, deps = defaultDeps) {
   if (!mayBuy(settings, keys, admin)) fail(400, "Doładowania są teraz wyłączone.");
   const chosen = settings.packages.find((item) => item.id === body.package);
   if (!chosen) fail(400, "Ten pakiet się zmienił. Odśwież stronę.");
+  if (body.agreed !== true) fail(400, "Najpierw zaakceptuj regulamin.");
   const id = Date.now().toString(36) + "-" + crypto.randomBytes(8).toString("hex");
   const at = Date.now();
   const order = {
     ...orderKey(id), gsi1pk: "PAYMENTS", gsi1sk: String(at).padStart(16, "0") + "#" + id,
     id, sub, credits: chosen.credits, amount: chosen.price, currency: "pln", status: "open", live: modeOf(keys.secret) === "live",
-    createdAt: at, paidAt: 0, refunded: 0, expiresAt: Math.floor(at / 1000) + OPEN_DAYS * 86400,
+    createdAt: at, terms: TERMS_VERSION, paidAt: 0, refunded: 0, expiresAt: Math.floor(at / 1000) + OPEN_DAYS * 86400,
   };
   await ddb.send(new PutCommand({ TableName: table, Item: order }));
   // No e-mail and no nick go to Stripe from here. The player types what the payment needs on its page.

@@ -173,15 +173,21 @@
     const problem = el("p", "error");
     problem.setAttribute("role", "alert");
     const body = el("div", "side-stack");
+    const consent = window.CGFLegal.purchaseConsent();
     main.append(el("h1", "", "Kredyty"), body);
 
     function offer(item, best) {
       const card = el("div", best ? "offer is-best" : "offer");
       const buy = button("Kup za " + zloty(item.price), best ? "primary" : "", async () => {
         problem.textContent = "";
+        if (!consent.box.checked) {
+          problem.textContent = "Najpierw zaznacz zgodę na regulamin.";
+          consent.box.focus();
+          return;
+        }
         body.querySelectorAll(".offer button").forEach((node) => { node.disabled = true; });
         try {
-          window.location.assign((await api("/credits/checkout", { method: "POST", body: { package: item.id } })).url);
+          window.location.assign((await api("/credits/checkout", { method: "POST", body: { package: item.id, agreed: true } })).url);
         } catch (error) {
           problem.textContent = error.message;
           body.querySelectorAll(".offer button").forEach((node) => { node.disabled = false; });
@@ -208,7 +214,7 @@
         // The best one gives the most credits for one grosz.
         const best = wallet.packages.reduce((a, b) => (b.credits / b.price > a.credits / a.price ? b : a));
         wallet.packages.forEach((item) => offers.append(offer(item, item === best && wallet.packages.length > 1)));
-        top.append(offers, problem, el("p", "muted", "Płatność prowadzi Stripe. Nie widzimy numeru karty ani danych z banku."));
+        top.append(consent.label, offers, problem, el("p", "muted", "Płatność prowadzi Stripe. Nie widzimy numeru karty ani danych z banku."));
       } else top.append(el("p", "muted", "Doładowania nie są jeszcze włączone."));
 
       const past = block("Historia");
