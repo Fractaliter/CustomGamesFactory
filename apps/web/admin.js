@@ -764,6 +764,9 @@
         stripe.append(steps);
         keyRow(stripe, "stripe", "Tajny klucz", "sk_test_… albo sk_live_…");
         keyRow(stripe, "stripe-webhook", "Sekret webhooka", "whsec_…");
+        const post = window.CGFStudio.block("Mailjet, potwierdzenia zakupu");
+        post.append(el("p", "muted", "Wpisz oba klucze razem, z dwukropkiem: API key:Secret key. Domenę customgamesfactory.com dodaj w Mailjet jako nadawcę."));
+        keyRow(post, "mailjet", "Klucz Mailjet", "API key:Secret key");
         const others = window.CGFStudio.block("Sztuczna inteligencja");
         keyRow(others, "tripo", "Tripo, modele 3D", "Nowy klucz");
         keyRow(others, "ai-agent", "Agenci AI", "Nowy klucz");

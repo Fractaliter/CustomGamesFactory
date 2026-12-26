@@ -223,7 +223,7 @@ async function main() {
   let tripoKey = "";
   const localUsers = ["alicja", "bartek"].map((name) => ({ username: name, email: name + "@localhost", status: "CONFIRMED", enabled: true, mfa: name === "alicja", groups: name === "alicja" ? ["admin"] : [] }));
   const localKeys = async () => ({
-    tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false }, stripe: { set: Boolean(stripeKeys.secret) }, "stripe-webhook": { set: Boolean(stripeKeys.webhook) }, sentry: await sentryStatus(deps.ddb, "local"),
+    tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false }, stripe: { set: Boolean(stripeKeys.secret) }, "stripe-webhook": { set: Boolean(stripeKeys.webhook) }, mailjet: { set: false }, sentry: await sentryStatus(deps.ddb, "local"),
   });
   const modelDeps = {
     ddb: deps.ddb, table: "local", bucket: "local", s3: deps.s3, log: deps.log,

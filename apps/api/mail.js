@@ -1,15 +1,17 @@
-// The confirmation of a purchase, sent with Amazon SES. The law wants the whole contract on something the buyer keeps,
+// The confirmation of a purchase, sent with Mailjet. The law wants the whole contract on something the buyer keeps,
 // so the mail has the full terms in it and not only a link. Set up: infra/aws/provision-mail.py
 const fs = require("fs");
 const path = require("path");
-const { SESv2Client, SendEmailCommand, GetAccountCommand, GetEmailIdentityCommand } = require("@aws-sdk/client-sesv2");
+const { SecretsManagerClient, GetSecretValueCommand } = require("@aws-sdk/client-secrets-manager");
 // The deployment puts a copy next to this file. In the repository there is only the one of the site.
 const { MAIL, OWNER, PAGES, VERSION } = require(fs.existsSync(path.join(__dirname, "legal.js")) ? "./legal.js" : "../web/legal.js");
 
 const DOMAIN = "customgamesfactory.com";
-const FROM = "Custom Games Factory <zakupy@" + DOMAIN + ">";
-const client = new SESv2Client({});
-const soon = () => ({ abortSignal: AbortSignal.timeout(4000) });
+const FROM = { Email: "zakupy@" + DOMAIN, Name: "Custom Games Factory" };
+const API = "https://api.mailjet.com/";
+// Both parts of the key in one secret: "API key:secret key".
+const MAIL_SECRETS = { mailjet: "customgamesfactory/mailjet" };
+const client = new SecretsManagerClient({});
 const zloty = (amount) => (amount / 100).toFixed(2).replace(".", ",") + " zł";
 
 function termsText() {
@@ -41,22 +43,44 @@ function confirmation(order) {
   return { subject: "Potwierdzenie zakupu kredytów, " + zloty(order.amount), text };
 }
 
-async function send(to, { subject, text }) {
-  await client.send(new SendEmailCommand({
-    FromEmailAddress: FROM, ReplyToAddresses: [MAIL], Destination: { ToAddresses: [to] },
-    Content: { Simple: { Subject: { Data: subject, Charset: "UTF-8" }, Body: { Text: { Data: text, Charset: "UTF-8" } } } },
-  }), soon());
+function checkMailKey(value) {
+  if (!/^[A-Za-z0-9]{16,64}:[A-Za-z0-9]{16,64}$/.test(value)) throw Object.assign(new Error("Wpisz oba klucze Mailjet razem, z dwukropkiem: API key:Secret key."), { status: 400 });
 }
 
-// Until Amazon lifts the trial limits, mail reaches only addresses confirmed by hand.
-async function ready() {
+const readKey = async () => (await client.send(new GetSecretValueCommand({ SecretId: MAIL_SECRETS.mailjet }))).SecretString || "";
+const defaultDeps = { key: readKey, fetch: (...args) => fetch(...args) };
+
+async function ask(deps, path, body) {
+  const response = await deps.fetch(API + path, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: "Basic " + Buffer.from(await deps.key()).toString("base64"), "content-type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(4000),
+  });
+  // Only the number, because the text of the error can quote the address.
+  if (!response.ok) throw Object.assign(new Error("mailjet"), { name: "Mailjet" + response.status });
+  return response.json();
+}
+
+async function send(to, { subject, text }, deps = defaultDeps) {
+  const answer = await ask(deps, "v3.1/send", { Messages: [{
+    From: FROM, To: [{ Email: to }], ReplyTo: { Email: MAIL }, Subject: subject, TextPart: text, TrackOpens: "disabled", TrackClicks: "disabled",
+  }] });
+  if (answer.Messages[0].Status !== "success") throw Object.assign(new Error("mailjet"), { name: "MailjetRefused" });
+}
+
+// The domain has to be confirmed in Mailjet, and its DNS records have to be right.
+async function ready(deps = defaultDeps) {
   try {
-    const [account, domain] = await Promise.all([client.send(new GetAccountCommand({}), soon()), client.send(new GetEmailIdentityCommand({ EmailIdentity: DOMAIN }), soon())]);
-    return Boolean(account.ProductionAccessEnabled && account.SendingEnabled && domain.VerifiedForSendingStatus);
+    const [senders, dns] = await Promise.all([ask(deps, "v3/REST/sender?Limit=1000"), ask(deps, "v3/REST/dns?Limit=1000")]);
+    const mine = [FROM.Email, "*@" + DOMAIN, DOMAIN];
+    const domain = dns.Data.find((item) => item.Domain === DOMAIN);
+    return senders.Data.some((item) => mine.includes(item.Email) && item.Status === "Active") && Boolean(domain && domain.DKIMStatus === "OK" && domain.SPFStatus === "OK");
   } catch (error) {
-    console.error("mail: " + error.name);
+    // Before the key is typed there is no secret, and that is not an error.
+    if (!["ResourceNotFoundException", "AccessDeniedException"].includes(error.name)) console.error("mail: " + error.name);
     return false;
   }
 }
 
-module.exports = { confirmation, ready, send };
+module.exports = { MAIL_SECRETS, checkMailKey, confirmation, ready, send };

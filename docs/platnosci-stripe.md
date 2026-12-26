@@ -35,14 +35,15 @@ Lokalnie: `node tools/local-agent/server.js --pretend` ma udawaną stronę Strip
 
 ## Potwierdzenie zakupu
 
-Po opłaceniu API wysyła e-mail z `zakupy@customgamesfactory.com` przez Amazon SES: zamówienie, kwota z VAT, sprzedawca, prawo odstąpienia i cały regulamin (`apps/api/mail.js`). Adres pochodzi z płatności w Stripe i nie trafia do naszej bazy. Kredyty dochodzą także wtedy, gdy e-mail nie wyjdzie. Taka wpłata pokazuje się w „Do zrobienia”, a w Wpłaty i pakiety jest przycisk „Wyślij potwierdzenie”.
+Po opłaceniu API wysyła e-mail z `zakupy@customgamesfactory.com` przez Mailjet: zamówienie, kwota z VAT, sprzedawca, prawo odstąpienia i cały regulamin (`apps/api/mail.js`). Adres pochodzi z płatności w Stripe i nie trafia do naszej bazy. Kredyty dochodzą także wtedy, gdy e-mail nie wyjdzie. Taka wpłata pokazuje się w „Do zrobienia”, a w Wpłaty i pakiety jest przycisk „Wyślij potwierdzenie”.
 
-```text
-python infra/aws/provision-mail.py                domena, DNS i prawo wysyłki dla API
-python infra/aws/provision-mail.py --production   także wniosek do Amazona o zdjęcie limitów próbnych
-```
+Fabryka ma własne konto albo osobny klucz Mailjet, oddzielny od innych projektów. Podłączenie:
 
-Bez zdjętych limitów SES wysyła tylko na adresy potwierdzone ręcznie, dlatego panel nie pozwala wtedy włączyć sprzedaży dla wszystkich.
+1. `python infra/aws/provision-mail.py` daje API prawo do zapisania klucza.
+2. W Mailjet dodaj domenę `customgamesfactory.com` jako nadawcę. Klucz wpisz w `/admin` → Klucze i usługi, w postaci `API key:Secret key`.
+3. Ten sam skrypt drugi raz przepisuje rekordy DNS z Mailjet do Route 53 i prosi o sprawdzenie domeny.
+
+Dopóki domena nie jest potwierdzona, panel nie pozwala włączyć sprzedaży dla wszystkich.
 
 ## Przejście na sprzedaż na żywo
 

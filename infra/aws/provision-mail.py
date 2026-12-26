@@ -1,13 +1,14 @@
-"""Let the site API send purchase confirmations from zakupy@customgamesfactory.com. Safe to re-run.
+"""Let the site API send purchase confirmations from zakupy@customgamesfactory.com through Mailjet. Safe to re-run.
 
-  python infra/aws/provision-mail.py                the domain in SES, its DNS records and the permission of the API
-  python infra/aws/provision-mail.py --production   also asks Amazon to lift the trial limits. A person there reads it, usually within a day
+  python infra/aws/provision-mail.py
 
-SES limits belong to the whole AWS account, so --production also changes them for the other project on it. Design: docs/platnosci-stripe.md
+Run it twice: first for the permission to keep the key, and again after the key is in /admin and the domain is added in Mailjet.
+The second run copies the DNS records from Mailjet and asks it to check them. The key is never printed. Design: docs/platnosci-stripe.md
 """
+import base64
 import importlib.util
 import json
-import sys
+import urllib.request
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("provision_agent", Path(__file__).parent / "provision-agent.py")
@@ -15,45 +16,56 @@ agent = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent)
 aws = agent.aws
 DOMAIN = "customgamesfactory.com"
-IDENTITY = f"arn:aws:ses:{agent.REGION}:{agent.ACCOUNT}:identity/{DOMAIN}"
-USE_CASE = (
-    "Custom Games Factory is a games website. We send one transactional e-mail after each purchase of credits: "
-    "the order, the seller, the withdrawal rights and the terms, as Polish consumer law requires. "
-    "The address comes from the buyer in Stripe Checkout. No marketing and no mailing lists. "
-    "We expect fewer than 100 messages a day. Bounces and complaints go to the SES account suppression list."
-)
+SECRET = "customgamesfactory/mailjet"
+
+
+def mailjet(key, method, path):
+    request = urllib.request.Request("https://api.mailjet.com/v3/REST/" + path, method=method,
+                                     headers={"Authorization": "Basic " + base64.b64encode(key.encode()).decode()})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.load(response)["Data"]
+
+
+def quoted(value):
+    """A TXT value longer than 255 characters goes in parts."""
+    return " ".join('"' + value[i:i + 255] + '"' for i in range(0, len(value), 255))
 
 
 def main():
-    identity = aws("sesv2", "get-email-identity", "--email-identity", DOMAIN, missing="NotFoundException")
-    if identity is None:
-        aws("sesv2", "create-email-identity", "--email-identity", DOMAIN)
-        identity = aws("sesv2", "get-email-identity", "--email-identity", DOMAIN)
-        print("domain added")
+    agent.put_policy(agent.LOBBY_ROLE, "mailjet", [agent.allow(
+        ["secretsmanager:DescribeSecret", "secretsmanager:CreateSecret", "secretsmanager:PutSecretValue", "secretsmanager:GetSecretValue"],
+        f"arn:aws:secretsmanager:{agent.REGION}:{agent.ACCOUNT}:secret:{SECRET}*")])
+    print("key allowed")
+    secret = aws("secretsmanager", "get-secret-value", "--secret-id", SECRET, missing="ResourceNotFoundException")
+    if secret is None:
+        print("next: type the Mailjet key in /admin, add the domain in Mailjet, then run this again")
+        return
+    key = secret["SecretString"].strip()
+    dns = next((item for item in mailjet(key, "GET", "dns?Limit=1000") if item["Domain"] == DOMAIN), None)
+    if dns is None:
+        print(f"next: add the domain {DOMAIN} in Mailjet, then run this again")
+        return
     zone = next(item["Id"] for item in aws("route53", "list-hosted-zones-by-name", "--dns-name", DOMAIN)["HostedZones"] if item["Name"] == DOMAIN + ".")
     present = {(item["Name"], item["Type"]) for item in aws("route53", "list-resource-record-sets", "--hosted-zone-id", zone)["ResourceRecordSets"]}
-    wanted = [(f"{token}._domainkey.{DOMAIN}.", "CNAME", f"{token}.dkim.amazonses.com") for token in identity["DkimAttributes"]["Tokens"]]
-    wanted.append((f"_dmarc.{DOMAIN}.", "TXT", '"v=DMARC1; p=none"'))
-    # Only new names. A record that is already there stays as it is.
-    changes = [
-        {"Action": "CREATE", "ResourceRecordSet": {"Name": name, "Type": kind, "TTL": 1800, "ResourceRecords": [{"Value": value}]}}
-        for name, kind, value in wanted if (name, kind) not in present
-    ]
+    wanted = {
+        dns["DKIMRecordName"]: dns["DKIMRecordValue"], dns["OwnerShipTokenRecordName"]: dns["OwnerShipToken"],
+        DOMAIN: dns["SPFRecordValue"], "_dmarc." + DOMAIN: "v=DMARC1; p=none",
+    }
+    changes = []
+    for name, value in wanted.items():
+        name = name.rstrip(".") + "."
+        if not name.endswith("." + DOMAIN + ".") and name != DOMAIN + ".":
+            raise SystemExit("unexpected record name: " + name)
+        # Only new names. A record that is already there stays as it is.
+        if (name, "TXT") in present:
+            print("already there:", name)
+            continue
+        changes.append({"Action": "CREATE", "ResourceRecordSet": {"Name": name, "Type": "TXT", "TTL": 1800, "ResourceRecords": [{"Value": quoted(value)}]}})
     if changes:
         aws("route53", "change-resource-record-sets", "--hosted-zone-id", zone, "--change-batch", json.dumps({"Changes": changes}))
         print("dns records:", len(changes))
-    agent.put_policy(agent.LOBBY_ROLE, "purchase-mail", [
-        agent.allow(["ses:SendEmail"], IDENTITY, {"StringEquals": {"ses:FromAddress": f"zakupy@{DOMAIN}"}}),
-        agent.allow(["ses:GetEmailIdentity"], IDENTITY),
-        agent.allow(["ses:GetAccount"], "*"),
-    ])
-    print("API may send")
-    account = aws("sesv2", "get-account")
-    if "--production" in sys.argv and not account["ProductionAccessEnabled"]:
-        aws("sesv2", "put-account-details", "--production-access-enabled", "--mail-type", "TRANSACTIONAL",
-            "--website-url", f"https://{DOMAIN}", "--contact-language", "EN", "--use-case-description", USE_CASE)
-        print("asked Amazon for production access")
-    print("domain verified:", identity["VerifiedForSendingStatus"], "| production access:", account["ProductionAccessEnabled"])
+    checked = mailjet(key, "POST", f"dns/{dns['ID']}/check")[0]
+    print("DKIM:", checked["DKIMStatus"], "| SPF:", checked["SPFStatus"], "| new records can need a few minutes, then run this again")
 
 
 if __name__ == "__main__":

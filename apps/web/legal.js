@@ -70,10 +70,11 @@
       ], "Nie podejmujemy wobec Ciebie decyzji opartych wyłącznie na automatycznym przetwarzaniu, które wywołują skutki prawne, i nie profilujemy Cię."],
       ["4. Co widzą inni", "Inni gracze widzą Twój nick, wiadomości na czacie, pokoje, do których wchodzisz, i mapy, które publikujesz, razem z nickiem autora. Adresu e-mail nie pokazujemy."],
       ["5. Komu przekazujemy dane", [
-        "Amazon Web Services: serwery, logowanie, baza, pliki i wysyłka potwierdzeń zakupu. Dane trzymamy w regionie Frankfurt w Niemczech.",
+        "Amazon Web Services: serwery, logowanie, baza i pliki. Dane trzymamy w regionie Frankfurt w Niemczech.",
         "Anthropic: opis mapy i rozmowa z agentem, gdy używasz agenta na swoim kluczu.",
         "Tripo: opis modelu 3D, gdy zlecasz jego wykonanie. Nie przekazujemy e-maila ani nicku.",
         "Stripe: płatności. Od nas dostaje numer zamówienia i kwotę, a resztę podajesz na jego stronie. Stripe odpowiada też za część danych jako osobny administrator.",
+        "Mailjet: wysyłka potwierdzenia zakupu. Dostaje adres e-mail podany przy płatności i treść potwierdzenia.",
         "Sentry: oczyszczone zgłoszenia błędów, przechowywane w Unii Europejskiej.",
         "Księgowość i organy państwa, gdy wymaga tego prawo.",
       ], "W opisach map i modeli nie podawaj danych osobowych. Trafiają do dostawców sztucznej inteligencji tak, jak je wpiszesz."],

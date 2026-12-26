@@ -27,6 +27,7 @@ const { isInactiveMapId } = require("./maps");
 const { handleAdminModels } = require("./models");
 const { adminHow, askHow, readDrafts, saveHow } = require("./how");
 const { saveSentry, sentryStatus, testSentry } = require("./errors");
+const { MAIL_SECRETS, checkMailKey } = require("./mail");
 const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, resendConfirmation, savePaySettings } = require("./payments");
 const { grant, readCredits, readSettings, saveSettings } = require("./credits");
 
@@ -36,6 +37,7 @@ const KEYS = {
   tripo: "customgamesfactory/tripo",
   "ai-agent": "customgamesfactory/ai-agent",
   ...STRIPE_SECRETS,
+  ...MAIL_SECRETS,
 };
 
 const cognito = new CognitoIdentityProviderClient({});
@@ -224,6 +226,7 @@ async function keyStatus(ddb) {
     "ai-agent": { set: await secretSet("ai-agent") },
     stripe: { set: await secretSet("stripe") },
     "stripe-webhook": { set: await secretSet("stripe-webhook") },
+    mailjet: { set: await secretSet("mailjet") },
     sentry: await sentryStatus(ddb, TABLE),
   };
 }
@@ -233,6 +236,7 @@ async function writeKey(name, value) {
   const secret = String(value || "").trim();
   if (secret.length < 8) fail(400, "Klucz jest za krótki.");
   if (secret.length > 4096) fail(400, "Klucz jest za długi.");
+  if (MAIL_SECRETS[name]) checkMailKey(secret);
   if (STRIPE_SECRETS[name]) {
     checkStripeKey(name, secret);
     forgetKeys();
