@@ -31,7 +31,7 @@ const { handleJob, runHow, runSim } = require("../../apps/agent/worker");
 const { handleAdminModels, handleMyModels, handleShelf } = require("../../apps/api/models");
 const { saveSentry, sentryStatus } = require("../../apps/api/errors");
 const { handleAdminCredits, moneyOf, todoOf } = require("../../apps/api/admin");
-const { checkStripeKey, handleWebhook, readPayments, readWallet, savePaySettings, startCheckout } = require("../../apps/api/payments");
+const { checkStripeKey, handleWebhook, readPayments, readWallet, resendConfirmation, savePaySettings, startCheckout } = require("../../apps/api/payments");
 const { readSettings } = require("../../apps/api/credits");
 const { handleJob: handleModelJob } = require("../../apps/models/worker");
 
@@ -241,7 +241,7 @@ async function main() {
   }
 
   const stripeKeys = { secret: "", webhook: "" };
-  const payDeps = { keys: async () => stripeKeys, url: "https://api.stripe.com/v1/checkout/sessions", fetch: (...args) => fetch(...args), site: "http://localhost:" + PORT };
+  const payDeps = { keys: async () => stripeKeys, url: "https://api.stripe.com/v1/checkout/sessions", fetch: (...args) => fetch(...args), site: "http://localhost:" + PORT, mail: { ready: async () => true, send: async (to, { subject, text }) => console.log("mail to " + to + ": " + subject + ", " + text.length + " characters") } };
   if (PRETEND) {
     payDeps.pretend = true;
     payDeps.fetch = async (_url, options) => ({ ok: true, json: async () => ({ url: "/pretend-stripe?" + options.body }) });
@@ -255,7 +255,7 @@ async function main() {
       return response.end("<!doctype html><title>Udawany Stripe</title><h1>Udawany Stripe</h1><p>" + (Number(form.get("line_items[0][price_data][unit_amount]")) / 100) + " zł</p><p><a href=\"" + (url.pathname + url.search + "&pay=1").replace(/&/g, "&amp;") + "\">Zapłać</a></p>");
     }
     const order = form.get("metadata[order]");
-    const raw = JSON.stringify({ type: "checkout.session.completed", livemode: false, data: { object: { metadata: { order }, payment_status: "paid", amount_total: Number(form.get("line_items[0][price_data][unit_amount]")), currency: "pln", payment_intent: "pi_" + order } } });
+    const raw = JSON.stringify({ type: "checkout.session.completed", livemode: false, data: { object: { metadata: { order }, payment_status: "paid", amount_total: Number(form.get("line_items[0][price_data][unit_amount]")), currency: "pln", payment_intent: "pi_" + order, customer_details: { email: "gracz@example.com" } } } });
     const time = Math.floor(Date.now() / 1000);
     const mark = crypto.createHmac("sha256", stripeKeys.webhook).update(time + "." + raw).digest("hex");
     setTimeout(() => handleWebhook({ body: raw, headers: { "stripe-signature": "t=" + time + ",v1=" + mark } }, deps.ddb, "local", payDeps).then(() => save(items, objects), (error) => console.error("stripe: " + error.message)), 1500);
@@ -282,7 +282,8 @@ async function main() {
     if (url.pathname === "/api/admin/rooms") return { rooms: [] };
     if (url.pathname === "/api/admin/audit") return { audit: [] };
     if (url.pathname === "/api/admin/payments") {
-      if (request.method === "POST") await savePaySettings(deps.ddb, "local", body, payDeps);
+      if (request.method === "POST" && body.resend) await resendConfirmation(deps.ddb, "local", body.resend, payDeps);
+      else if (request.method === "POST") await savePaySettings(deps.ddb, "local", body, payDeps);
       return readPayments(deps.ddb, "local", payDeps);
     }
     if (url.pathname === "/api/admin/overview") {

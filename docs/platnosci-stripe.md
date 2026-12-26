@@ -33,10 +33,36 @@ Potem w `/admin` → Klucze i usługi: tajny klucz `sk_test_…`, webhook z adre
 
 Lokalnie: `node tools/local-agent/server.js --pretend` ma udawaną stronę Stripe.
 
-## Przed sprzedażą na żywo
+## Potwierdzenie zakupu
 
-- osobne konto Stripe dla fabryki, dane sprzedawcy i VAT,
-- regulamin i zgoda przy zakupie są (`docs/regulaminy.md`). Brakuje sprawdzenia przez prawnika,
-- e-mail z potwierdzeniem zakupu i treścią umowy (trwały nośnik),
-- ostateczne ceny pakietów. Obecne (100 za 10 zł, 300 za 27 zł, 1000 za 80 zł) to propozycja,
-- rachunki albo faktury dla graczy.
+Po opłaceniu API wysyła e-mail z `zakupy@customgamesfactory.com` przez Amazon SES: zamówienie, kwota z VAT, sprzedawca, prawo odstąpienia i cały regulamin (`apps/api/mail.js`). Adres pochodzi z płatności w Stripe i nie trafia do naszej bazy. Kredyty dochodzą także wtedy, gdy e-mail nie wyjdzie. Taka wpłata pokazuje się w „Do zrobienia”, a w Wpłaty i pakiety jest przycisk „Wyślij potwierdzenie”.
+
+```text
+python infra/aws/provision-mail.py                domena, DNS i prawo wysyłki dla API
+python infra/aws/provision-mail.py --production   także wniosek do Amazona o zdjęcie limitów próbnych
+```
+
+Bez zdjętych limitów SES wysyła tylko na adresy potwierdzone ręcznie, dlatego panel nie pozwala wtedy włączyć sprzedaży dla wszystkich.
+
+## Przejście na sprzedaż na żywo
+
+Najpierw, poza kodem:
+
+- [ ] księgowa potwierdza: czynny VAT, kategorię podatkową kredytów, sprzedaż konsumentom z innych krajów UE (OSS), kasę fiskalną albo zwolnienie, faktury na żądanie i dla firm (KSeF)
+- [ ] prawnik czyta `/regulamin`, `/prywatnosc` i e-mail z potwierdzeniem. Przycisk „odstąp od umowy” z dyrektywy 2023/2673: polski projekt wycofano w czerwcu 2026, trzeba sprawdzić aktualny stan
+- [ ] ostateczne ceny pakietów
+
+Potem w Stripe, na koncie live:
+
+- [ ] aktywacja konta: dane firmy zgodne z regulaminem, konto bankowe, 2FA
+- [ ] nazwa na wyciągu, np. `CUSTOMGAMESFACTORY`, ikona i kolory strony płatności
+- [ ] Tax → Registrations: Polska, a w Tax → Settings adres firmy i kategoria od księgowej
+- [ ] metody płatności: karta, BLIK, Apple Pay i Google Pay. Klarna (płatność na raty) dla małych kwot i młodych graczy raczej wyłączona
+- [ ] webhook z tym samym adresem, format Snapshot, te same 7 zdarzeń. Testowy trzeba potem wyłączyć, bo strona zna tylko jeden sekret
+- [ ] klucz z ograniczeniami `rk_live_…`: zapis Checkout Sessions, odczyt Refunds i PaymentIntents. Ten sam zestaw najpierw sprawdzić kluczem `rk_test_…`
+
+Na końcu w `/admin`:
+
+- [ ] sprzedaż „Wyłączone”, wpisane oba klucze live, „Tylko admin”
+- [ ] prawdziwy zakup najtańszego pakietu: kredyty, VAT i e-mail. Potem zwrot w Stripe i sprawdzenie, że kredyty zniknęły
+- [ ] „Wszyscy gracze”. Zawrócić można w każdej chwili, ustawiając „Wyłączone”. Zwroty i reklamacje działają dalej

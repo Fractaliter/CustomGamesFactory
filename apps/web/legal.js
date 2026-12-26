@@ -59,7 +59,7 @@
         "Czat: treść wiadomości i nick.",
         "Studio: opisy i rozmowy z agentem, mapy, modele i ich historia.",
         "Klucz API Claude, jeśli go podasz: zapisany w postaci zaszyfrowanej. Używa go tylko agent, gdy pracuje na Twoje polecenie.",
-        "Kredyty i wpłaty: saldo, historia, kwota, data i stan płatności. Danych karty nie widzimy, podajesz je firmie Stripe.",
+        "Kredyty i wpłaty: saldo, historia, kwota, data i stan płatności. Danych karty nie widzimy, podajesz je firmie Stripe. Adres e-mail, który wpiszesz przy płatności, bierzemy od Stripe tylko po to, żeby wysłać potwierdzenie zakupu. Nie zapisujemy go.",
         "Dane techniczne: adres IP widzą serwery, z którymi się łączysz. Zgłoszenia błędów zawierają opis błędu, wersję, system i model urządzenia. Zanim błąd trafi do Sentry, usuwamy z niego e-maile, klucze i nazwy użytkownika, a adresu IP nie przekazujemy.",
         "Korespondencja: to, co do nas napiszesz.",
       ], "Podanie adresu e-mail jest dobrowolne, ale bez niego nie założysz konta. Dane mamy od Ciebie albo powstają, gdy korzystasz z Serwisu."],
@@ -70,7 +70,7 @@
       ], "Nie podejmujemy wobec Ciebie decyzji opartych wyłącznie na automatycznym przetwarzaniu, które wywołują skutki prawne, i nie profilujemy Cię."],
       ["4. Co widzą inni", "Inni gracze widzą Twój nick, wiadomości na czacie, pokoje, do których wchodzisz, i mapy, które publikujesz, razem z nickiem autora. Adresu e-mail nie pokazujemy."],
       ["5. Komu przekazujemy dane", [
-        "Amazon Web Services: serwery, logowanie, baza i pliki. Dane trzymamy w regionie Frankfurt w Niemczech.",
+        "Amazon Web Services: serwery, logowanie, baza, pliki i wysyłka potwierdzeń zakupu. Dane trzymamy w regionie Frankfurt w Niemczech.",
         "Anthropic: opis mapy i rozmowa z agentem, gdy używasz agenta na swoim kluczu.",
         "Tripo: opis modelu 3D, gdy zlecasz jego wykonanie. Nie przekazujemy e-maila ani nicku.",
         "Stripe: płatności. Od nas dostaje numer zamówienia i kwotę, a resztę podajesz na jego stronie. Stripe odpowiada też za część danych jako osobny administrator.",
@@ -165,7 +165,7 @@
     document.body.append(node);
   }
 
-  if (typeof module !== "undefined") module.exports = { PAGES, VERSION };
+  if (typeof module !== "undefined") module.exports = { MAIL, OWNER, PAGES, VERSION };
   else {
     window.CGFLegal = { has: (path) => Object.hasOwn(PAGES, path), purchaseConsent, render };
     footer();

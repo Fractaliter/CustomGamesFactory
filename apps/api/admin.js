@@ -27,7 +27,7 @@ const { isInactiveMapId } = require("./maps");
 const { handleAdminModels } = require("./models");
 const { adminHow, askHow, readDrafts, saveHow } = require("./how");
 const { saveSentry, sentryStatus, testSentry } = require("./errors");
-const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, savePaySettings } = require("./payments");
+const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, resendConfirmation, savePaySettings } = require("./payments");
 const { grant, readCredits, readSettings, saveSettings } = require("./credits");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
@@ -348,6 +348,9 @@ function todoOf({ users, maps, keys, pay, models }) {
   const odd = pay.payments.filter((item) => item.status === "check").length;
   if (disputed) todo.push({ view: "payments", bad: true, text: "Reklamacje wpłat w banku: " + disputed + ". Odpowiedz na nie w Stripe." });
   if (odd) todo.push({ view: "payments", bad: true, text: "Wpłaty z niezgodną kwotą: " + odd + ". Kredyty nie zostały dodane." });
+  const silent = pay.payments.filter((item) => item.live && item.paidAt && !item.mailed).length;
+  if (silent) todo.push({ view: "payments", bad: true, text: "Wpłaty bez e-maila z potwierdzeniem: " + silent + ". Wyślij je ponownie." });
+  if (pay.settings.access === "all" && !pay.mailReady) todo.push({ view: "payments", bad: true, text: "Sprzedaż działa, ale poczta nie wysyła potwierdzeń zakupu." });
   if (models.access !== "off" && !keys.tripo.set) todo.push({ view: "keys", bad: true, text: "Generowanie modeli jest włączone, ale nie ma klucza Tripo." });
   if (pay.settings.access !== "off" && !pay.ready) todo.push({ view: "keys", bad: true, text: "Sprzedaż kredytów jest włączona, ale brakuje klucza Stripe." });
   if (pay.settings.access === "all" && pay.mode === "test") todo.push({ view: "payments", bad: true, text: "Klucz Stripe jest testowy, więc gracze nie kupią kredytów." });
@@ -424,7 +427,10 @@ async function handleAdmin(event, ddb, claims, body, reply) {
     return reply(200, await handleAdminCredits(method, path, ddb, TABLE, body, actor.sub, subOf, (action, target) => writeAudit(ddb, actor, action, target)));
   }
   if (path === "/api/admin/payments") {
-    if (method === "POST") {
+    if (method === "POST" && body.resend) {
+      await resendConfirmation(ddb, TABLE, body.resend);
+      await writeAudit(ddb, actor, "payments.mail", String(body.resend));
+    } else if (method === "POST") {
       const saved = await savePaySettings(ddb, TABLE, body);
       await writeAudit(ddb, actor, "payments.settings", saved.access + (saved.tax ? " vat " : " ") + saved.packages.map((item) => item.id).join(" "));
     }

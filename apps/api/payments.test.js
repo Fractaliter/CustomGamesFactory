@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const { fakeDdb } = require("../../tools/local-agent/fakes");
 const { handleAdminCredits, moneyOf, todoOf } = require("./admin");
 const { releaseCredits } = require("./credits");
-const { checkSignature, checkStripeKey, handleWebhook, readPayments, readWallet, savePaySettings, startCheckout } = require("./payments");
+const { checkSignature, checkStripeKey, handleWebhook, readPayments, readWallet, resendConfirmation, savePaySettings, startCheckout } = require("./payments");
 
 const WEBHOOK = "whsec_testtesttest";
 const PACKAGES = [{ credits: 100, price: 1000 }, { credits: 300, price: 2700 }];
@@ -16,11 +16,15 @@ describe("payments", () => {
   let answer;
   let refunds;
   let intents;
+  let mails;
+  let mailReady;
   const deps = () => ({
     keys: async () => keys, url: "https://stripe.test/v1/checkout/sessions", site: "https://site.test",
+    mail: { ready: async () => mailReady, send: async (to, message) => { if (!mailReady) throw new Error("mail"); mails.push({ to, ...message }); } },
     fetch: async (url, options) => {
       const [, what, id] = url.match(/\/(refunds|payment_intents)(?:\/(\w+))?/) || [];
       if (what === "refunds") return { ok: true, json: async () => ({ data: refunds }) };
+      if (/checkout\/sessions\/cs_1$/.test(url)) return { ok: true, json: async () => ({ customer_details: { email: "ala@example.com" } }) };
       if (what) return { ok: true, json: async () => ({ id, metadata: intents[id] || {} }) };
       asked.push({ url, ...options, form: Object.fromEntries(new URLSearchParams(options.body)) }); return answer();
     },
@@ -30,6 +34,8 @@ describe("payments", () => {
     asked = [];
     refunds = [];
     intents = {};
+    mails = [];
+    mailReady = true;
     keys = { secret: "sk_test_abcdefghijkl", webhook: WEBHOOK };
     answer = () => ({ ok: true, json: async () => ({ id: "cs_1", url: "https://checkout.stripe.test/c/1" }) });
   });
@@ -45,7 +51,7 @@ describe("payments", () => {
     const mark = crypto.createHmac("sha256", change.secret || WEBHOOK).update(time + "." + raw).digest("hex");
     return handleWebhook({ body: change.raw || (change.base64 ? Buffer.from(raw).toString("base64") : raw), isBase64Encoded: Boolean(change.base64), headers: { "stripe-signature": "t=" + time + ",v0=aa,v1=" + mark } }, ddb, "t", deps());
   }
-  const session = (order, more) => ({ id: "cs_1", metadata: { order }, payment_status: "paid", amount_total: 1000, currency: "pln", payment_intent: "pi_1", ...more });
+  const session = (order, more) => ({ id: "cs_1", metadata: { order }, payment_status: "paid", amount_total: 1000, currency: "pln", payment_intent: "pi_1", customer_details: { email: "ala@example.com" }, ...more });
   // The message only says that something changed. The amounts come from the list of refunds in Stripe.
   const refund = (type = "charge.refunded") => send(type, { payment_intent: "pi_1" });
   const last = async () => (await readPayments(ddb, "t", deps())).payments[0];
@@ -214,6 +220,39 @@ describe("payments", () => {
     assert.equal((await readPayments(ddb, "t", deps())).payments.find((item) => item.id === order).tax, 187);
   });
 
+  it("sends one confirmation with the whole terms", async () => {
+    await save("admin");
+    const order = await buy();
+    await send("checkout.session.completed", session(order, { total_details: { amount_tax: 187 } }));
+    await send("checkout.session.completed", session(order));
+    assert.equal(mails.length, 1);
+    assert.equal(mails[0].to, "ala@example.com");
+    for (const part of [order, "100 kredytów", "10,00 zł, w tym VAT 1,87 zł", "NIP", "ciągu 14 dni", "14. Prawo"]) assert.ok(mails[0].text.includes(part), part);
+    assert.equal((await last()).mailed, true);
+    assert.ok(![...ddb.items.values()].some((item) => JSON.stringify(item).includes("ala@example.com")));
+  });
+
+  it("adds credits also when the mail fails, and the admin sends it again", async () => {
+    await save("admin");
+    const order = await buy();
+    mailReady = false;
+    await send("checkout.session.completed", session(order));
+    assert.equal((await wallet()).balance, 100);
+    assert.equal((await last()).mailed, false);
+    await assert.rejects(resendConfirmation(ddb, "t", order, deps()), { status: 400 });
+    mailReady = true;
+    await resendConfirmation(ddb, "t", order, deps());
+    assert.equal((await last()).mailed, true);
+    assert.equal(mails.length, 1);
+  });
+
+  it("does not open the sale to players without mail", async () => {
+    keys.secret = "sk_live_abcdefghijkl";
+    mailReady = false;
+    await assert.rejects(save("all"), /poczta/);
+    await save("admin");
+  });
+
   it("does not accept another checkout for the same order", async () => {
     await save("admin");
     const order = await buy();
@@ -250,11 +289,13 @@ describe("payments", () => {
   });
 
   it("tells the admin what waits and counts only real money", async () => {
-    const paid = { status: "paid", paidAt: Date.now(), amount: 1000, returned: 200, live: true };
-    const pay = { settings: { access: "all" }, mode: "test", ready: true, payments: [paid, { ...paid, live: false }, { ...paid, paidAt: 0, disputed: true }] };
+    const paid = { status: "paid", paidAt: Date.now(), amount: 1000, returned: 200, live: true, mailed: true };
+    const pay = { settings: { access: "all" }, mode: "test", ready: true, mailReady: true, payments: [paid, { ...paid, live: false }, { ...paid, paidAt: 0, disputed: true }] };
     assert.deepEqual(moneyOf(pay), { access: "all", mode: "test", count: 1, amount: 800 });
     const set = { set: true };
     const todo = todoOf({ users: [{ groups: ["admin"], mfa: true }], maps: [{ listed: true, how: { text: "" } }], keys: { tripo: set, stripe: set, "stripe-webhook": set, sentry: set }, pay, models: { access: "off" } });
     assert.deepEqual(todo.map((item) => item.view), ["payments", "payments", "how"]);
+    const late = todoOf({ users: [], maps: [], keys: { tripo: set, stripe: set, "stripe-webhook": set, sentry: set }, pay: { ...pay, mode: "live", mailReady: false, payments: [{ ...paid, mailed: false }] }, models: { access: "off" } });
+    assert.equal(late.filter((item) => /potwierdze/.test(item.text)).length, 2);
   });
 });

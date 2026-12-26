@@ -14,7 +14,7 @@
     "user.block": "Blokada konta", "user.unblock": "Odblokowanie konta", "user.group.add": "Dodanie do grupy", "user.group.remove": "Zdjęcie z grupy", "user.mfa": "Wymuszenie MFA",
     "map.publish": "Mapa na półkę", "map.unpublish": "Mapa z półki", "map.how.write": "Instrukcja od agenta", "map.how.save": "Zapis instrukcji",
     "room.close": "Zamknięcie pokoju", "key.replace": "Zmiana klucza", "key.test": "Próba usługi",
-    "credits.settings": "Ustawienia modeli", "credits.grant": "Zmiana kredytów", "payments.settings": "Ustawienia sprzedaży",
+    "credits.settings": "Ustawienia modeli", "credits.grant": "Zmiana kredytów", "payments.settings": "Ustawienia sprzedaży", "payments.mail": "Ponowne potwierdzenie zakupu",
   };
   const PAY_STATUS = { open: "Nieopłacona", paid: "Opłacona", refunded: "Zwrócona", check: "Do sprawdzenia", lost: "Przegrana reklamacja" };
   const ACCESS = [["off", "Wyłączone"], ["admin", "Tylko admin, do testów"], ["all", "Wszyscy gracze"]];
@@ -416,6 +416,13 @@
           note.append(go);
           sale.append(note);
         } else if (data.mode === "test") sale.append(el("p", "side-note", "Klucz jest testowy. Zakup zobaczysz tylko Ty, a karta 4242 4242 4242 4242 nic nie kosztuje."));
+        const checks = el("ul", "key-steps");
+        for (const [good, yes, no] of [
+          [data.ready, "Klucze Stripe są wpisane.", "Brakuje kluczy Stripe."],
+          [data.mode === "live", "Klucz Stripe jest na żywo.", "Klucz Stripe jest testowy."],
+          [data.mailReady, "Potwierdzenia zakupu dochodzą e-mailem.", "Poczta nie jest gotowa, więc potwierdzenia zakupu nie dojdą do graczy."],
+          [data.settings.tax, "VAT jest naliczany.", "VAT nie jest naliczany."],
+        ]) checks.append(el("li", good ? "" : "muted", (good ? "Gotowe: " : "Czeka: ") + (good ? yes : no)));
         const access = select("Kto może kupować", ACCESS, data.settings.access);
         const list = el("div", "pack-rows");
         const addRow = (item) => {
@@ -458,7 +465,7 @@
         tax.checked = data.settings.tax === true;
         const taxRow = el("label", "legal-consent", "");
         taxRow.append(tax, el("span", "", "Naliczaj VAT przez Stripe Tax. Cena dla gracza się nie zmienia, VAT jest w niej zawarty."));
-        sale.append(access, list, taxRow, el("p", "muted", "Najpierw dodaj w panelu Stripe rejestrację VAT, w Tax → Registrations. Bez niej podatek wyniesie 0 zł."), row, problem);
+        sale.append(checks, access, list, taxRow, el("p", "muted", "Najpierw dodaj w panelu Stripe rejestrację VAT, w Tax → Registrations. Bez niej podatek wyniesie 0 zł."), row, problem);
 
         const past = window.CGFStudio.block("Wpłaty");
         if (!data.payments.length) past.append(el("p", "muted", "Nie ma jeszcze żadnej wpłaty."));
@@ -471,6 +478,16 @@
             cell(zloty(item.amount) + (item.tax ? ", w tym VAT " + zloty(item.tax) : "") + (item.returned ? ", oddano " + zloty(item.returned) : "")),
             cell(PAY_STATUS[item.status] + (item.live ? "" : " (test)") + (item.disputed ? ", reklamacja w banku" : "")),
           );
+          if (item.paidAt && !item.mailed) line.lastChild.append(" ", button("Wyślij potwierdzenie", async () => {
+            problem.textContent = "";
+            try {
+              await api("/admin/payments", { method: "POST", body: { resend: item.id } });
+              load();
+            } catch (error) {
+              problem.textContent = error.message;
+              problem.scrollIntoView({ block: "center" });
+            }
+          }));
           if (item.disputed || item.status === "check" || item.status === "lost") line.className = "is-bad";
           return line;
         })));

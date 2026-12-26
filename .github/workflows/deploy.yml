@@ -201,5 +201,6 @@ jobs:
         run: |
           cd apps/api
           npm install --omit=dev
-          zip -r function.zip index.js admin.js account.js maps.js lobby-rules.js chat.js wire.js resources.js my-maps.js models.js credits.js payments.js ticket.js boards.js how.js errors.js package.json node_modules
+          cp ../web/legal.js legal.js
+          zip -r function.zip legal.js mail.js index.js admin.js account.js maps.js lobby-rules.js chat.js wire.js resources.js my-maps.js models.js credits.js payments.js ticket.js boards.js how.js errors.js package.json node_modules
           aws lambda update-function-code --function-name customgamesfactory-lobby --zip-file fileb://function.zip
