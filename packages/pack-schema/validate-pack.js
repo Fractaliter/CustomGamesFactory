@@ -47,7 +47,9 @@
   const MATCH_MODES = ["two-camps", "tower-defense", "rts"];
   const MATCH_SCRIPT_API = 1;
   const SCRIPT_BYTES = 256 * 1024;
-  const SCRIPT_API = 5;
+  const SCRIPT_API = 6;
+  const ITEM_NUMBERS = ["hp", "mana", "damage", "power", "armor", "speed", "lifesteal", "hpRegen", "manaRegen", "haste"];
+  const ITEM_LIMITS = { lifesteal: 100, haste: 40 };
   // The client paints the ground of these by itself, so such a map brings no pictures of it.
   const SCRIPT_THEMES = new Set(["las", "popiol", "snieg", "pustynia"]);
   const SCRIPT_HEROES = ["aurelion", "noctis", "seraphine", "ignar"];
@@ -551,7 +553,25 @@
       checkNumber(item.cost, 1, 100000, item.id + ".cost", errors, true);
       picture(item.texture, item.id);
     });
+    checkRecipes(items, logic, script, errors);
     if (!fileMap["preview.png"] || !pngSize(fileMap["preview.png"])) errors.push("preview.png musi być PNG");
+  }
+
+  // What the items give, and the parts they are made of. A part stands earlier in the list, so there are no circles.
+  function checkRecipes(items, logic, script, errors) {
+    const costs = new Map();
+    let newer = false;
+    items.forEach((item) => {
+      const name = String(item.id);
+      ITEM_NUMBERS.filter((field) => item[field] !== undefined).forEach((field) => checkNumber(item[field], 0, ITEM_LIMITS[field] || 100000, name + "." + field, errors, true));
+      const parts = item.parts === undefined ? [] : item.parts;
+      newer = newer || (Array.isArray(parts) && parts.length > 0) || !!item.haste || !!item.manaRegen;
+      if (costs.has(name)) errors.push(name + ": id przedmiotu się powtarza");
+      if (!Array.isArray(parts) || parts.length > 4 || !parts.every((part) => costs.has(part))) errors.push(name + ".parts: najwyżej 4 id wcześniejszych przedmiotów");
+      else if (isInt(item.cost) && parts.reduce((sum, part) => sum + costs.get(part), 0) > item.cost) errors.push(name + ".cost: części kosztują więcej niż przedmiot");
+      costs.set(name, isInt(item.cost) ? item.cost : 0);
+    });
+    if (newer && !(script && isInt(logic.scriptApi) && logic.scriptApi >= 6)) errors.push("logic.scriptApi: przedmioty z części wymagają wersji 6");
   }
 
   function checkScriptFile(logic, fileMap, api, errors) {

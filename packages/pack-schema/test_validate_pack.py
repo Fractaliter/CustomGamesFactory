@@ -223,6 +223,27 @@ class PackContractTests(unittest.TestCase):
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
+    def test_items_made_of_parts(self):
+        folder = copy_pack(MOBA)
+        path = folder / "logic.json"
+        logic = json.loads(path.read_text(encoding="utf-8"))
+
+        def tried(api=6, cost=900, parts=(0, 1), **more):
+            items = [dict(item, cost=price, parts=[]) for item, price in zip(logic["items"], (300, 400, cost))]
+            items[2].update(parts=[items[i]["id"] for i in parts], **more)
+            path.write_text(json.dumps({**logic, "scriptApi": api, "items": items}), encoding="utf-8")
+            reseal(folder)
+            validate_folder(folder)
+
+        try:
+            tried()
+            tried(parts=(0, 0, 0), haste=20)
+            for told, rules in (("wersji 6", {"api": 5}), ("części kosztują więcej", {"cost": 600}), ("wcześniejszych", {"parts": (2,)}), ("wcześniejszych", {"parts": (0,) * 5, "cost": 9000}), ("haste", {"haste": 80})):
+                with self.assertRaisesRegex(PackError, told):
+                    tried(**rules)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_old_tower_defense_rules(self):
         folder = old_pack("tower-defense")
         try:

@@ -296,7 +296,22 @@ describe("schema 2 pack validator", () => {
       assert.match(await lanes({}, "1"), /nieznaną drogę/);
       assert.match(await lanes({ scriptApi: 4 }), /wersji 5/);
       assert.match(await lanes({ laneRules: false }), /tylko z laneRules/);
-      assert.match(await lanes({ scriptApi: 6 }), /nieznana wersja/);
+      assert.match(await lanes({ scriptApi: 7 }), /nieznana wersja/);
+      // Items made of parts came with version 6. A part stands earlier in the list and is not dearer than the whole.
+      const shop = (edit, rules) => {
+        const items = JSON.parse(JSON.stringify(logic.items.slice(0, 3))).map((item, i) => ({ ...item, cost: [300, 400, 900][i], parts: i === 2 ? [logic.items[0].id, logic.items[1].id] : [] }));
+        (edit || (() => {}))(items);
+        return tried({ "logic.json": Buffer.from(JSON.stringify({ ...logic, scriptApi: 6, items, ...rules })) });
+      };
+      assert.equal(await shop(), "");
+      assert.match(await shop(null, { scriptApi: 5 }), /wersji 6/);
+      assert.match(await shop((items) => { items[2].cost = 600; }), /części kosztują więcej/);
+      assert.match(await shop((items) => { items[0].parts = [items[2].id]; }), /wcześniejszych/);
+      assert.match(await shop((items) => { items[2].parts = Array(5).fill(items[0].id); }), /wcześniejszych/);
+      assert.match(await shop((items) => { items[2].parts = "miecz"; }), /wcześniejszych/);
+      assert.match(await shop((items) => { items[2].parts = null; }), /wcześniejszych/);
+      assert.match(await shop((items) => { items[1].id = items[0].id; }), /powtarza/);
+      assert.match(await shop((items) => { items[1].haste = 80; }), /haste/);
       const catalog = JSON.parse(files["catalog.json"].toString("utf8"));
       catalog.units = catalog.units.filter((unit) => !["seraphine", "ignar"].includes(unit.id));
       const two = (id) => tried({ "catalog.json": Buffer.from(JSON.stringify(catalog)), "map.json": Buffer.from(JSON.stringify({ ...ground, id })) });

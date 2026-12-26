@@ -26,7 +26,7 @@ Brakujących graczy zastępują boty, także w drużynie rywala.
 
 Jak w Oblężeniu, z różnicami: `mode` i `win` to `script`, w `logic.json` są `script: "script.luau"` i `scriptApi`, a nie ma fal. Mapa może mieć `roads` (0–8), `points` (nazwane miejsca) i najwyżej jeden nexus.
 
-O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6, `scriptApi: 3` od 0.9.9, `scriptApi: 4` od 1.0, `scriptApi: 5` od 1.1. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
+O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają wtedy obie drużyny albo żadna. `scriptApi: 1` działa od klienta 0.9.5, `scriptApi: 2` od 0.9.6, `scriptApi: 3` od 0.9.9, `scriptApi: 4` od 1.0, `scriptApi: 5` od 1.1, `scriptApi: 6` od 1.2. Starsze mapy działają dalej, a nowsza na starym kliencie nie ruszy. Dlatego agenta podmieniamy w AWS dopiero po wydaniu klienta.
 
 ## Gra bez bohaterów i własny teren (`scriptApi: 3`)
 
@@ -46,6 +46,13 @@ O pojedynku decydują starty: połowa ma `team` 1, połowa `team` 2. Nexus mają
 - `road` przy wieży w `structures`: numer drogi z `roads` (od 1), której pilnuje wieża. Wieże jednej drogi padają po kolei, każda droga osobno. Wieża bez `road` stoi w bazie i broni nexusa.
 - Nexus można bić, gdy padną wszystkie wieże choć jednej drogi i wieże bazy. Boty dzielą się między drogi.
 - Mapa bez `road` działa jak dotąd, z jedną ścieżką.
+
+## Przedmioty z części (`scriptApi: 6`)
+
+- `parts` przedmiotu w `logic.json`: najwyżej 4 id przedmiotów, które stoją na liście wcześniej. Mogą się powtarzać, a ich ceny razem nie mogą być większe niż `cost`.
+- `cost` to cała cena. Kto ma już części, dopłaca resztę, a części znikają z ekwipunku.
+- `haste` skraca czas odnowienia umiejętności w procentach (razem najwyżej 40), `manaRegen` to dziesiąte części many na sekundę.
+- Przedmiot można sprzedać w bazie za 60% całej ceny. Mapa ze starszą wersją działa jak dotąd, bez sprzedaży.
 
 Tak działają oficjalne Oblężenie i MOBA: ich zasady są w `script.luau`, więc nowa wersja takiej mapy nie wymaga nowego klienta.
 
