@@ -21,7 +21,7 @@ Inne usługi AWS są do czego innego:
 
 ## Co widzi gracz
 
-Na landingu są „Zaloguj” i „Zarejestruj”. Logowanie otwiera `/oauth2/authorize`, rejestracja otwiera `/signup`. Obie ścieżki to managed login Cognito, nie formularz hasła w naszym HTML. Cognito pyta o e-mail i hasło, potwierdza adres, daje odzyskanie hasła. Po sukcesie wraca na `https://customgamesfactory.com/callback`. Strona pokazuje adres e-mail, nick gracza, „Wyloguj” i „Usuń konto”. Nick zapisuje API w tabeli lobby. Zajęty nick dostaje odmowę. `www` przekierowuje na apex, żeby sesja miała jeden host.
+Na landingu są „Zaloguj” i „Zarejestruj”. Oba prowadzą na polską stronę `/logowanie`, a z niej do Cognito. Logowanie otwiera `/oauth2/authorize`, rejestracja otwiera `/signup`. Obie ścieżki to managed login Cognito, nie formularz hasła w naszym HTML. Cognito pyta o e-mail i hasło, potwierdza adres, daje odzyskanie hasła. Po sukcesie wraca na `https://customgamesfactory.com/callback`. Strona pokazuje adres e-mail, nick gracza, „Wyloguj” i „Usuń konto”. Nick zapisuje API w tabeli lobby. Zajęty nick dostaje odmowę. `www` przekierowuje na apex, żeby sesja miała jeden host.
 
 Hasło nie przechodzi przez `index.html`. Nasz JavaScript nie ma client secret. To jest klient publiczny: przeglądarka nie umie sekretu schować.
 

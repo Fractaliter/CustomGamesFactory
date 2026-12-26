@@ -83,7 +83,12 @@
     return AUTH.mapAgent === true || Boolean(AUTH.mapAgent && user && user.groups.includes(AUTH.mapAgent));
   }
 
-  async function startAuth(path) {
+  // Every button leads to our Polish page first, and that page to Cognito.
+  function startAuth(path) {
+    window.location.assign("/logowanie" + (path === "/signup" ? "?konto=nowe" : ""));
+  }
+
+  async function openCognito(path) {
     if (!ready()) {
       renderError("Logowanie nie jest jeszcze skonfigurowane.");
       return;
@@ -670,6 +675,11 @@
     }
     if (path === "/terms" || path === "/privacy") {
       window.location.replace(path === "/terms" ? "/regulamin" : "/prywatnosc");
+      return;
+    }
+    if (path === "/logowanie") {
+      if (currentUser()) window.location.replace("/lobby");
+      else window.CGFLogin.render(app, { open: openCognito, fresh: new URLSearchParams(window.location.search).get("konto") === "nowe" });
       return;
     }
     if (path === "/callback") {

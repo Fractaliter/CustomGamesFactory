@@ -1,6 +1,6 @@
 # Plan: logowanie Google i Apple oraz polski ekran logowania
 
-26 grudnia 2026. Sam plan, nic z tego nie jest jeszcze zrobione. Dzisiejsze logowanie: `docs/logowanie.md`.
+26 grudnia 2026. Etap 1 jest napisany i czeka na publikację, reszta to plan. Właściciel zgodził się na wszystkie cztery decyzje. Dzisiejsze logowanie: `docs/logowanie.md`.
 
 ## Cel
 
@@ -50,6 +50,10 @@ Stary adres może działać obok nowego, więc obecne wersje gry nadal się zalo
 - Strona `/logowanie`, na razie z samym e-mailem.
 
 Ten etap nie wymaga niczego od właściciela. Strona nadal używa starego adresu.
+
+Wdrożenie: `python infra/aws/provision-login.py` pokazuje, co się zmieni, i niczego nie rusza. `--look`, `--mail` i `--domain` robią po jednej rzeczy, a wcześniejsze ustawienia wyglądu i puli zapisują w `infra/aws/.tmp-login`. Kolory leżą w `infra/aws/login/look.json`, obrazki obok. Potem merge strony.
+
+Powrót do dawnego wyglądu: `aws cognito-idp update-managed-login-branding --use-cognito-provided-values` z numerem stylu z zapisanego pliku.
 
 ### 2. Google
 
@@ -101,11 +105,11 @@ Pierwsze 10 000 aktywnych osób w miesiącu jest bez opłat, razem z wejściami 
 
 Próby robimy na osobnej, testowej puli, żeby nie ryzykować prawdziwych kont.
 
-## Do decyzji właściciela
+## Decyzje właściciela (26 grudnia 2026: zgoda na wszystkie)
 
-1. **Ekran:** polski wybór na naszej stronie, a hasło na ekranie Cognito po angielsku. Rekomendacja: tak.
-2. **Kolejność:** najpierw Google, Apple po wykupieniu członkostwa. Rekomendacja: tak.
-3. **Ten sam e-mail:** łączymy automatycznie, poza administratorem. Rekomendacja: tak.
+1. **Ekran:** polski wybór na naszej stronie, a hasło na ekranie Cognito po angielsku.
+2. **Kolejność:** najpierw Google, Apple po wykupieniu członkostwa.
+3. **Ten sam e-mail:** łączymy automatycznie, poza administratorem.
 4. **Adres:** `auth.customgamesfactory.com`.
 
 ## Źródła
