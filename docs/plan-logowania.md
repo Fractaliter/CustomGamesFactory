@@ -1,0 +1,113 @@
+# Plan: logowanie Google i Apple oraz polski ekran logowania
+
+26 grudnia 2026. Sam plan, nic z tego nie jest jeszcze zrobione. Dzisiejsze logowanie: `docs/logowanie.md`.
+
+## Cel
+
+Gracz widzi polski ekran w stylu strony i wchodzi jednym kliknięciem przez Google albo Apple, albo e-mailem jak dziś. Konto jest jedno, na stronie i w grze.
+
+## Co zobaczy gracz
+
+Nowa strona `/logowanie`, po polsku, w naszym wyglądzie:
+
+1. „Wejdź przez Google”
+2. „Wejdź przez Apple”
+3. „Wejdź e-mailem” i „Załóż konto e-mailem”
+
+Dwa pierwsze przyciski prowadzą od razu do Google albo Apple, z pominięciem ekranu Amazonu. Pod nimi są odnośniki do regulaminu i polityki prywatności.
+
+E-mail i hasło nadal wpisuje się na ekranie Amazon Cognito. Dostanie on nasze kolory, tło i logo, ale teksty zostaną po angielsku: Cognito nie ma polskiego i nie pozwala zmienić tekstów. Wiadomości z kodem możemy wysyłać po polsku.
+
+Własny polski formularz hasła odradzam. Bez ekranu Cognito nie powstaje wspólna sesja, a dzięki niej gra uruchomiona ze strony loguje się sama. Trzeba by też samemu zrobić kody, odzyskiwanie hasła i MFA.
+
+## Jedno konto na jeden e-mail
+
+Cognito samo nie łączy kont, więc ktoś z kontem na e-mail dostałby przez Google drugie, puste. Łączy je mała funkcja uruchamiana przy pierwszym wejściu:
+
+| Sytuacja | Co się dzieje |
+|----------|---------------|
+| Nowy e-mail | Powstaje konto |
+| Jest potwierdzone konto na ten e-mail, a Google albo Apple też go potwierdza | Wejście dołącza do tego konta. Nick, mapy i kredyty zostają |
+| Jest konto, ale niepotwierdzone | Nie łączymy. Inaczej ktoś mógłby wcześniej założyć konto na cudzy adres i dostać się do niego później |
+| Konto powstało przez Google, a ktoś zakłada konto z hasłem na ten sam e-mail | Odmowa z podpowiedzią, żeby wejść przez Google |
+| Konto administratora | Nigdy nie łączymy, patrz niżej |
+| Apple z ukrytym e-mailem | Osobne konto, bo prawdziwego adresu nie znamy. Ekran o tym uprzedza |
+
+**Administrator** loguje się tylko hasłem i kodem z aplikacji. Cognito nie pyta o drugi składnik przy wejściu przez Google albo Apple, a panel sprawdza tylko, czy MFA jest włączone na koncie. Połączone konto wchodziłoby więc do panelu bez kodu.
+
+## Własny adres logowania
+
+Dziś to `customgamesfactory.auth.eu-central-1.amazoncognito.com`. Proponuję `auth.customgamesfactory.com`. Google sprawdza, czy domeny należą do nas, zanim pokaże naszą nazwę i logo. Domeny Amazonu nie potwierdzimy.
+
+Stary adres może działać obok nowego, więc obecne wersje gry nadal się zalogują. Sesja jest jednak osobna dla każdego adresu: gra uruchomiona ze strony poprosi o ponowne logowanie, dopóki sama nie przejdzie na nowy. Dlatego strona przechodzi na nowy adres razem z nową wersją gry.
+
+## Etapy
+
+### 1. Wygląd i nowy adres
+
+- Certyfikat, wpis DNS i nowy adres w Cognito, obok starego.
+- Ekran Cognito w naszych kolorach, wiadomości z kodem po polsku.
+- Strona `/logowanie`, na razie z samym e-mailem.
+
+Ten etap nie wymaga niczego od właściciela. Strona nadal używa starego adresu.
+
+### 2. Google
+
+- Dostawca Google w puli i w obu klientach (`web`, `game`), funkcja łącząca konta, przycisk na stronie.
+- Dopisanie Google do polityki prywatności w tej samej zmianie.
+- Potwierdzenie marki w Google, żeby gracz widział naszą nazwę i logo.
+
+### 3. Nowa wersja gry
+
+- Gra używa nowego adresu, a przycisk w menu otwiera ten sam wybór: Google, Apple, e-mail.
+- Strona przechodzi na nowy adres w dniu wydania. Najlepiej dołączyć to do najbliższej wersji klienta.
+
+### 4. Apple
+
+- To samo co przy Google. Wejście Apple nie jest dziś wymagane, bo nie mamy gry w App Store.
+
+## Co przygotowuje właściciel
+
+Kluczy nie wysyłamy na czacie. Skrypt zapyta o nie w oknie na komputerze właściciela, nie pokaże ich i przekaże prosto do Cognito.
+
+**Google, bez opłat:**
+
+1. Projekt w Google Cloud Console i ekran zgody: nazwa Custom Games Factory, e-mail kontaktowy, logo, strona główna, `/prywatnosc`, `/regulamin`.
+2. Zakresy tylko `openid`, `email` i `profile`.
+3. Klient OAuth typu „aplikacja internetowa” z adresem powrotu `https://auth.customgamesfactory.com/oauth2/idpresponse`. Na czas przejścia także `https://customgamesfactory.auth.eu-central-1.amazoncognito.com/oauth2/idpresponse`.
+4. Potwierdzenie domeny w Google Search Console. Wpis DNS dodamy my.
+5. Przełączenie aplikacji z testowej na produkcyjną.
+
+**Apple, 99 USD rocznie:**
+
+1. Członkostwo w Apple Developer Program na prawdziwe imię i nazwisko, z włączonym logowaniem dwuskładnikowym i własną kartą.
+2. App ID z „Sign in with Apple” i Services ID z tymi samymi adresami powrotu.
+3. Klucz `.p8`. Da się go pobrać tylko raz. Do tego Team ID i Key ID.
+
+## Koszty
+
+Pierwsze 10 000 aktywnych osób w miesiącu jest bez opłat, razem z wejściami przez Google i Apple. Potem 0,015 USD za osobę. Dochodzi Apple, 99 USD rocznie.
+
+## Ryzyka i co sprawdzić
+
+| Ryzyko | Co robimy |
+|--------|-----------|
+| Pierwsze wejście po połączeniu kont może skończyć się błędem „Already found an entry”, drugie już działa | Strona ponawia raz sama. Gra dostaje to samo w etapie 3 |
+| Zmiana ustawień puli albo klienta w AWS kasuje pola, których się nie poda | Skrypt najpierw czyta całość i odsyła ją z jedną zmianą. Kopia ustawień przed startem |
+| Po wejściu przez Google e-mail na połączonym koncie może przestać być potwierdzony, a to psuje odzyskiwanie hasła | Przekazujemy też pole o potwierdzeniu e-maila, próba na koncie testowym |
+| Uruchomienie gry ze strony i usunięcie konta u osoby z Google | Próba przed włączeniem dla wszystkich |
+| Zwykła wysyłka Cognito ma limit 50 wiadomości dziennie | Wystarczy na start. Przed większą promocją własna wysyłka |
+| Wiadomości do ukrytych adresów Apple giną, gdy domeny nadawcy nie ma u Apple | Zgłaszamy domenę w etapie 4 |
+
+Próby robimy na osobnej, testowej puli, żeby nie ryzykować prawdziwych kont.
+
+## Do decyzji właściciela
+
+1. **Ekran:** polski wybór na naszej stronie, a hasło na ekranie Cognito po angielsku. Rekomendacja: tak.
+2. **Kolejność:** najpierw Google, Apple po wykupieniu członkostwa. Rekomendacja: tak.
+3. **Ten sam e-mail:** łączymy automatycznie, poza administratorem. Rekomendacja: tak.
+4. **Adres:** `auth.customgamesfactory.com`.
+
+## Źródła
+
+Sprawdzone 26 grudnia 2026: [języki ekranu Cognito](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html), [łączenie kont](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation-consolidate-users.html), [MFA](https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-mfa.html), [własny adres](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-add-custom-domain.html), [Apple w Cognito](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-social-idp-apple.html), [cennik Cognito](https://aws.amazon.com/cognito/pricing), [marka w Google](https://developers.google.com/identity/verification/authentication-verification), [Apple Developer Program](https://developer.apple.com/programs/enroll/), [błąd pierwszego wejścia, zgłoszenie użytkownika](https://repost.aws/questions/QUgWVkIodQS1W3Yj8MYjInbA/cognito-auth-flow-fails-with-already-found-an-entry-for-username-username).
