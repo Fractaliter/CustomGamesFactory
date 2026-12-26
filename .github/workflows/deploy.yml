@@ -22,7 +22,7 @@ jobs:
           npm ci --omit=dev
           node --test model.test.js
       - name: Check map offering rules
-        run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/lobby-save.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/api/my-maps.test.js apps/api/models.test.js apps/api/credits.test.js apps/api/payments.test.js apps/api/ticket.test.js apps/api/boards.test.js apps/api/how.test.js apps/api/admin.test.js apps/api/errors.test.js apps/web/errors.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js apps/web/client.test.js apps/web/boards.test.js apps/web/board-packs.test.js packages/pack-schema/validate-pack.test.js
+        run: node --test apps/api/maps.test.js apps/api/lobby-rules.test.js apps/api/lobby-save.test.js apps/api/chat.test.js apps/api/wire.test.js apps/api/resources.test.js apps/api/my-maps.test.js apps/api/models.test.js apps/api/credits.test.js apps/api/payments.test.js apps/api/ticket.test.js apps/api/boards.test.js apps/api/how.test.js apps/api/admin.test.js apps/api/errors.test.js apps/web/errors.test.js apps/web/language.test.js apps/web/editor-pack.test.js apps/web/editor-gate.test.js apps/web/resources.test.js apps/web/map-preview.test.js apps/web/client.test.js apps/web/boards.test.js apps/web/board-packs.test.js packages/pack-schema/validate-pack.test.js
       - name: Check the match server
         working-directory: apps/match
         run: |
@@ -59,6 +59,8 @@ jobs:
           curl -fsS http://127.0.0.1:8088/legal.js | grep -q "Polityka prywatności"
           curl -fsS http://127.0.0.1:8088/logowanie | grep -q "/login.js"
           curl -fsS http://127.0.0.1:8088/login.js | grep -q "Załóż konto"
+          curl -fsS http://127.0.0.1:8088/language.js | grep -q "CGFLanguage"
+          curl -fsS http://127.0.0.1:8088/language-en.js | grep -q "Sign in"
           curl -fsS http://127.0.0.1:8088/editor.js | grep -q "/maps"
           curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Edytor map jest dostępny po zalogowaniu"
           if curl -fsS http://127.0.0.1:8088/editor.js | grep -q "Złóż paczkę"; then exit 1; fi

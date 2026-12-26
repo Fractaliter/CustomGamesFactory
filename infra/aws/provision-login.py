@@ -9,6 +9,7 @@ Every change first saves the present settings in infra/aws/.tmp-login. Design: d
 """
 import base64
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -45,7 +46,8 @@ def aws(*args, region=REGION, body=None, missing=None):
             file = Path(folder) / "body.json"
             file.write_text(json.dumps(body), encoding="utf-8")
             args = (*args, "--cli-input-json", file.as_uri().replace("file:///", "file://"))
-        done = subprocess.run(["aws", *args, "--region", region, "--output", "json"], capture_output=True, text=True, encoding="utf-8")
+        done = subprocess.run(["aws", *args, "--region", region, "--output", "json"], capture_output=True, text=True, encoding="utf-8",
+                              env={**os.environ, "PYTHONUTF8": "1", "AWS_CLI_OUTPUT_ENCODING": "UTF-8"})
     if done.returncode == 0:
         return json.loads(done.stdout) if done.stdout.strip() else {}
     if missing and missing in done.stderr:

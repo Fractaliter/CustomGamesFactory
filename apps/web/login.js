@@ -47,15 +47,15 @@
     const panel = el("section", "panel seam login");
     const login = button("Wejdź e-mailem", fresh ? "" : "primary", () => open("/oauth2/authorize"));
     const signup = button("Załóż konto e-mailem", fresh ? "primary" : "", () => open("/signup"));
+    // Who reads the site in English needs no help with the English page.
+    const helped = !window.CGFLanguage || window.CGFLanguage.now === "pl";
     panel.append(
       el("h1", "", fresh ? "Załóż konto" : "Zaloguj się"),
       el("p", "muted", "Jedno konto na stronę i do CGFClient."),
       ...(fresh ? [signup, login] : [login, signup]),
-      el("p", "muted", "E-mail i hasło wpiszesz na bezpiecznym ekranie Amazon Cognito. Jest po angielsku, więc tu masz podpowiedź:"),
-      help(HELP.login),
-      help(HELP.signup),
+      ...(helped ? [el("p", "muted", "E-mail i hasło wpiszesz na bezpiecznym ekranie Amazon Cognito. Jest po angielsku, więc tu masz podpowiedź:"), help(HELP.login), help(HELP.signup)] : []),
     );
-    panel.querySelectorAll("details")[fresh ? 1 : 0].open = true;
+    if (helped) panel.querySelectorAll("details")[fresh ? 1 : 0].open = true;
     const rules = el("p", "muted", "Zakładając konto, akceptujesz ");
     const link = (href, text) => Object.assign(el("a", "", text), { href });
     rules.append(link("/regulamin", "regulamin"), ". Co robimy z danymi, opisuje ", link("/prywatnosc", "polityka prywatności"), ".");

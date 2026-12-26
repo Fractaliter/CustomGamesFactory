@@ -49,6 +49,8 @@ a { color: var(--gold); }
   background: linear-gradient(#1a1714, #0c0a09);
   border-bottom: 2px solid var(--steel);
 }
+.language { min-height: 40px; padding: 4px 12px; font-size: 16px; }
+.top .auth { margin-left: auto; }
 .brand { color: var(--cream); font-size: 24px; font-weight: 700; text-decoration: none; }
 .auth { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .auth .muted { margin-right: 8px; overflow-wrap: anywhere; }

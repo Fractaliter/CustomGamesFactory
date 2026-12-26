@@ -89,7 +89,7 @@
       ["8. Twoje prawa", "Możesz poprosić o dostęp do danych i ich kopię, poprawienie, usunięcie, ograniczenie przetwarzania i przeniesienie, a także sprzeciwić się przetwarzaniu opartemu na uzasadnionym interesie. Nick zmienisz, a konto usuniesz w Studiu. W pozostałych sprawach napisz na " + MAIL + ". Odpowiemy w ciągu miesiąca.",
         "Masz też prawo do skargi do Prezesa Urzędu Ochrony Danych Osobowych (uodo.gov.pl)."],
       ["9. Pliki cookie i pamięć urządzenia", "Nie używamy ciasteczek reklamowych ani analitycznych, dlatego nie pytamy o zgodę. Zapisujemy tylko to, co jest niezbędne:", [
-        "strona trzyma dane logowania w pamięci karty, do jej zamknięcia,",
+        "strona trzyma dane logowania w pamięci karty, do jej zamknięcia, a wybrany język w pamięci przeglądarki,",
         "strona logowania Amazon Cognito używa własnych ciasteczek, żeby Cię zalogować,",
         "strona płatności Stripe używa ciasteczek na swoich zasadach,",
         "CGFClient zapisuje na urządzeniu sesję logowania, ustawienia i pobrane mapy.",
@@ -129,7 +129,14 @@
   function render(root, path) {
     const page = PAGES[path];
     const article = el("article", "legal");
+    article.translate = false;
     article.append(el("h1", "", page.title), el("p", "legal-lead", page.lead));
+    if (window.CGFLanguage && window.CGFLanguage.now === "en") {
+      const note = el("p", "muted", "This page is available only in Polish. Questions in English are welcome: ");
+      note.lang = "en";
+      note.append(link(MAIL, "mailto:" + MAIL));
+      article.prepend(note);
+    }
     page.parts.forEach(([title, ...parts]) => {
       article.append(el("h2", "", title));
       parts.forEach((part) => {

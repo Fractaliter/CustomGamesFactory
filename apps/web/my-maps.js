@@ -694,6 +694,8 @@
           looks = null;
           log.replaceChildren(...lines.map((line, index) => {
             const row = el("div", "my-maps-line is-" + line.who);
+            // The words of the player are not a text of the page.
+            if (line.who === "player") row.translate = false;
             row.append(el("strong", "", WHO[line.who] || line.who), el("p", "", line.who === "bot" ? line.text.replace(/ Życia na początku[^.]*\./, "") : line.text.replace(/\*\*(.+?)\*\*/g, "$1")));
             if (line.looks && line.models) {
               const open = map.asking && !working && index === lines.length - 1;

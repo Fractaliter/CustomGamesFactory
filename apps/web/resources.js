@@ -486,7 +486,9 @@
       if (filters.type !== "all" && item.type !== filters.type) return false;
       if (filters.kind && filters.kind !== "all" && item.kind !== filters.kind) return false;
       if (!needle) return true;
-      return fold(item.search + " " + item.name + " " + item.note).includes(needle);
+      const names = item.name + " " + item.note;
+      const english = window.CGFLanguage ? window.CGFLanguage.translate(item.name) + " " + window.CGFLanguage.translate(item.note) : "";
+      return fold(item.search + " " + names + " " + english).includes(needle);
     });
   }
 
