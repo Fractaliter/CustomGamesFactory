@@ -1,6 +1,6 @@
 # Plan: agent map i modele budynków i wież
 
-26 grudnia 2026. Plan, nic z tego jeszcze nie działa. Postacie z animacjami są na potem (na końcu).
+26 grudnia 2026. Etap 1 jest zrobiony i czeka na publikację, reszta to plan. Postacie z animacjami są na potem (na końcu).
 
 ## Cel
 
@@ -13,7 +13,7 @@ W trzech miejscach, od ogólnego do dokładnego:
 1. **Przed startem**, przy opisie mapy, pole „Skąd modele budynków i wież”. Można zaznaczyć kilka:
    - **Oficjalne**: półka fabryki, bez opłat. Zaznaczone domyślnie.
    - **Moje**: modele z generatora i własne pliki GLB z „Moich zasobów”. Można wskazać konkretne.
-   - **Nowe**: agent opisuje, Tripo robi. Obok jest limit nowych modeli na mapę i cena.
+   - **Nowe**: agent opisuje, Tripo robi. Gracz wpisuje, ile nowych modeli zrobić. Obok widzi cenę razem i swoje kredyty.
 2. **W planie gry**, zanim agent zacznie. Każdy budynek i wieża ma wiersz: nazwa, model, źródło, cena. Każdy wiersz można zmienić. Zgoda na plan jest też zgodą na podany koszt.
 3. **W gotowej mapie**, przycisk „Zmień model” przy budynku. Nie używa agenta. Powstaje nowa wersja mapy, więc przed publikacją trzeba ją znów przetestować.
 
@@ -42,10 +42,15 @@ Nowa wersja klienta raczej nie jest potrzebna. Trzeba to potwierdzić pierwszą 
 
 - Agent dopisuje do planu opis każdego nowego modelu. Zlecenie idzie do obecnego generatora dopiero po zgodzie.
 - Mapa nie czeka: powstaje od razu na modelach oficjalnych. Gdy nowe są gotowe, program podmienia je i zapisuje nową wersję. Czekanie nie kosztuje tokenów.
+- **Liczba.** Gracz podaje, ile nowych modeli chce. Agent planuje najwyżej tyle. Nie ma stałego limitu, granicą są kredyty.
+- **Kredyty.** Formularz od razu liczy: liczba × cena, stan konta i ile zabraknie. Serwer sprawdza to samo przed startem agenta i drugi raz przy zgodzie na plan, bo stan mógł się zmienić. Gdy brakuje, nic się nie zleca, a gracz widzi, na ile modeli mu starczy, i odnośnik do kredytów.
+- Cała kwota schodzi z konta przy zgodzie na plan, więc praca nie urywa się w połowie. Za model, który się nie udał, kredyty wracają.
+- Administrator płaci kredytami Tripo, więc dla niego sprawdzamy stan konta Tripo.
+- Generator robi naraz najwyżej 3 modele, reszta czeka w kolejce.
 - Nieudany model zostawia oficjalny, a kredyty wracają. Ponowienie dotyczy jednego modelu.
 - Nowy model trafia do zasobów autora i można go użyć w kolejnych mapach.
 - Wspólny styl: do każdego opisu dochodzi to samo zdanie o stylu mapy.
-- **Koszt:** około 40 kredytów Tripo, czyli około 0,40 USD za model. Limit na start: 4 nowe modele na mapę.
+- **Koszt:** około 40 kredytów Tripo, czyli około 0,40 USD za model.
 - **Koniec etapu:** jedna prawdziwa mapa z 2 nowymi modelami, zrobiona przez właściciela.
 
 ### 3. Zmiana modelu w gotowej mapie
@@ -79,5 +84,5 @@ Szkielet, chód, atak i śmierć, dopasowanie do silnika i ręczna kontrola. Oso
 
 ## Decyzje właściciela
 
-1. Limit nowych modeli na mapę. Propozycja: 4.
-2. Domyślne źródło. Propozycja: tylko oficjalne, żeby nic nie kosztowało bez wiedzy gracza.
+1. Limit modeli: brak. Własnych można wybrać dowolnie wiele, a liczbę nowych podaje gracz i sprawdzamy, czy starczy kredytów (26 grudnia 2026).
+2. Domyślne źródło: tylko oficjalne, żeby nic nie kosztowało bez wiedzy gracza.

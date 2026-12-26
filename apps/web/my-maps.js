@@ -21,7 +21,6 @@
   // Maps built from parts. In new versions of the maps seen from above the pictures stay official.
   const WITH_LOOKS = new Set(["own", "moba", "siege"]);
   const MODEL_KIND = { building: "budynek", tower: "wieża" };
-  const MAX_LOOKS = 8;
   const EXAMPLE = {
     td: "Na przykład: bagno pełne pająków, dużo wody, na końcu wielka pajęcza królowa",
     own: "Na przykład: wyspa z czterema mostami, na środku skarb, którego pilnuje golem",
@@ -190,7 +189,7 @@
 
     function count() {
       note.textContent = !mine.input.checked ? "Agent użyje modeli z oficjalnych gier."
-        : (picked.size ? "Wybrane: " + picked.size + " z " + MAX_LOOKS + ". " : "Wybierz modele, których agent może użyć. ") + "Przed budową mapy pokaże, co dostanie który budynek, i będzie można to zmienić. Zmienia się tylko wygląd.";
+        : (picked.size ? "Wybrane: " + picked.size + ". " : "Wybierz modele, których agent może użyć. ") + "Przed budową mapy pokaże, co dostanie który budynek, i będzie można to zmienić. Zmienia się tylko wygląd.";
     }
 
     async function load() {
@@ -215,7 +214,6 @@
         input.type = "checkbox";
         input.value = model.id;
         input.addEventListener("change", () => {
-          if (input.checked && picked.size >= MAX_LOOKS) input.checked = false;
           if (input.checked) picked.add(model.id);
           else picked.delete(model.id);
           count();

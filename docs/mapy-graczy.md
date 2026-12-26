@@ -38,7 +38,7 @@ Skrypt: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.
 
 ## Własne modele budynków i wież
 
-W grach składanych z części (Od zera, MOBA, Oblężenie) formularz pyta, których modeli może użyć agent: oficjalnych, własnych albo obu. Własne to gotowe modele z generatora i pliki GLB wgrane w zasobach, najwyżej 8 na mapę. Postaci nie można dodać.
+W grach składanych z części (Od zera, MOBA, Oblężenie) formularz pyta, których modeli może użyć agent: oficjalnych, własnych albo obu. Własne to gotowe modele z generatora i pliki GLB wgrane w zasobach, bez limitu liczby. Granicą jest tylko waga gotowej mapy (32 MB): gdy użyte modele się nie mieszczą, agent dostaje o tym wiadomość i bierze ich mniej. Postaci nie można dodać.
 
 - `POST /api/my-maps` przyjmuje `looks: { official, own: [id] }`. Rekord mapy trzyma listę `moj-1`, `moj-2`….
 - Worker raz robi z każdego modelu kopię dla gry (`apps/agent/model`): jedna siatka, jedna tekstura do 1024 px, najwyżej 15 000 trójkątów, stopy na zerze. Kopie leżą w `drafts/{konto}/{mapa}/own/`, więc usunięcie modelu z zasobów nie psuje mapy.

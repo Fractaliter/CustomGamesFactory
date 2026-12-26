@@ -382,7 +382,7 @@ describe("player maps", () => {
     world.s3.objects.set("resources/alice/r-1", fs.readFileSync(path.join(models, "noctis.glb")));
     await call("alice", "POST", "/agent/key", { key: KEY });
     const script = (looks) => ({ text: "Obrona", kind: "script", looks });
-    for (const [looks, reason] of [[{ official: false }, /choć jeden/], [{ own: ["t-9"] }, /Nie ma gotowego/], [{ own: ["t-3"] }, /Nie ma gotowego/], [{ own: ["r-2"] }, /Nie ma gotowego/], [{ own: ["t-2"] }, /to postać/], [{ own: [..."123456789"] }, /najwyżej 8/]]) {
+    for (const [looks, reason] of [[{ official: false }, /choć jeden/], [{ own: ["t-9"] }, /Nie ma gotowego/], [{ own: ["t-3"] }, /Nie ma gotowego/], [{ own: ["r-2"] }, /Nie ma gotowego/], [{ own: ["t-2"] }, /to postać/]]) {
       const answer = await admin(script(looks));
       assert.ok(answer.status === 400 && reason.test(answer.error), JSON.stringify(answer));
     }
@@ -411,6 +411,15 @@ describe("player maps", () => {
     await call("alice", "POST", "/my-maps/" + map.id + "/delete");
     assert.equal([...world.s3.objects.keys()].some((key) => key.startsWith("drafts/")), false);
     assert.equal((await admin({ text: "Zwykła", kind: "script" })).map.looks, null);
+  });
+
+  it("lets the player choose from any number of own models", async () => {
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    const own = Array.from({ length: 40 }, (_, index) => "t-" + index);
+    own.forEach((id) => world.ddb.items.set("USER#alice\tMODEL#" + id, { pk: "USER#alice", sk: "MODEL#" + id, name: id, kind: "tower", status: "ready", file: "models/alice/" + id + "/model.glb" }));
+    const event = { requestContext: { http: { method: "POST" } }, rawPath: "/api/my-maps" };
+    const { map } = await handleMyMaps(event, world.ddb, "test", { sub: "alice", "cognito:groups": "[admin]" }, { text: "Dużo wież", kind: "script", looks: { own } }, (status, payload) => payload, "Ala", { ...world, queue: async () => {}, kmsKey: "k" });
+    assert.deepEqual(map.looks.own, own);
   });
 
   it("a player tests a version, publishes it and takes it down", async () => {

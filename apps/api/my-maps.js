@@ -14,8 +14,8 @@ const STEP_MS = 20 * 60 * 1000;
 const KINDS = ["td", "script"];
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"];
-// Models of the player in one map. A pack may have 32 MB and one prepared model takes up to 3.
-const MAX_LOOKS = 8;
+// More than an account can hold. The player has no limit of models to choose from.
+const MAX_IDS = 200;
 const MAX_PUBLISHED_A_DAY = 3;
 const PACKS_URL = "https://dcebka9tigz8y.cloudfront.net";
 const KEY_FORMAT = /^sk-ant-[A-Za-z0-9_-]{20,200}$/;
@@ -245,11 +245,13 @@ async function readLooks(ddb, table, sub, raw) {
     if (!official) fail(400, "Wybierz choć jeden własny model albo zaznacz oficjalne.");
     return null;
   }
-  if (ids.length > MAX_LOOKS) fail(400, "Do jednej mapy możesz dodać najwyżej " + MAX_LOOKS + " modeli.");
-  const own = [];
-  for (const id of ids) {
+  if (ids.length > MAX_IDS) fail(400, "Zła lista modeli.");
+  const found = await Promise.all(ids.map(async (id) => {
     const made = await getItem(ddb, table, sub, "MODEL#" + id);
-    const sent = made ? null : await getItem(ddb, table, sub, "RES#" + id);
+    return { made, sent: made ? null : await getItem(ddb, table, sub, "RES#" + id) };
+  }));
+  const own = [];
+  for (const { made, sent } of found) {
     const model = made || sent;
     if (!model || model.status !== "ready" || (sent && sent.kind !== "3d")) fail(400, "Nie ma gotowego modelu, który został wybrany. Odśwież stronę.");
     if (model.kind === "unit") fail(400, "„" + model.name + "” to postać. Do map można na razie dodać budynki i wieże.");

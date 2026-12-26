@@ -66,7 +66,8 @@ async function bringLooks(deps, item, folder, prefix) {
   if (item.looksReady) {
     const list = await read(prefix + "own/models.json");
     fs.writeFileSync(path.join(own, "models.json"), list);
-    for (const model of JSON.parse(list.toString("utf8")).models) if (!model.error) fs.writeFileSync(path.join(own, model.id + ".glb"), await read(prefix + "own/" + model.id + ".glb"));
+    await Promise.all(JSON.parse(list.toString("utf8")).models.filter((model) => !model.error)
+      .map(async (model) => fs.writeFileSync(path.join(own, model.id + ".glb"), await read(prefix + "own/" + model.id + ".glb"))));
     return;
   }
   // Heavy, and most maps do without it.
