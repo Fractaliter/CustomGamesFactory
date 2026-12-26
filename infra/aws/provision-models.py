@@ -62,6 +62,8 @@ def ensure_role():
         allow(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], TABLE_ARN, {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["USER#*"]}}),
         allow(["secretsmanager:GetSecretValue"], f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:customgamesfactory/tripo*"),
         allow(["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:SendMessage"], QUEUE_ARN),
+        # Tells the map agent that a model ordered for a map is ready.
+        allow(["sqs:SendMessage"], agent.QUEUE_ARN),
         allow(["s3:PutObject"], FILES),
     ])
     return f"arn:aws:iam::{ACCOUNT}:role/{NAME}"
@@ -87,7 +89,7 @@ def build(work):
 
 
 def ensure_function(role_arn, package):
-    env = json.dumps({"Variables": {"TABLE_NAME": LOBBY, "UPLOADS_BUCKET": UPLOADS, "MODELS_QUEUE_URL": QUEUE_URL}})
+    env = json.dumps({"Variables": {"TABLE_NAME": LOBBY, "UPLOADS_BUCKET": UPLOADS, "MODELS_QUEUE_URL": QUEUE_URL, "AGENT_QUEUE_URL": agent.QUEUE_URL}})
     group = "/aws/lambda/" + NAME
     aws("logs", "create-log-group", "--log-group-name", group, missing="ResourceAlreadyExists")
     aws("logs", "put-retention-policy", "--log-group-name", group, "--retention-in-days", "30")

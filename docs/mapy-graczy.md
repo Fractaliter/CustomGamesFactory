@@ -46,6 +46,18 @@ W grach składanych z części (Od zera, MOBA, Oblężenie) formularz pyta, któ
 - Agent pokazuje w pytaniu o plan, który budynek dostanie który model. Gracz zmienia to w wierszach pod pytaniem.
 - Zmienia się tylko wygląd. Życie, zasięg i promień zostają, więc wynik meczu botów jest ten sam. Szeroki model jest niższy, żeby nie zasłaniał drogi.
 
+### Nowe modele
+
+Przy „Nowe” gracz podaje, ile modeli zrobić. Widzi koszt i to, czy starczy kredytów. Administrator płaci kredytami Tripo, gracz swoimi, a pole widzi tylko przy włączonym generatorze.
+
+1. Serwer sprawdza kredyty przed startem agenta i drugi raz przy zgodzie na plan.
+2. Agent opisuje nowe modele w pytaniu o plan (`new_models`). Zamówione zostają tylko te, które po zmianach gracza stoją w jakimś wierszu.
+3. Zgoda (`POST /my-maps/{id}/messages` z `order` i `price`) pobiera całą kwotę i zleca modele. Podwójne kliknięcie nie płaci dwa razy.
+4. Mapa powstaje od razu na modelach oficjalnych. Gdy wszystkie zlecenia się skończą, funkcja modeli wysyła zadanie `dress` do kolejki agenta, a `cgf-sim game --dress` zapisuje nową wersję bez pytania Claude.
+5. Za nieudany model gracz dostaje kredyty z powrotem, a w mapie zostaje zwykły budynek.
+
+Po zmianie trzeba wgrać obie funkcje: `provision-agent.py` i `provision-models.py --connect`.
+
 Plan dalszych etapów: `docs/plan-modele-agenta.md`.
 
 ## Koszt i czas

@@ -8,8 +8,11 @@ const load = (name) => require(require.resolve(name, { paths: [__dirname, path.j
 const { GetObjectCommand, PutObjectCommand } = load("@aws-sdk/client-s3");
 const { DecryptCommand } = load("@aws-sdk/client-kms");
 const { GetCommand, PutCommand, DeleteCommand } = load("@aws-sdk/lib-dynamodb");
-const { KEY_SK, LOCK_SK, PACKS_URL, STEP_MS, deletePrefix, draftPrefix, howSk, mapSk, owner } = require("../api/my-maps");
+const { KEY_SK, LOCK_SK, PACKS_URL, STEP_MS, deletePrefix, draftPrefix, howSk, lock, mapSk, owner } = require("../api/my-maps");
+const { modelSk, publicModel } = require("../api/models");
 
+const DRESS_WAIT_SEC = 60;
+const DRESS_TRIES = 60;
 const RUN_MS = 14 * 60 * 1000;
 
 // packs: the folder with the packs that maps are made from.
@@ -20,6 +23,8 @@ function runSim(command, packs, folder, item, key, extraEnv) {
   // The models the player has chosen for buildings and towers.
   const own = path.join(folder, "own");
   if (item.kind === "script" && fs.existsSync(own)) work.push("--own", own);
+  // Only puts ready models into the finished map, without Claude.
+  if (item.dressing) return runProgram(command, [...command.slice(1), ...work, "--dress"], key, extraEnv);
   const args = [...command.slice(1), ...work, "--step", "--difficulty", item.difficulty, "--model", item.model];
   if (item.pending) args.push("--say", item.pending);
   return runProgram(command, args, key, extraEnv);
@@ -44,7 +49,7 @@ function runProgram(command, args, key, extraEnv) {
     let problem = "";
     child.stderr.on("data", (data) => { problem = (problem + data).slice(-2000); });
     child.on("error", (error) => resolve({ code: -1, problem: error.code || "spawn" }));
-    child.on("close", (code) => resolve({ code, problem: problem.split(key).join("***") }));
+    child.on("close", (code) => resolve({ code, problem: key ? problem.split(key).join("***") : problem }));
   });
 }
 
@@ -57,23 +62,54 @@ function listFiles(folder, base) {
 
 // Copies of the chosen models, made fit for the game once and kept with the map. A model deleted later stays in the maps that use it.
 // A model the game cannot use does not stop the work: the agent reads the reason and tells the player.
-async function bringLooks(deps, item, folder, prefix) {
+async function bringLooks(deps, item, folder, prefix, record) {
   const { s3, bucket } = deps;
   const own = path.join(folder, "own");
   fs.mkdirSync(own);
   const read = async (key) => Buffer.from(await (await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }))).Body.transformToByteArray());
   const write = (name, body) => s3.send(new PutObjectCommand({ Bucket: bucket, Key: prefix + "own/" + name, Body: body }));
+  const bring = async (id) => fs.writeFileSync(path.join(own, id + ".glb"), await read(prefix + "own/" + id + ".glb"));
+  const show = (models) => fs.writeFileSync(path.join(own, "models.json"), JSON.stringify({ official: item.looks.official, new: item.looks.fresh || 0, models }));
+
+  // Models ordered for this map. A failed one may still be made again, so only a prepared one is settled.
+  async function ordered() {
+    const models = [];
+    for (const order of item.orders || []) {
+      if (!order.ready) {
+        const made = await record(modelSk(order.id));
+        const { status, error } = made ? publicModel(made) : { status: "error", error: "Tego modelu już nie ma." };
+        if (status === "working") {
+          models.push({ id: order.ref, name: order.name, kind: order.kind, waiting: true });
+          continue;
+        }
+        const model = status === "ready" ? await prepare({ ref: order.ref, name: order.name, kind: order.kind, file: made.file }) : { error };
+        if (model.error) {
+          models.push({ id: order.ref, name: order.name, kind: order.kind, error: model.error });
+          continue;
+        }
+        order.ready = true;
+        order.wide = model.wide;
+      } else await bring(order.ref);
+      models.push({ id: order.ref, name: order.name, kind: order.kind, wide: order.wide });
+    }
+    return models;
+  }
+
   if (item.looksReady) {
-    const list = await read(prefix + "own/models.json");
-    fs.writeFileSync(path.join(own, "models.json"), list);
-    await Promise.all(JSON.parse(list.toString("utf8")).models.filter((model) => !model.error)
-      .map(async (model) => fs.writeFileSync(path.join(own, model.id + ".glb"), await read(prefix + "own/" + model.id + ".glb"))));
+    const { models } = JSON.parse((await read(prefix + "own/models.json")).toString("utf8"));
+    await Promise.all(models.filter((model) => !model.error).map((model) => bring(model.id)));
+    show([...models, ...(await ordered())]);
     return;
   }
-  // Heavy, and most maps do without it.
-  const { ModelProblem, prepareModel } = require("./model");
   const models = [];
-  for (const look of item.looks.own) {
+  for (const look of item.looks.own) models.push(await prepare(look));
+  await write("models.json", JSON.stringify({ models }));
+  item.looksReady = true;
+  show([...models, ...(await ordered())]);
+
+  async function prepare(look) {
+    // Heavy, and most maps do without it.
+    const { ModelProblem, prepareModel } = require("./model");
     const model = { id: look.ref, name: look.name, kind: look.kind };
     try {
       const source = await read(look.file).catch((error) => {
@@ -89,12 +125,44 @@ async function bringLooks(deps, item, folder, prefix) {
       model.error = error.message;
       if (error.cause) deps.log("model for " + item.id + ": " + error.cause.message);
     }
-    models.push(model);
+    return model;
   }
-  const list = JSON.stringify({ official: item.looks.official, models });
-  fs.writeFileSync(path.join(own, "models.json"), list);
-  await write("models.json", list);
-  item.looksReady = true;
+}
+
+// A model ordered for a map has ended. When it was the last one, the map gets a version with the new models.
+async function handleDress(job, deps) {
+  const { ddb, table } = deps;
+  const read = async (sk) => (await ddb.send(new GetCommand({ TableName: table, Key: { pk: owner(job.sub), sk }, ConsistentRead: true }))).Item;
+  const later = async () => {
+    if ((job.tries || 0) < DRESS_TRIES) await deps.queue({ ...job, tries: (job.tries || 0) + 1 }, DRESS_WAIT_SEC);
+  };
+  const item = await read(mapSk(job.id));
+  if (!item || !item.orders) return;
+  const states = await Promise.all(item.orders.map(async (order) => {
+    const model = await read(modelSk(order.id));
+    return model ? publicModel(model).status : "gone";
+  }));
+  if (states.includes("working")) return;
+  // The agent is still making the map. Its next version may already have them.
+  if (item.status === "working") return later();
+  const dressed = item.dressed || [];
+  if (item.status !== "ready" || !item.version || !item.orders.some((order, index) => states[index] === "ready" && !dressed.includes(order.ref))) return;
+  try {
+    await lock(ddb, table, job.sub, job.id);
+  } catch (error) {
+    if (error.status === 409) return later();
+    throw error;
+  }
+  const before = item.step;
+  Object.assign(item, { status: "working", error: "", dressing: true, step: before + 1, updatedAt: Date.now() });
+  try {
+    await ddb.send(new PutCommand({ TableName: table, Item: item, ConditionExpression: "step = :step", ExpressionAttributeValues: { ":step": before } }));
+  } catch (error) {
+    // The player has written something at the same moment, and that start has its own lock.
+    if (error.name !== "ConditionalCheckFailedException") throw error;
+    return later();
+  }
+  await deps.queue({ sub: job.sub, id: job.id, step: item.step });
 }
 
 const RULES = ["manifest.json", "map.json", "catalog.json", "logic.json"];
@@ -155,10 +223,11 @@ async function handleHow(job, deps) {
   await put({ ...item, status: made.how ? "ready" : "error", how: made.how, error: made.error || "", usd: made.usd || 0, updatedAt: Date.now() }, "claimed = :step AND step = :step");
 }
 
-// deps: ddb, table, bucket, s3, kms, queue(job), run(folder, item, key) and how(folder, item, key) -> { code, problem },
+// deps: ddb, table, bucket, s3, kms, queue(job, seconds), run(folder, item, key) and how(folder, item, key) -> { code, problem },
 // pack(hash, name) -> bytes of a published pack, log(text)
 async function handleJob(job, deps) {
   if (job.how) return handleHow(job, deps);
+  if (job.dress) return handleDress(job, deps);
   const { ddb, table, bucket, s3 } = deps;
   const pk = owner(job.sub);
   const read = async (sk) => (await ddb.send(new GetCommand({ TableName: table, Key: { pk, sk }, ConsistentRead: true }))).Item;
@@ -210,6 +279,7 @@ async function handleJob(job, deps) {
   }
 
   async function step() {
+    if (item.dressing) return work("");
     const sealed = await read(KEY_SK);
     if (!sealed) {
       item.status = "error";
@@ -218,12 +288,16 @@ async function handleJob(job, deps) {
     }
     const key = await openKey(deps, job.sub, sealed);
     if (item.writing) return instruction(key);
+    return work(key);
+  }
+
+  async function work(key) {
     const file = path.join(folder, "talk.json");
     if (item.saved) {
       const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: prefix + "talk.json" }));
       fs.writeFileSync(file, Buffer.from(await object.Body.transformToByteArray()));
     }
-    if (item.looks) await bringLooks(deps, item, folder, prefix);
+    if (item.looks) await bringLooks(deps, item, folder, prefix, read);
     const done = await deps.run(folder, item, key);
     if ((done.code !== 0 && done.code !== 1) || !fs.existsSync(file)) {
       deps.log("agent " + job.id + ": cgf-sim " + done.code + " " + done.problem.trim());
@@ -232,7 +306,7 @@ async function handleJob(job, deps) {
       return;
     }
     const saved = fs.readFileSync(file);
-    if (saved.includes(key)) throw new Error("The key is in the talk.");
+    if (key && saved.includes(key)) throw new Error("The key is in the talk.");
     const versions = path.join(folder, "versions");
     if (fs.existsSync(versions)) {
       for (const name of listFiles(versions, "versions")) {
@@ -242,7 +316,11 @@ async function handleJob(job, deps) {
     await s3.send(new PutObjectCommand({ Bucket: bucket, Key: prefix + "talk.json", Body: saved, ContentType: "application/json" }));
     const talk = JSON.parse(saved.toString("utf8"));
     item.saved = true;
-    delete item.pending;
+    // The rules stay the same with new models, so the instruction does too.
+    if (item.dressing && item.howVersion === item.version) item.howVersion = talk.version;
+    if (item.orders && (item.dressing || talk.version !== item.version)) item.dressed = item.orders.filter((order) => order.ready).map((order) => order.ref);
+    if (!item.dressing) delete item.pending;
+    delete item.dressing;
     item.status = talk.status;
     item.error = talk.error;
     item.version = talk.version;

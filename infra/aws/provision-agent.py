@@ -137,7 +137,8 @@ def build(work):
     for name in ("package.json", "package-lock.json", "index.js"):
         shutil.copy(ROOT / "apps/agent/model" / name, looks)
     subprocess.run(["npm.cmd" if os.name == "nt" else "npm", "ci", "--omit=dev", "--silent", "--os=linux", "--cpu=x64", "--libc=glibc"], cwd=looks, check=True)
-    files = {"index.js": ROOT / "apps/agent/index.js", "worker.js": ROOT / "apps/agent/worker.js", "api/my-maps.js": ROOT / "apps/api/my-maps.js"}
+    files = {"index.js": ROOT / "apps/agent/index.js", "worker.js": ROOT / "apps/agent/worker.js", "api/my-maps.js": ROOT / "apps/api/my-maps.js",
+             "api/models.js": ROOT / "apps/api/models.js", "api/credits.js": ROOT / "apps/api/credits.js"}
     packs = client / "Assets/StreamingAssets/Packs"
     # The engine of map scripts lies next to the program.
     files["libcgf_luau.so"] = client / "Assets/Plugins/CgfLuau/Linux/libcgf_luau.so"
@@ -157,7 +158,7 @@ def build(work):
         for name, path in files.items():
             data = path.read_bytes()
             if name == "worker.js":
-                data = data.replace(b'"../api/my-maps"', b'"./api/my-maps"')
+                data = data.replace(b'"../api/', b'"./api/')
             archive.writestr(name, data)
         program = zipfile.ZipInfo("cgf-sim", (2026, 1, 1, 0, 0, 0))
         program.create_system = 3

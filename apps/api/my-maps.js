@@ -5,6 +5,9 @@ const { KMSClient, EncryptCommand } = require("@aws-sdk/client-kms");
 const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 const { GetCommand, PutCommand, DeleteCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
 
+const { readSettings } = require("./credits");
+const { MAX_WORKING, TRIPO_COST, checkOrder, modelSk, orderForMap, publicModel } = require("./models");
+
 const MAX_MAPS = 20;
 const MAX_TEXT = 2000;
 const MAX_ENTRIES = 300;
@@ -134,12 +137,14 @@ function publicMap(item, state) {
     difficulty: item.difficulty,
     model: item.model,
     // Names of the player's own models of buildings and towers, and whether the official ones may be used too.
-    looks: item.looks ? { official: item.looks.official, own: item.looks.own.map((look) => look.name) } : null,
+    looks: item.looks ? { official: item.looks.official, own: item.looks.own.map((look) => look.name), fresh: item.looks.fresh || 0 } : null,
     status: stopped ? "error" : item.status,
     error: stopped ? "Agent przerwał pracę. Ponów próbę." : item.error || "",
     version: item.version,
     attempt: item.attempt || 0,
     attempts: item.attempts || 0,
+    // Only the new models are being put in, without the agent.
+    dressing: Boolean(item.dressing),
     // The whole talk: also failed attempts and answers without a new version.
     usd: item.usd || 0,
     seconds: item.seconds || 0,
@@ -216,9 +221,11 @@ async function lock(ddb, table, sub, id) {
 }
 
 // The queue gets only the ids. The text waits in the record and the key stays where it is.
-async function start(ddb, table, sub, item, deps) {
-  if (!(await getItem(ddb, table, sub, KEY_SK))) fail(400, "Najpierw podaj swój klucz API.");
-  await lock(ddb, table, sub, item.id);
+async function start(ddb, table, sub, item, deps, locked) {
+  if (!locked) {
+    if (!(await getItem(ddb, table, sub, KEY_SK))) fail(400, "Najpierw podaj swój klucz API.");
+    await lock(ddb, table, sub, item.id);
+  }
   item.status = "working";
   item.error = "";
   item.asking = false;
@@ -237,14 +244,18 @@ async function start(ddb, table, sub, item, deps) {
 }
 
 // What the player has chosen for buildings and towers. The files stay where they are, the worker makes copies fit for the game.
-async function readLooks(ddb, table, sub, raw) {
+async function readLooks(ddb, table, sub, raw, admin) {
   if (!raw || typeof raw !== "object") return null;
   const official = raw.official !== false;
   const ids = Array.isArray(raw.own) ? [...new Set(raw.own.map(String))] : [];
-  if (!ids.length) {
+  // How many new models the agent may propose. Nothing is ordered before the player agrees to the plan.
+  const fresh = raw.fresh === undefined ? 0 : Number(raw.fresh);
+  if (!Number.isInteger(fresh) || fresh < 0) fail(400, "Podaj, ile nowych modeli zrobić.");
+  if (!ids.length && !fresh) {
     if (!official) fail(400, "Wybierz choć jeden własny model albo zaznacz oficjalne.");
     return null;
   }
+  if (fresh) await checkOrder(ddb, table, sub, fresh, admin);
   if (ids.length > MAX_IDS) fail(400, "Zła lista modeli.");
   const found = await Promise.all(ids.map(async (id) => {
     const made = await getItem(ddb, table, sub, "MODEL#" + id);
@@ -258,7 +269,7 @@ async function readLooks(ddb, table, sub, raw) {
     // The agent and the script know a model by a short name.
     own.push({ ref: "moj-" + (own.length + 1), name: String(model.name).replace(/\s+/g, " ").trim().slice(0, 48), kind: made ? model.kind || "" : "", file: made ? model.file : model.s3Key });
   }
-  return { official, own };
+  return { official, own, ...(fresh ? { fresh } : {}) };
 }
 
 async function createMap(ddb, table, sub, body, deps, admin) {
@@ -270,7 +281,7 @@ async function createMap(ddb, table, sub, body, deps, admin) {
   if (kind === "script" && !admin) fail(403, "Gry z własnymi zasadami robi na razie tylko administrator.");
   if (!DIFFICULTIES.includes(difficulty)) fail(400, "Nieznana trudność.");
   if (!MODELS.includes(model)) fail(400, "Nieznany model.");
-  const looks = kind === "script" ? await readLooks(ddb, table, sub, body.looks) : null;
+  const looks = kind === "script" ? await readLooks(ddb, table, sub, body.looks, admin) : null;
   if ((await ownMaps(ddb, table, sub)).length >= MAX_MAPS) fail(400, "Możesz mieć najwyżej " + MAX_MAPS + " map. Usuń którąś.");
   const id = "m-" + Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
   return start(ddb, table, sub, {
@@ -279,8 +290,53 @@ async function createMap(ddb, table, sub, body, deps, admin) {
   }, deps);
 }
 
-async function sayMap(ddb, table, sub, id, body, deps) {
-  const item = await readOwned(ddb, table, sub, id);
+// The player agrees to the plan together with its new models. All of them are paid now, so the work does not stop halfway.
+async function orderModels(ddb, table, sub, item, body, deps, admin) {
+  const wanted = [...new Set(body.order.map(String))];
+  if (!wanted.length) return;
+  if (!item.asking || !item.saved) fail(409, "Ten plan jest już nieaktualny. Odśwież stronę.");
+  // Only what the agent has proposed. The browser names the models but does not describe them.
+  const talk = await readJson(deps.s3, draftPrefix(sub, item.id) + "talk.json");
+  const offered = ((talk.log.at(-1) || {}).orders || []).filter((order) => wanted.includes(order.id));
+  const orders = item.orders || [];
+  if (offered.length !== wanted.length || orders.length + offered.length > ((item.looks || {}).fresh || 0)) fail(409, "Ten plan jest już nieaktualny. Odśwież stronę.");
+  const price = await checkOrder(ddb, table, sub, offered.length, admin);
+  // The price seen on the screen. A change made in the meantime must not surprise anyone.
+  if (price && Number(body.price) !== price * offered.length) fail(409, "Cena się zmieniła. Odśwież stronę.");
+  item.orders = orders;
+  for (const order of offered) {
+    const before = orders.at(-MAX_WORKING);
+    const model = await orderForMap(ddb, table, sub, order, item.id, before && before.id, price, deps.models);
+    orders.push({ ref: order.id, id: model.id, name: order.name, kind: order.kind });
+    // Kept at once, so nothing paid gets lost when the next one fails.
+    await ddb.send(new PutCommand({ TableName: table, Item: item }));
+  }
+}
+
+async function sayMap(ddb, table, sub, id, body, deps, admin) {
+  if (Array.isArray(body.order) && body.order.length) return agree(ddb, table, sub, id, body, deps, admin);
+  return say(ddb, table, sub, await readOwned(ddb, table, sub, id), body, deps);
+}
+
+// The lock comes first: two clicks must not order twice.
+async function agree(ddb, table, sub, id, body, deps, admin) {
+  readText(body.text);
+  await readOwned(ddb, table, sub, id);
+  if (!(await getItem(ddb, table, sub, KEY_SK))) fail(400, "Najpierw podaj swój klucz API.");
+  await lock(ddb, table, sub, id);
+  try {
+    const item = await readOwned(ddb, table, sub, id);
+    // Everything that could stop the message must stop it before anything is paid.
+    if ((item.entries || 0) >= MAX_ENTRIES) fail(400, "Ta rozmowa jest już za długa. Zacznij nową mapę.");
+    await orderModels(ddb, table, sub, item, body, deps, admin);
+    return await say(ddb, table, sub, item, body, deps, true);
+  } catch (error) {
+    await deleteItem(ddb, table, sub, LOCK_SK);
+    throw error;
+  }
+}
+
+async function say(ddb, table, sub, item, body, deps, locked) {
   const status = publicMap(item).status;
   if (status === "working") fail(409, "Agent jeszcze pracuje. Poczekaj, aż skończy.");
   if (body.retry) {
@@ -292,19 +348,31 @@ async function sayMap(ddb, table, sub, id, body, deps) {
     const text = readText(body.text);
     if ((item.entries || 0) >= MAX_ENTRIES) fail(400, "Ta rozmowa jest już za długa. Zacznij nową mapę.");
     delete item.writing;
+    delete item.dressing;
     // A message the agent has not read yet must not disappear.
     item.pending = item.pending ? (item.pending + "\n" + text).slice(0, MAX_TEXT) : text;
   }
-  return start(ddb, table, sub, item, deps);
+  return start(ddb, table, sub, item, deps, locked);
 }
 
-async function openMap(ddb, table, sub, id, deps) {
+async function openMap(ddb, table, sub, id, deps, admin) {
   const item = await readOwned(ddb, table, sub, id);
   const talk = item.saved ? await readJson(deps.s3, draftPrefix(sub, id) + "talk.json") : { log: [] };
   // The rest of the saved talk (messages to the model) stays on the server.
-  const log = talk.log.map((entry) => ({ who: entry.who, text: entry.text, version: entry.version, usd: entry.usd, seconds: entry.seconds, looks: entry.looks, models: entry.models }));
+  const log = talk.log.map((entry) => ({ who: entry.who, text: entry.text, version: entry.version, usd: entry.usd, seconds: entry.seconds, looks: entry.looks, models: entry.models, orders: entry.orders }));
   if (item.pending) log.push({ who: "player", text: item.pending, version: item.version });
-  return { map: publicMap(item, await getItem(ddb, table, sub, pubSk(id))), log };
+  const map = publicMap(item, await getItem(ddb, table, sub, pubSk(id)));
+  if (map.looks && map.looks.fresh) {
+    // For the button that agrees to the plan: what one model costs, and in whose credits.
+    map.looks.price = admin ? TRIPO_COST : (await readSettings(ddb, table)).price;
+    map.looks.tripo = admin;
+    map.orders = await Promise.all((item.orders || []).map(async (order) => {
+      const model = await getItem(ddb, table, sub, modelSk(order.id));
+      const { status, progress, error } = model ? publicModel(model) : { status: "error", progress: 0, error: "Tego modelu już nie ma." };
+      return { name: order.name, status, progress, error };
+    }));
+  }
+  return { map, log };
 }
 
 // A game with its own rules: the ground with roads and places, and who takes part.
@@ -520,9 +588,9 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, author, inje
   const match = path.match(/^\/api\/my-maps\/([^/]+)(?:\/(messages|preview|delete|test|publish|unpublish))?$/);
   if (match) {
     const id = decodeURIComponent(match[1]);
-    if (method === "GET" && !match[2]) return reply(200, await openMap(ddb, table, sub, id, deps));
+    if (method === "GET" && !match[2]) return reply(200, await openMap(ddb, table, sub, id, deps, groupsOf(claims).includes("admin")));
     if (method === "GET" && match[2] === "preview") return reply(200, await previewMap(ddb, table, sub, id, deps));
-    if (method === "POST" && match[2] === "messages") return reply(200, { map: await sayMap(ddb, table, sub, id, body, deps) });
+    if (method === "POST" && match[2] === "messages") return reply(200, { map: await sayMap(ddb, table, sub, id, body, deps, groupsOf(claims).includes("admin")) });
     if (method === "POST" && match[2] === "test") return reply(200, { map: await testMap(ddb, table, sub, id, author, deps) });
     if (method === "POST" && match[2] === "publish") return reply(200, { map: await publishMap(ddb, table, sub, id, author, deps) });
     if (method === "POST" && match[2] === "unpublish") return reply(200, { map: await unpublishMap(ddb, table, sub, id) });
@@ -532,4 +600,4 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, author, inje
 }
 
 module.exports = {
-  groupsOf, KEY_SK, LOCK_SK, MODELS, PACKS_URL, STEP_MS, agentDeps, deletePrefix, draftPrefix, getItem, handleMyMaps, howSk, mapSk, markPlayed, ownItems, owner, releaseMyMaps };
+  groupsOf, KEY_SK, LOCK_SK, MODELS, PACKS_URL, STEP_MS, agentDeps, deletePrefix, draftPrefix, getItem, handleMyMaps, lock, howSk, mapSk, markPlayed, ownItems, owner, releaseMyMaps };
