@@ -1,6 +1,6 @@
 # Plan: logowanie Google i Apple oraz polski ekran logowania
 
-26 grudnia 2026. Etap 1 jest napisany i czeka na publikację, reszta to plan. Właściciel zgodził się na wszystkie cztery decyzje. Dzisiejsze logowanie: `docs/logowanie.md`.
+26 grudnia 2026. Etap 1 działa od 2026-12-26, reszta to plan. Właściciel zgodził się na wszystkie cztery decyzje. Dzisiejsze logowanie: `docs/logowanie.md`.
 
 ## Cel
 

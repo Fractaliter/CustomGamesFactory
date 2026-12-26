@@ -122,6 +122,7 @@
           row.title = formatChatTime(line.at);
           const system = line.from === "Kanał" || line.from === "Gra";
           row.append(el("span", system ? "bnet-from is-system" : "bnet-from", line.from), document.createTextNode(line.text));
+          row.setAttribute("translate", "no");
           log.append(row);
         });
         side.append(log, el("p", "muted channel-note", "Pisać na kanale możesz w CGFClient."));
