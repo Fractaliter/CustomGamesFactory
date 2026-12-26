@@ -215,6 +215,7 @@ def zip_lambda():
         archive.write(API_DIR / "my-maps.js", "my-maps.js")
         archive.write(API_DIR / "models.js", "models.js")
         archive.write(API_DIR / "credits.js", "credits.js")
+        archive.write(API_DIR / "payments.js", "payments.js")
         archive.write(API_DIR / "ticket.js", "ticket.js")
         archive.write(API_DIR / "boards.js", "boards.js")
         archive.write(API_DIR / "how.js", "how.js")

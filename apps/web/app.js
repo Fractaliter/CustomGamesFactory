@@ -141,7 +141,7 @@
     sessionStorage.removeItem(STORE.state);
     const next = sessionStorage.getItem(STORE.afterAuth);
     sessionStorage.removeItem(STORE.afterAuth);
-    const allowed = next === "/admin" || next === "/editor" || (next && next.startsWith("/editor/")) || next === "/resources" || (next && next.startsWith("/resources/")) || next === "/my-maps" || (next && next.startsWith("/my-maps/"));
+    const allowed = /^\/(admin|editor|resources|my-maps|studio|credits|account)(\/|$)/.test(next || "");
     window.location.replace(allowed ? next : "/lobby");
   }
 
@@ -212,50 +212,34 @@
   function renderNav() {
     const user = currentUser();
     if (user) {
-      nav.innerHTML = "";
-      const email = document.createElement("span");
-      email.className = "muted";
-      email.textContent = user.email;
       const path = window.location.pathname.replace(/\/+$/, "") || "/";
-      const channel = document.createElement("a");
-      channel.href = "/lobby";
-      channel.className = path === "/lobby" || path.startsWith("/play/") ? "button primary" : "button";
-      channel.textContent = "Kanał";
-      const resources = document.createElement("a");
-      resources.href = "/resources";
-      resources.className = path === "/resources" || path.startsWith("/resources/") ? "button primary" : "button";
-      resources.textContent = "Zasoby";
-      const editor = document.createElement("a");
-      editor.href = "/editor";
-      editor.className = path === "/editor" || path.startsWith("/editor/") ? "button primary" : "button";
-      editor.textContent = "Edytor";
-      const client = document.createElement("button");
+      const inside = (...roots) => roots.some((root) => path === root || path.startsWith(root + "/"));
+      const tab = (href, text, here) => {
+        const link = el("a", here ? "nav-link is-here" : "nav-link", text);
+        link.href = href;
+        if (here) link.setAttribute("aria-current", "page");
+        return link;
+      };
+      const tabs = [
+        tab("/lobby", "Kanał", inside("/lobby", "/play")),
+        tab("/studio", "Studio", inside("/studio", "/editor", "/my-maps", "/credits")),
+        tab("/resources", "Zasoby", inside("/resources")),
+        tab("/download", "Pobierz", inside("/download")),
+      ];
+      // Only a shortcut. The server lets nobody else in and also asks for MFA.
+      if (user.groups.includes("admin")) tabs.push(tab("/admin", "Admin", inside("/admin")));
+      const account = tab("/account", user.email, inside("/account"));
+      account.className += " nav-account";
+      account.title = "Konto";
+      const client = el("button", "primary", "Uruchom CGFClient");
       client.type = "button";
-      client.textContent = "Uruchom CGFClient";
       client.addEventListener("click", () => {
         if (window.CGFClient) window.CGFClient.launch();
       });
-      const download = document.createElement("a");
-      download.href = "/download";
-      download.className = path === "/download" ? "button primary" : "button";
-      download.textContent = "Pobierz";
-      const account = document.createElement("a");
-      account.href = "/account";
-      account.className = path === "/account" ? "button primary" : "button";
-      account.textContent = "Konto";
-      const out = document.createElement("button");
+      const out = el("button", "", "Wyloguj");
       out.type = "button";
-      out.textContent = "Wyloguj";
       out.addEventListener("click", signOut);
-      nav.append(email, channel, resources, editor);
-      if (mapAgentOn(user)) {
-        const mine = document.createElement("a");
-        mine.href = "/my-maps";
-        mine.className = path === "/my-maps" || path.startsWith("/my-maps/") ? "button primary" : "button";
-        mine.textContent = "Moje mapy";
-        nav.append(mine);
-      }
-      nav.append(client, download, account, out);
+      nav.replaceChildren(...tabs, client, account, out);
       return;
     }
     nav.innerHTML = "";
@@ -413,6 +397,7 @@
       app.append(panel);
       return;
     }
+    const main = window.CGFStudio.shell(app, "account");
     const title = document.createElement("h1");
     title.textContent = "Konto";
     const email = document.createElement("p");
@@ -447,20 +432,24 @@
     save.className = "primary";
     save.textContent = "Zapisz nick";
     form.append(label, input, check, save, status);
-    const channel = document.createElement("a");
-    channel.href = "/lobby";
-    channel.className = "button primary";
-    channel.textContent = "Kanał";
-    const out = document.createElement("button");
-    out.type = "button";
-    out.textContent = "Wyloguj";
-    out.addEventListener("click", signOut);
     const remove = document.createElement("button");
     remove.type = "button";
+    remove.className = "danger";
     remove.textContent = "Usuń konto";
     remove.addEventListener("click", deleteAccount);
-    panel.append(title, email, nickLine, hint, form, channel, out, remove);
-    app.append(panel);
+    const stack = el("div", "side-stack");
+    const who = window.CGFStudio.block("Gracz");
+    who.append(email, nickLine, form, hint);
+    const end = window.CGFStudio.block("Usunięcie konta");
+    end.append(el("p", "muted", "Znikają mapy, modele, kredyty i nick. Zostają tylko zapisy wpłat potrzebne do rozliczeń."), remove);
+    stack.append(who, end);
+    main.append(title, stack);
+    if (mapAgentOn(user) && window.CGFMyMaps) {
+      api("/agent/key").then(({ key }) => {
+        end.before(window.CGFMyMaps.keyPanel(key, () => {}));
+        if (window.location.hash === "#klucz") document.getElementById("klucz").scrollIntoView();
+      }).catch(() => {});
+    }
 
     function showNickname(name) {
       nickLine.textContent = "Nick: " + name;
@@ -663,17 +652,9 @@
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
     document.body.classList.toggle("bnet-mode", path === "/lobby" || path.startsWith("/play/"));
     document.body.classList.toggle("resources-mode", path === "/resources" || path.startsWith("/resources/"));
-    document.body.classList.toggle("editor-mode", path === "/editor" || path.startsWith("/editor/"));
-    if (!(path === "/resources" || path.startsWith("/resources/"))) {
-      document.body.classList.remove("resources-mode");
-    }
-    if (!(path === "/editor" || path.startsWith("/editor/"))) {
-      document.body.classList.remove("editor-mode");
-    }
-    const myMaps = mapAgentOn(currentUser()) && (path === "/my-maps" || path.startsWith("/my-maps/"));
-    document.body.classList.toggle("my-maps-mode", Boolean(myMaps));
-    if (myMaps && window.CGFMyMaps) {
-      window.CGFMyMaps.render(app, currentUser(), path.slice("/my-maps/".length));
+    // The editor used to live here, and old links must keep working.
+    if (path === "/my-maps" || path.startsWith("/my-maps/")) {
+      window.location.replace("/editor" + path.slice("/my-maps".length));
       return;
     }
     if (path === "/callback") {
@@ -683,6 +664,10 @@
     }
     if (path === "/boards" || path.startsWith("/boards/")) {
       window.CGFBoards.render(app, path.slice("/boards/".length));
+      return;
+    }
+    if (path === "/studio" || path.startsWith("/studio/") || path === "/credits") {
+      window.CGFStudio.render(app, currentUser(), path === "/credits" ? "credits" : path.slice("/studio/".length));
       return;
     }
     if (path === "/account") {
@@ -730,8 +715,6 @@
   }
 
   function renderEditor(pathId) {
-    document.body.classList.add("editor-mode");
-    document.body.classList.remove("bnet-mode", "admin-mode", "resources-mode");
     if (!window.CGFEditor) {
       renderError("Edytor map nie wstał.");
       return;
@@ -749,7 +732,7 @@
     window.CGFAdmin.render(app);
   }
 
-  window.CGFApp = { api, currentUser, startAuth };
+  window.CGFApp = { api, currentUser, mapAgentOn, startAuth };
 
   route();
 })();

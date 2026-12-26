@@ -1,10 +1,12 @@
 // The site with player maps on this computer: real API code, real agent and simulation, pretend AWS and login.
 //   node tools/local-agent/server.js            your own Claude API key, real cost
 //   node tools/local-agent/server.js --pretend  a scripted model, any key like sk-ant-test-test-test-test-test
+// Stripe: with --pretend its page is pretend too and any key like sk_test_testtesttest works. Otherwise use a test key and `stripe listen`.
 //   node tools/local-agent/server.js --models   only 3D models in /admin and /resources, without .NET and CGFClient
 // Models: with --pretend Tripo is pretend too. Without it the key from /admin#keys is real, lives in memory, and Tripo takes credits.
 // Needs apps/api/node_modules, the .NET SDK 9 and the CGFClient repo (CGF_CLIENT or a sibling folder).
 const { execFileSync } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const os = require("os");
@@ -28,7 +30,9 @@ const { adminHow, askHow, readDrafts, saveHow } = require("../../apps/api/how");
 const { handleJob, runHow, runSim } = require("../../apps/agent/worker");
 const { handleAdminModels, handleMyModels, handleShelf } = require("../../apps/api/models");
 const { saveSentry, sentryStatus } = require("../../apps/api/errors");
-const { handleAdminCredits } = require("../../apps/api/admin");
+const { handleAdminCredits, moneyOf, todoOf } = require("../../apps/api/admin");
+const { checkStripeKey, handleWebhook, readPayments, readWallet, savePaySettings, startCheckout } = require("../../apps/api/payments");
+const { readSettings } = require("../../apps/api/credits");
 const { handleJob: handleModelJob } = require("../../apps/models/worker");
 
 function findClient() {
@@ -52,7 +56,7 @@ function load() {
 
 function save(items, objects) {
   fs.mkdirSync(SAVE, { recursive: true });
-  const kept = [...items.values()].filter((item) => /^(MYMAP#|HOW#|MODEL|CREDIT)/.test(item.sk) || item.how);
+  const kept = [...items.values()].filter((item) => /^(MYMAP#|HOW#|MODEL|CREDIT)/.test(item.sk) || /^PAY/.test(item.pk) || item.how);
   fs.writeFileSync(path.join(SAVE, "table.json"), JSON.stringify(kept));
   fs.writeFileSync(path.join(SAVE, "files.json"), JSON.stringify(Object.fromEntries([...objects].map(([key, value]) => [key, value.toString("base64")]))));
 }
@@ -217,6 +221,10 @@ async function main() {
   }
 
   let tripoKey = "";
+  const localUsers = ["alicja", "bartek"].map((name) => ({ username: name, email: name + "@localhost", status: "CONFIRMED", enabled: true, mfa: name === "alicja", groups: name === "alicja" ? ["admin"] : [] }));
+  const localKeys = async () => ({
+    tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false }, stripe: { set: Boolean(stripeKeys.secret) }, "stripe-webhook": { set: Boolean(stripeKeys.webhook) }, sentry: await sentryStatus(deps.ddb, "local"),
+  });
   const modelDeps = {
     ddb: deps.ddb, table: "local", bucket: "local", s3: deps.s3, log: deps.log,
     key: async () => tripoKey,
@@ -232,6 +240,29 @@ async function main() {
     modelDeps.allowHttp = true;
   }
 
+  const stripeKeys = { secret: "", webhook: "" };
+  const payDeps = { keys: async () => stripeKeys, url: "https://api.stripe.com/v1/checkout/sessions", fetch: (...args) => fetch(...args), site: "http://localhost:" + PORT };
+  if (PRETEND) {
+    payDeps.pretend = true;
+    payDeps.fetch = async (_url, options) => ({ ok: true, json: async () => ({ url: "/pretend-stripe?" + options.body }) });
+  }
+
+  // The page of Stripe: "Zapłać" sends the signed message and goes back, as Stripe does.
+  async function pretendStripe(url, response) {
+    const form = url.searchParams;
+    if (!form.has("pay")) {
+      response.writeHead(200, { "content-type": TYPES[".html"] });
+      return response.end("<!doctype html><title>Udawany Stripe</title><h1>Udawany Stripe</h1><p>" + (Number(form.get("line_items[0][price_data][unit_amount]")) / 100) + " zł</p><p><a href=\"" + (url.pathname + url.search + "&pay=1").replace(/&/g, "&amp;") + "\">Zapłać</a></p>");
+    }
+    const order = form.get("metadata[order]");
+    const raw = JSON.stringify({ type: "checkout.session.completed", livemode: false, data: { object: { metadata: { order }, payment_status: "paid", amount_total: Number(form.get("line_items[0][price_data][unit_amount]")), currency: "pln", payment_intent: "pi_" + order } } });
+    const time = Math.floor(Date.now() / 1000);
+    const mark = crypto.createHmac("sha256", stripeKeys.webhook).update(time + "." + raw).digest("hex");
+    setTimeout(() => handleWebhook({ body: raw, headers: { "stripe-signature": "t=" + time + ",v1=" + mark } }, deps.ddb, "local", payDeps).then(() => save(items, objects), (error) => console.error("stripe: " + error.message)), 1500);
+    response.writeHead(302, { location: "/credits?order=" + order });
+    return response.end();
+  }
+
   // Here alicja is the admin. In AWS requireAdmin asks Cognito for the group and MFA.
   async function modelsApi(request, url) {
     const claims = claimsOf(request);
@@ -241,8 +272,23 @@ async function main() {
     if (url.pathname.startsWith("/api/my-models")) {
       return handleMyModels(request.method, url.pathname, deps.ddb, "local", claims && { ...claims, "cognito:groups": claims.sub === "alicja" ? "[admin]" : "" }, body, modelDeps);
     }
+    if (url.pathname.startsWith("/api/credits")) {
+      if (!claims) throw Object.assign(new Error("Wymagane logowanie."), { status: 401 });
+      const admin = claims.sub === "alicja";
+      return request.method === "POST" ? startCheckout(deps.ddb, "local", claims.sub, admin, body, payDeps) : readWallet(deps.ddb, "local", claims.sub, admin, url.searchParams.get("order"), payDeps);
+    }
     if (!claims || claims.sub !== "alicja") throw Object.assign(new Error("Ta strona jest tylko dla administratora."), { status: 401 });
-    if (url.pathname === "/api/admin/users") return { users: ["alicja", "bartek"].map((name) => ({ username: name, email: name + "@localhost", groups: [] })) };
+    if (url.pathname === "/api/admin/users") return { users: localUsers };
+    if (url.pathname === "/api/admin/rooms") return { rooms: [] };
+    if (url.pathname === "/api/admin/audit") return { audit: [] };
+    if (url.pathname === "/api/admin/payments") {
+      if (request.method === "POST") await savePaySettings(deps.ddb, "local", body, payDeps);
+      return readPayments(deps.ddb, "local", payDeps);
+    }
+    if (url.pathname === "/api/admin/overview") {
+      const [maps, pay, models, keys] = await Promise.all([adminMaps(claims.sub), readPayments(deps.ddb, "local", payDeps), readSettings(deps.ddb, "local"), localKeys()]);
+      return { overview: { users: localUsers.length, maps: maps.length, listedMaps: maps.length, rooms: 0, keys, money: moneyOf(pay), models: models.access, todo: todoOf({ users: localUsers, maps, keys, pay, models: models }), recent: [] } };
+    }
     if (url.pathname.startsWith("/api/admin/maps")) {
       const how = url.pathname.match(/^\/api\/admin\/maps\/([^/]+)\/how$/);
       if (how && request.method === "POST") {
@@ -258,7 +304,11 @@ async function main() {
     if (url.pathname === "/api/admin/keys") {
       if (request.method === "POST" && body.name === "tripo") tripoKey = String(body.value || "").trim();
       if (request.method === "POST" && body.name === "sentry") await saveSentry(deps.ddb, "local", body.value);
-      return { keys: { tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false }, sentry: await sentryStatus(deps.ddb, "local") } };
+      if (request.method === "POST" && /^stripe/.test(body.name)) {
+        checkStripeKey(body.name, String(body.value || "").trim());
+        stripeKeys[body.name === "stripe" ? "secret" : "webhook"] = String(body.value).trim();
+      }
+      return { keys: await localKeys() };
     }
     return handleAdminModels(request.method, url.pathname, deps.ddb, "local", claims.sub, body, async () => {}, modelDeps);
   }
@@ -275,6 +325,7 @@ async function main() {
         }) + ";");
       }
       if (url.pathname === "/oauth2/authorize" || url.pathname === "/signup") return login(url, response);
+      if (PRETEND && url.pathname === "/pretend-stripe") return await pretendStripe(url, response);
       if (url.pathname === "/logout") {
         response.writeHead(302, { location: "/" });
         return response.end();
@@ -290,7 +341,7 @@ async function main() {
         response.writeHead(bytes ? 200 : 404);
         return response.end(bytes);
       }
-      if (/^\/api\/(models$|my-models|admin\/(models|maps|keys|credits|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
+      if (/^\/api\/(models$|my-models|credits|admin\/(models|maps|keys|credits|payments|overview|rooms|audit|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
       if (url.pathname === "/api/resources") return json(response, 200, { resources: [] });
       if (url.pathname === "/api/maps") return json(response, 200, { maps: url.search ? [] : [...items.values()].filter((item) => item.pk.startsWith("MAP#") && item.official) });
       if (url.pathname.startsWith("/api/maps/")) {
@@ -315,7 +366,7 @@ async function main() {
       return json(response, error.status || 500, { error: error.status ? error.message : "Błąd serwera." });
     }
   });
-  site.listen(PORT, "127.0.0.1", () => console.log("Gotowe: http://localhost:" + PORT + (ONLY_MODELS ? "/admin#models" : "/my-maps") + (PRETEND ? " (udawany model)" : " (prawdziwy model, płaci twój klucz)")));
+  site.listen(PORT, "127.0.0.1", () => console.log("Gotowe: http://localhost:" + PORT + (ONLY_MODELS ? "/admin#models" : "/studio") + (PRETEND ? " (udawany model)" : " (prawdziwy model, płaci twój klucz)")));
 }
 
 main().catch((error) => {

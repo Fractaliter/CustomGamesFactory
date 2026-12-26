@@ -115,6 +115,11 @@ function createDom(options) {
         this.append(child);
         return child;
       },
+      replaceWith(...nodes) {
+        const parent = this.parentNode;
+        nodes.forEach((child) => { child.parentNode = parent; });
+        parent.childNodes.splice(parent.childNodes.indexOf(this), 1, ...nodes);
+      },
       replaceChildren(...nodes) {
         this.childNodes = [];
         this.append(...nodes);
@@ -241,11 +246,15 @@ function createDom(options) {
 }
 
 function loadScript(env, file) {
-  if (file === "editor.js") loadScript(env, "map-list.js");
+  if (file === "editor.js") ["map-list.js", "studio.js"].forEach((name) => loadScript(env, name));
   const source = fs.readFileSync(path.join(rootDir, file), "utf8");
   vm.runInContext(source, env.context, { filename: file });
   if (env.context.CGFEditor) env.windowObj.CGFEditor = env.context.CGFEditor;
   if (env.context.CGFApp) env.windowObj.CGFApp = env.context.CGFApp;
+}
+
+function signedToken(groups) {
+  return { id_token: fakeJwt({ email: "a@example.com", sub: "a", "cognito:groups": groups, exp: Math.floor(Date.now() / 1000) + 3600 }), access_token: "access" };
 }
 
 function signedInUser() {
@@ -268,7 +277,6 @@ describe("map editor login gate", () => {
     assert.equal(env.app.querySelectorAll("select").length, 0);
     assert.equal(text.includes("Złóż paczkę"), false);
     assert.equal(text.includes("Pobierz paczkę"), false);
-    assert.equal(text.includes("Wkrótce"), false);
     assert.equal(env.fetches.length, 0);
   });
 
@@ -278,8 +286,7 @@ describe("map editor login gate", () => {
     await env.windowObj.CGFEditor.render(env.app, signedInUser());
     const text = env.app.textContent;
     assert.match(text, /Edytor map/);
-    assert.match(text, /Wkrótce/);
-    assert.match(text, /Edycja map pojawi się później/);
+    assert.match(text, /jeszcze w testach/);
     assert.equal(env.app.querySelectorAll(".editor-map-card").length, 3);
     assert.match(text, /Dwa obozy/);
     assert.match(text, /Tower Defense/);
@@ -298,19 +305,19 @@ describe("map editor login gate", () => {
     await env.windowObj.CGFEditor.render(env.app, signedInUser(), "maps/two-camps");
     const text = env.app.textContent;
     assert.match(text, /Dwa obozy/);
-    assert.match(text, /Wkrótce/);
-    assert.match(text, /Wróć do listy map/);
+    assert.match(text, /Wróć do edytora/);
+    assert.equal(text.includes("Zrób własną wersję"), false);
     assert.equal(env.app.querySelectorAll(".editor-map-hero").length, 1);
     assert.equal(env.app.querySelectorAll("select").length, 0);
     assert.equal(text.includes("Złóż paczkę"), false);
     assert.equal(env.fetches.some((url) => url.includes("/api/maps/two-camps")), true);
   });
 
-  it("hides the Edytor tab until login and keeps it after login", async () => {
+  it("hides the Studio tab until login and keeps it after login", async () => {
     const signedOut = createDom({ pathname: "/" });
     loadScript(signedOut, "editor.js");
     loadScript(signedOut, "app.js");
-    assert.equal(signedOut.nav.textContent.includes("Edytor"), false);
+    assert.equal(signedOut.nav.textContent.includes("Studio"), false);
     assert.match(signedOut.nav.textContent, /Zaloguj/);
 
     const signedIn = createDom({
@@ -326,25 +333,50 @@ describe("map editor login gate", () => {
     });
     loadScript(signedIn, "editor.js");
     loadScript(signedIn, "app.js");
-    assert.match(signedIn.nav.textContent, /Edytor/);
+    assert.match(signedIn.nav.textContent, /Studio/);
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(signedIn.app.querySelectorAll(".editor-map-card").length, 3);
-    assert.match(signedIn.app.textContent, /Wkrótce/);
     assert.equal(signedIn.app.textContent.includes("Złóż paczkę"), false);
   });
 
-  it("shows Moje mapy only where the map agent runs", () => {
+  it("opens the agent in the editor only where the map agent runs", () => {
     for (const [mapAgent, groups, visible] of [[false, ["admin"], false], [true, undefined, true], ["admin", undefined, false], ["admin", ["admin"], true]]) {
-      const env = createDom({
-        pathname: "/my-maps",
-        tokens: { id_token: fakeJwt({ email: "a@example.com", sub: "a", "cognito:groups": groups, exp: Math.floor(Date.now() / 1000) + 3600 }), access_token: "access" },
-      });
-      env.windowObj.CGF_AUTH.mapAgent = mapAgent;
-      let shown = 0;
-      env.windowObj.CGFMyMaps = { render() { shown += 1; } };
+      for (const [pathname, wanted] of [["/editor", ""], ["/editor/m-1", "m-1"]]) {
+        const env = createDom({ pathname, tokens: signedToken(groups) });
+        env.windowObj.CGF_AUTH.mapAgent = mapAgent;
+        const shown = [];
+        env.windowObj.CGFMyMaps = { starts: [{ id: "rts" }], render(_root, _user, id) { shown.push(id); } };
+        loadScript(env, "editor.js");
+        loadScript(env, "app.js");
+        assert.deepEqual(shown, visible ? [wanted] : []);
+      }
+    }
+  });
+
+  it("offers an own version of an official map to an account with the agent", async () => {
+    const env = createDom({ pathname: "/editor/maps/rts", tokens: signedToken(["admin"]) });
+    env.windowObj.CGF_AUTH.mapAgent = "admin";
+    env.windowObj.CGFMyMaps = { starts: [{ id: "rts" }], render() {} };
+    loadScript(env, "editor.js");
+    loadScript(env, "app.js");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const own = env.app.querySelectorAll("a").find((link) => link.textContent === "Zrób własną wersję");
+    assert.equal(own.href, "/editor?start=rts");
+  });
+
+  it("sends old links of my maps to the editor", () => {
+    const env = createDom({ pathname: "/my-maps/m-1", tokens: signedToken() });
+    let target = "";
+    env.windowObj.location.replace = (url) => { target = url; };
+    loadScript(env, "app.js");
+    assert.equal(target, "/editor/m-1");
+  });
+
+  it("shows the Admin tab only to the admin group", () => {
+    for (const [groups, visible] of [[undefined, false], [["author"], false], [["admin"], true]]) {
+      const env = createDom({ pathname: "/lobby", tokens: signedToken(groups) });
       loadScript(env, "app.js");
-      assert.equal(env.nav.textContent.includes("Moje mapy"), visible);
-      assert.equal(shown, visible ? 1 : 0);
+      assert.equal(env.nav.querySelectorAll("a").some((link) => link.href === "/admin"), visible);
     }
   });
 
@@ -352,7 +384,7 @@ describe("map editor login gate", () => {
     const env = createDom({ pathname: "/editor" });
     loadScript(env, "editor.js");
     loadScript(env, "app.js");
-    assert.equal(env.nav.textContent.includes("Edytor"), false);
+    assert.equal(env.nav.textContent.includes("Studio"), false);
     assert.match(env.app.textContent, /Edytor map jest dostępny po zalogowaniu/);
     assert.equal(env.app.querySelectorAll(".editor-map-card").length, 0);
     assert.equal(env.app.textContent.includes("Złóż paczkę"), false);
@@ -374,7 +406,6 @@ describe("map editor login gate", () => {
     loadScript(env, "app.js");
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.match(env.app.textContent, /Dwa obozy/);
-    assert.match(env.app.textContent, /Wkrótce/);
     assert.equal(env.app.querySelectorAll(".editor-map-hero").length, 1);
     assert.equal(env.app.textContent.includes("Złóż paczkę"), false);
   });

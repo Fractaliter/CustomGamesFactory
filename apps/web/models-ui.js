@@ -1,6 +1,6 @@
 // Making 3D models from a description. The same screen for the admin (/admin#models) and for players (/resources).
 (function () {
-  const KINDS = { admin: "Od administratora", model: "Model", refund: "Zwrot za model" };
+  const KINDS = { admin: "Od administratora", model: "Model", refund: "Zwrot za model", payment: "Doładowanie", payback: "Zwrot wpłaty" };
 
   function el(tag, className, text) {
     const node = document.createElement(tag);

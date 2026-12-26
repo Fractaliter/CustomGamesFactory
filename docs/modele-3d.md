@@ -67,7 +67,7 @@ Gotowe w kodzie: historia, saldo, kredyty dodawane przez administratora (`/admin
 
 API: `GET`, `POST /api/admin/credits` (ustawienia), `GET`, `POST /api/admin/credits/{username}`, `GET`, `POST /api/my-models`, `GET /api/my-models/{id}`, `POST /api/my-models/{id}/retry|delete`.
 
-Następne: płatności w trybie testowym → płatności na żywo. Właściciel ma już Stripe dla zrobpostep.pl. CGF dostaje osobne konto Stripe pod tym samym loginem: osobna nazwa na wyciągu, osobne klucze i webhooki, więc zdarzenia jednego projektu nie trafiają do drugiego. Przy prawdziwych płatnościach usunięcie konta gracza musi zostawiać dane potrzebne do księgowości.
+Płatności są w kodzie i czekają na klucze: `docs/platnosci-stripe.md`. Właściciel ma już Stripe dla zrobpostep.pl. CGF dostaje osobne konto Stripe pod tym samym loginem: osobna nazwa na wyciągu, osobne klucze i webhooki, więc zdarzenia jednego projektu nie trafiają do drugiego. Przy prawdziwych płatnościach usunięcie konta gracza musi zostawiać dane potrzebne do księgowości.
 
 ### Do rozstrzygnięcia przed sprzedażą
 

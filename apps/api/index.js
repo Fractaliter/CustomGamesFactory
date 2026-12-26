@@ -13,7 +13,8 @@ const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextT
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
-const { handleMyMaps, markPlayed } = require("./my-maps");
+const { groupsOf, handleMyMaps, markPlayed } = require("./my-maps");
+const { handleWebhook, readWallet, startCheckout } = require("./payments");
 const { handleMyModels, handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
 const { handleReport, report } = require("./errors");
@@ -41,6 +42,9 @@ exports.handler = async (event) => {
     const method = event.requestContext?.http?.method || "GET";
     const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
     if (method === "OPTIONS") return reply(204, {});
+
+    // Stripe signs the exact bytes, so this goes before anything reads the body.
+    if (method === "POST" && path === "/api/stripe/webhook") return reply(200, await handleWebhook(event, ddb, TABLE));
 
     const claims = event.requestContext?.authorizer?.jwt?.claims || null;
     const body = parseBody(event);
@@ -78,6 +82,11 @@ exports.handler = async (event) => {
     }
 
     if (!claims || !claims.sub) return reply(401, { error: "Wymagane logowanie." });
+    if (path === "/api/credits" || path === "/api/credits/checkout") {
+      const admin = groupsOf(claims).includes("admin");
+      if (method === "GET" && path === "/api/credits") return reply(200, await readWallet(ddb, TABLE, claims.sub, admin, String(event.queryStringParameters?.order || "").slice(0, 60)));
+      if (method === "POST" && path === "/api/credits/checkout") return reply(200, await startCheckout(ddb, TABLE, claims.sub, admin, body));
+    }
     const user = await identity(claims);
 
     if (method === "POST" && path === "/api/maps") fail(400, "Gracz jeszcze nie wgrywa map. Na półce są dwie oficjalne.");

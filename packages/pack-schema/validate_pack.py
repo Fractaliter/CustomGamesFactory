@@ -74,7 +74,9 @@ SCRIPT_FILE = "script.luau"
 MATCH_MODES = ("two-camps", "tower-defense", "rts")
 MATCH_SCRIPT_API = 1
 SCRIPT_BYTES = 256 * 1024
-SCRIPT_API = 5
+SCRIPT_API = 6
+ITEM_NUMBERS = ("hp", "mana", "damage", "power", "armor", "speed", "lifesteal", "hpRegen", "manaRegen", "haste")
+ITEM_LIMITS = {"lifesteal": 100, "haste": 40}
 # The client paints the ground of these by itself, so such a map brings no pictures of it.
 SCRIPT_THEMES = ("las", "popiol", "snieg", "pustynia")
 SCRIPT_HEROES = ("aurelion", "noctis", "seraphine", "ignar")
@@ -734,9 +736,32 @@ def _check_moba(mode, game_map, logic, catalog, paths, file_map, errors):
             errors.append("logic.items: złe id")
         _check_number(item.get("cost"), 1, 100000, f"{item.get('id')}.cost", errors, integer=True)
         picture(item.get("texture"), str(item.get("id")))
+    _check_recipes(items, logic, script, errors)
     preview = file_map.get("preview.png")
     if preview is None or png_size(preview) is None:
         errors.append("preview.png musi być PNG")
+
+
+def _check_recipes(items, logic, script, errors):
+    """What the items give, and the parts they are made of. A part stands earlier in the list, so there are no circles."""
+    costs = {}
+    newer = False
+    for item in items:
+        name = str(item.get("id"))
+        for field in ITEM_NUMBERS:
+            if field in item:
+                _check_number(item[field], 0, ITEM_LIMITS.get(field, 100000), f"{name}.{field}", errors, integer=True)
+        parts = item.get("parts", [])
+        newer = newer or bool(parts) or bool(item.get("haste")) or bool(item.get("manaRegen"))
+        if name in costs:
+            errors.append(f"{name}: id przedmiotu się powtarza")
+        if not isinstance(parts, list) or len(parts) > 4 or not all(isinstance(part, str) and part in costs for part in parts):
+            errors.append(f"{name}.parts: najwyżej 4 id wcześniejszych przedmiotów")
+        elif _is_int(item.get("cost")) and sum(costs[part] for part in parts) > item["cost"]:
+            errors.append(f"{name}.cost: części kosztują więcej niż przedmiot")
+        costs[name] = item["cost"] if _is_int(item.get("cost")) else 0
+    if newer and not (script and _is_int(logic.get("scriptApi")) and logic["scriptApi"] >= 6):
+        errors.append("logic.scriptApi: przedmioty z części wymagają wersji 6")
 
 
 def _check_schema2(folder, manifest, game_map, logic, catalog, paths, files, errors):

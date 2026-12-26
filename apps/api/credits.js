@@ -18,13 +18,14 @@ function fail(status, message) {
 
 // One transaction: the balance, the entry in the history, and whatever the credits are for (`also`).
 // `ref` names the reason, for example one order of one model, and can be used only once.
+// `debt` lets the balance go below zero, for money that has already been given back.
 // Returns "" or what stopped it: "used", "poor", "also".
 async function move(ddb, table, sub, change, also, tries = 4) {
-  const { amount, ref, kind, note, actor } = change;
+  const { amount, ref, kind, note, actor, debt } = change;
   const at = Date.now();
   const id = String(at).padStart(16, "0") + "#" + crypto.randomBytes(4).toString("hex");
   const pk = owner(sub);
-  const spend = amount < 0;
+  const spend = amount < 0 && !debt;
   try {
     await ddb.send(new TransactWriteCommand({
       TransactItems: [
@@ -101,7 +102,7 @@ async function grant(ddb, table, sub, body, actor) {
   return readCredits(ddb, table, sub);
 }
 
-// The end of an account. With real payments their records will have to stay for the books.
+// The end of an account. Records of payments (PAYMENT#, payments.js) stay for the books.
 async function releaseCredits(ddb, table, sub) {
   let from;
   do {
