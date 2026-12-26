@@ -31,9 +31,9 @@
     "pageBackground": { "image": { "enabled": true }, "darkMode": { "color": "070605ff" } },
     "pageText": { "darkMode": { "bodyColor": "e8dcc4ff", "descriptionColor": "b7aea3ff", "headingColor": "e8dcc4ff" } },
     "primaryButton": { "darkMode": {
-      "defaults": { "backgroundColor": "b8481aff", "textColor": "ffffffff" },
-      "hover": { "backgroundColor": "9a3a12ff", "textColor": "ffffffff" },
-      "active": { "backgroundColor": "7a2c0cff", "textColor": "ffffffff" } } },
+      "defaults": { "backgroundColor": "f07830ff", "textColor": "070605ff" },
+      "hover": { "backgroundColor": "ffb070ff", "textColor": "070605ff" },
+      "active": { "backgroundColor": "d45a1aff", "textColor": "070605ff" } } },
     "secondaryButton": { "darkMode": {
       "defaults": { "backgroundColor": "15120fff", "borderColor": "8d97a1ff", "textColor": "e8dcc4ff" },
       "hover": { "backgroundColor": "2a2f34ff", "borderColor": "7ec8ffff", "textColor": "e8dcc4ff" },
