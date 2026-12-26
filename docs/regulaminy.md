@@ -7,4 +7,4 @@ Treść jest w `apps/web/legal.js`, strony to `/regulamin` i `/prywatnosc`. Link
 - Zakup bez zgody jest odrzucany przez API, a zamówienie zapamiętuje wersję regulaminu.
 - Dzienniki API strony mają 30 dni, ustawia to `provision-terms.py`. Dzienniki agenta i modeli mają tyle samo z własnych skryptów.
 
-Do uzupełnienia: adres prowadzenia działalności, sprawdzenie przez prawnika przed sprzedażą, funkcja odstąpienia od umowy na stronie, gdy polska ustawa ją wprowadzi.
+Do zrobienia: sprawdzenie przez prawnika przed sprzedażą, funkcja odstąpienia od umowy na stronie, gdy polska ustawa ją wprowadzi.

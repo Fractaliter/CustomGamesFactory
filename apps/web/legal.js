@@ -3,7 +3,7 @@
 (function () {
   const MAIL = "obsluga@zrobpostep.pl";
   const VERSION = "Wersja 1.0, obowiązuje od 26 grudnia 2026 r.";
-  const OWNER = "Krzysztof Wawrzkiewicz, NIP 6511735289";
+  const OWNER = "Krzysztof Wawrzkiewicz, ul. Raciborskiego 21, 44-240 Żory, NIP 6511735289";
 
   // A section is a title and its parts. A text is a paragraph, a list of texts is a list.
   const TERMS = {
