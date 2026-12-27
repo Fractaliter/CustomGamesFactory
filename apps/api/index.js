@@ -9,7 +9,7 @@ const {
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, isPlayerMapId, isTestMapId, mapIsOffered, mapIsPlayable, lobbyMapIsOffered } = require("./maps");
-const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom, setPlace, tableSeats } = require("./lobby-rules");
+const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom, setPlace, setAllPlaces, tableSeats } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
@@ -497,8 +497,8 @@ async function choosePlace(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.hostSub !== user.sub) fail(403, "Miejsca ustawia tylko gospodarz.");
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
-    if (!Number.isInteger(place) || place < 0 || place >= lobby.slots) fail(400, "Nie ma takiego miejsca.");
-    lobby.nobody = setPlace(lobby.nobody, place, empty);
+    if (body.all !== true && (!Number.isInteger(place) || place < 0 || place >= lobby.slots)) fail(400, "Nie ma takiego miejsca.");
+    lobby.nobody = body.all === true ? setAllPlaces(lobby.slots, empty) : setPlace(lobby.nobody, place, empty);
     lobby.expiresAt = freshExpiry();
     return lobby;
   }), user);

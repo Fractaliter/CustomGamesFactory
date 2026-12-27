@@ -58,6 +58,11 @@ function setPlace(nobody, place, empty) {
   return empty ? [...rest, place].sort((a, b) => a - b) : rest;
 }
 
+// All places at once. The taken ones count too, so a place stays without a computer when its player leaves.
+function setAllPlaces(slots, empty) {
+  return empty ? Array.from({ length: slots }, (_, place) => place) : [];
+}
+
 // A table has only as many seats as there are people and computers. The game still needs its least number of players.
 function tableSeats(lobby) {
   const people = lobby.players.length;
@@ -85,6 +90,7 @@ module.exports = {
   nextTeam,
   teamHasRoom,
   setPlace,
+  setAllPlaces,
   tableSeats,
   raceAllowed,
 };

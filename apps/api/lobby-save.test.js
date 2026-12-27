@@ -162,6 +162,11 @@ test("the host says which free places stay empty, and people may still take them
   assert.deepEqual((await set("a", 2, true)).lobby.nobody, [2, 3]);
   await set("a", 2, true);
   assert.deepEqual((await set("a", 2, false)).lobby.nobody, [3]);
+  const all = (sub, nobody) => call(sub, "POST", room.path + "/place", { all: true, nobody });
+  assert.equal((await all("b", true)).error, "Miejsca ustawia tylko gospodarz.");
+  assert.deepEqual((await all("a", true)).lobby.nobody, [0, 1, 2, 3]);
+  assert.deepEqual((await all("a", false)).lobby.nobody, []);
+  await set("a", 3, true);
   assert.equal((await call("c", "POST", room.path + "/join")).status, 200);
   assert.equal((await call("d", "POST", room.path + "/join")).status, 200);
   room.row().status = "counting";
