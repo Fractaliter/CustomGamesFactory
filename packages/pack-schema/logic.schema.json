@@ -236,7 +236,7 @@
         "verbs": {
           "type": "array",
           "minItems": 11,
-          "maxItems": 11,
+          "maxItems": 12,
           "uniqueItems": true,
           "items": {
             "enum": [
@@ -250,7 +250,8 @@
               "auto-fight",
               "bounty",
               "leak",
-              "lives"
+              "lives",
+              "upgrade"
             ]
           }
         },

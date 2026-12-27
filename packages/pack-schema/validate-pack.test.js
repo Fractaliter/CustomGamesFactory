@@ -118,6 +118,44 @@ describe("schema 2 pack validator", () => {
     }
   });
 
+  it("checks the upgrades of towers", async () => {
+    const tree = { straznica: ["lucznicza"], lucznicza: ["magiczna", "lodowa"] };
+    const cases = [
+      [tree, true, null, ""],
+      [tree, false, null, "wymagają czasownika upgrade"],
+      [{}, true, null, "nieznany czasownik upgrade"],
+      [{ straznica: ["nie-ma"] }, true, null, "nieznane id nie-ma"],
+      [{ straznica: ["portal"] }, true, null, "tylko wieżę w wieżę"],
+      [{ straznica: ["magiczna"], lucznicza: ["magiczna"] }, true, null, "więcej niż jedną wieżę"],
+      [{ straznica: ["lucznicza"], lucznicza: ["straznica"] }, true, null, "za dużo stopni"],
+      [tree, true, (kind) => { if (kind.id === "lodowa") kind.size = 1; }, "musi mieć rozmiar wieży"],
+      [tree, true, (kind) => { if (kind.id === "lodowa") kind.cost = 0; }, "musi kosztować"],
+      [{ straznica: ["lucznicza", "magiczna", "lodowa", "ogniowa"] }, true, null, "złe upgrades"],
+    ];
+    for (const [upgrades, verb, change, problem] of cases) {
+      const folder = oldPack("tower-defense");
+      try {
+        const edit = (name, work) => {
+          const file = path.join(folder, name);
+          const value = JSON.parse(fs.readFileSync(file, "utf8"));
+          work(value);
+          fs.writeFileSync(file, JSON.stringify(value));
+        };
+        edit("catalog.json", (catalog) => catalog.buildings.forEach((kind) => {
+          if (upgrades[kind.id]) kind.upgrades = upgrades[kind.id];
+          if (change) change(kind);
+        }));
+        if (verb) edit("logic.json", (logic) => logic.verbs.push("upgrade"));
+        await reseal(folder);
+        const result = await validator.validatePack(validator.readFolder(folder));
+        assert.equal(result.ok, problem === "", problem + ": " + result.errors.join("; "));
+        assert.ok(result.errors.join("; ").includes(problem), problem + ": " + result.errors.join("; "));
+      } finally {
+        fs.rmSync(folder, { recursive: true, force: true });
+      }
+    }
+  });
+
   it("accepts the official rts pack", async () => {
     const folder = copyPack(rts);
     try {

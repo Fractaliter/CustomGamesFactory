@@ -17,7 +17,8 @@ const PACK = {
     starts: [{ x: 1, y: 1 }], waveSpawns: [{ x: 3, y: 2 }], paths: [{ tiles: [{ x: 3, y: 2 }, { x: 1, y: 1 }] }],
   },
   "catalog.json": {
-    displayName: "Bagno", buildings: [{ id: "portal", role: "portal" }, { id: "jadowa", role: "tower", label: "Jad", cost: 5 }],
+    displayName: "Bagno", buildings: [{ id: "portal", role: "portal" }, { id: "jadowa-2a", role: "tower", label: "Mocny jad", cost: 9 }, { id: "zwykla", role: "tower", label: "Zwykła", cost: 4 },
+      { id: "jadowa", role: "tower", label: "Jad", cost: 5, upgrades: ["jadowa-2a"] }],
     units: [{ id: "peasant", role: "worker" }, { id: "biegacz", role: "wave", label: "Pająk", hp: 9 }],
   },
   "logic.json": { lives: { start: 20 }, economy: { startingGold: 100 }, waves: { list: [{ hpScale: 1, units: [] }] } },
@@ -151,7 +152,8 @@ describe("player maps", () => {
     assert.equal(ready.raw.includes("secret prompt"), false);
     const preview = await call("alice", "GET", "/my-maps/" + map.id + "/preview");
     assert.deepEqual(preview.field, { rows: ["abc", "def"], portal: { x: 0, y: 0 }, spawn: { x: 2, y: 1 }, path: [{ x: 2, y: 1 }, { x: 0, y: 0 }] });
-    assert.deepEqual([preview.towers.length, preview.monsters.length], [1, 1]);
+    assert.deepEqual(preview.towers.map((tower) => [tower.id, tower.stage]), [["zwykla", 0], ["jadowa", 0], ["jadowa-2a", 1]], "an upgrade stands right after its tower");
+    assert.equal(preview.monsters.length, 1);
 
     plan({ status: "ready", version: 2 });
     assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Trudniej" })).status, 200);

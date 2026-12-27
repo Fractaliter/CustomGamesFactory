@@ -439,14 +439,22 @@ async function previewMap(ddb, table, sub, id, deps) {
     },
     lives: logic.lives.start,
     gold: logic.economy.startingGold,
-    towers: catalog.buildings.filter((kind) => kind.role === "tower").map((kind) => ({
-      id: kind.id, label: kind.label, cost: kind.cost, damage: kind.damage, range: kind.range, attackPeriod: kind.attackPeriod, attackType: kind.attackType,
+    towers: towerTree(catalog.buildings).map(({ kind, stage }) => ({
+      stage, id: kind.id, label: kind.label, cost: kind.cost, damage: kind.damage, range: kind.range, attackPeriod: kind.attackPeriod, attackType: kind.attackType,
     })),
     monsters: catalog.units.filter((kind) => kind.role === "wave").map((kind) => ({
       id: kind.id, label: kind.label, hp: kind.hp, bounty: kind.bounty, armorType: kind.armorType,
     })),
     waves: logic.waves.list,
   };
+}
+
+// Each tower with its upgrades right after it.
+function towerTree(buildings) {
+  const towers = buildings.filter((kind) => kind.role === "tower");
+  const upgrades = new Set(towers.flatMap((kind) => kind.upgrades || []));
+  const from = (kind, stage) => [{ kind, stage }, ...(kind.upgrades || []).flatMap((id) => towers.filter((one) => one.id === id && stage < 3).flatMap((one) => from(one, stage + 1)))];
+  return towers.filter((kind) => !upgrades.has(kind.id)).flatMap((kind) => from(kind, 0));
 }
 
 // Clients download a pack by its hash. A tested draft lies there too, but nobody else gets the address.
