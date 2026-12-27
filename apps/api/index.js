@@ -9,7 +9,7 @@ const {
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, isPlayerMapId, isTestMapId, mapIsOffered, mapIsPlayable, lobbyMapIsOffered } = require("./maps");
-const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom, setPlace, tableSeats } = require("./lobby-rules");
+const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom, setPlace, setAllPlaces, tableSeats } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
@@ -30,8 +30,8 @@ const COUNTDOWN_MS = 5000;
 const SAVE_ATTEMPTS = 4;
 const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
 const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/download/client.json";
-const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "1.2.1";
-const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-1.2.1.exe";
+const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "1.2.2";
+const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-1.2.2.exe";
 const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
@@ -497,8 +497,8 @@ async function choosePlace(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.hostSub !== user.sub) fail(403, "Miejsca ustawia tylko gospodarz.");
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
-    if (!Number.isInteger(place) || place < 0 || place >= lobby.slots) fail(400, "Nie ma takiego miejsca.");
-    lobby.nobody = setPlace(lobby.nobody, place, empty);
+    if (body.all !== true && (!Number.isInteger(place) || place < 0 || place >= lobby.slots)) fail(400, "Nie ma takiego miejsca.");
+    lobby.nobody = body.all === true ? setAllPlaces(lobby.slots, empty) : setPlace(lobby.nobody, place, empty);
     lobby.expiresAt = freshExpiry();
     return lobby;
   }), user);
