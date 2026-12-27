@@ -249,6 +249,44 @@ class PackContractTests(unittest.TestCase):
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
+    def test_tower_upgrades(self):
+        tree = {"straznica": ["lucznicza"], "lucznicza": ["magiczna", "lodowa"]}
+        cases = [
+            (tree, True, {}, ""),
+            (tree, False, {}, "wymagają czasownika upgrade"),
+            ({}, True, {}, "nieznany czasownik upgrade"),
+            ({"straznica": ["nie-ma"]}, True, {}, "nieznane id nie-ma"),
+            ({"straznica": ["portal"]}, True, {}, "tylko wieżę w wieżę"),
+            ({"straznica": ["magiczna"], "lucznicza": ["magiczna"]}, True, {}, "więcej niż jedną wieżę"),
+            ({"straznica": ["lucznicza"], "lucznicza": ["straznica"]}, True, {}, "za dużo stopni"),
+            (tree, True, {"size": 1}, "musi mieć rozmiar wieży"),
+            (tree, True, {"cost": 0}, "musi kosztować"),
+            ({"straznica": ["lucznicza", "magiczna", "lodowa", "ogniowa"]}, True, {}, "złe upgrades"),
+        ]
+        for upgrades, verb, change, problem in cases:
+            folder = old_pack("tower-defense")
+            try:
+                catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
+                for kind in catalog["buildings"]:
+                    if kind["id"] in upgrades:
+                        kind["upgrades"] = upgrades[kind["id"]]
+                    if kind["id"] == "lodowa":
+                        kind.update(change)
+                (folder / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+                if verb:
+                    logic = json.loads((folder / "logic.json").read_text(encoding="utf-8"))
+                    logic["verbs"].append("upgrade")
+                    (folder / "logic.json").write_text(json.dumps(logic), encoding="utf-8")
+                reseal(folder)
+                if not problem:
+                    validate_folder(folder)
+                    continue
+                with self.assertRaises(PackError) as caught:
+                    validate_folder(folder)
+                self.assertIn(problem, str(caught.exception))
+            finally:
+                shutil.rmtree(folder)
+
     def test_old_tower_defense_rules(self):
         folder = old_pack("tower-defense")
         try:

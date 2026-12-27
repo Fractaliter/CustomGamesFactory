@@ -518,7 +518,8 @@
       canvas,
       legend,
       el("p", "", "Życia: " + shown.lives + " · złoto na start: " + shown.gold + " · fale: " + shown.waves.length),
-      table("Wieże", ["Nazwa", "Koszt", "Obrażenia", "Zasięg", "Atak"], shown.towers.map((tower) => [tower.label, tower.cost, tower.damage + " co " + String(tower.attackPeriod).replace(".", ",") + " s", tower.range, tower.attackType])),
+      table("Wieże", ["Nazwa", "Koszt", "Obrażenia", "Zasięg", "Atak"], shown.towers.map((tower) => ["↳ ".repeat(tower.stage || 0) + tower.label, tower.cost, tower.damage + " co " + String(tower.attackPeriod).replace(".", ",") + " s", tower.range, tower.attackType])),
+      ...(shown.towers.some((tower) => tower.stage) ? [el("p", "muted", "↳ to ulepszenie wieży powyżej. Koszt to dopłata.")] : []),
       table("Potwory", ["Nazwa", "Zdrowie", "Złoto", "Pancerz"], shown.monsters.map((monster) => [monster.label, monster.hp, monster.bounty, monster.armorType])),
       table("Fale", ["Nr", "Zdrowie", "Potwory"], shown.waves.map((wave, index) => [index + 1, "×" + String(wave.hpScale).replace(".", ","), wave.units.map((unit) => unit.count + " × " + names[unit.id]).join(", ")])),
     ];

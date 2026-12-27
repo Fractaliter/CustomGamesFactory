@@ -41,6 +41,8 @@ TOWER_DEFENSE_VERBS = [
     "leak",
     "lives",
 ]
+# Only for maps whose towers have upgrades. Clients before 1.2.1 refuse it.
+UPGRADE_VERB = "upgrade"
 RTS_VERBS = ["select", "move", "attack", "gather", "train", "build"]
 RTS_RACE_NAMES = {"Anioły", "Demony"}
 CATALOG_SHEETS = (
@@ -414,7 +416,7 @@ def _catalog_entries(catalog, errors):
             ]
             _require_keys(item, required, f"catalog {item_id}", errors)
             extra_item = set(item) - set(required) - {
-                "lumber", "income", "air", "upgradeTo", "model", "model2",
+                "lumber", "income", "air", "upgradeTo", "upgrades", "model", "model2",
                 "walkSheet", "walkFrames", "attackSheet", "attackFrames",
                 "mineSheet", "mineFrames", "idleSheet", "idleFrames", "workSheet", "workFrames",
                 "race", "trains", "trainTime", "supply",
@@ -441,6 +443,10 @@ def _catalog_entries(catalog, errors):
                 errors.append(f"{item_id}: zły spawn")
             if "upgradeTo" in item and (not isinstance(item.get("upgradeTo"), str) or not ID_RE.match(item["upgradeTo"])):
                 errors.append(f"{item_id}: zły upgradeTo")
+            if "upgrades" in item:
+                upgrades = item["upgrades"]
+                if not isinstance(upgrades, list) or not 1 <= len(upgrades) <= 3 or any(not isinstance(one, str) or not ID_RE.match(one) for one in upgrades):
+                    errors.append(f"{item_id}: złe upgrades")
             if "race" in item and item.get("race") not in ("", None) and (not isinstance(item.get("race"), str) or not ID_RE.match(item.get("race", ""))):
                 errors.append(f"{item_id}: zła rasa")
             if "trains" in item:
@@ -1076,6 +1082,36 @@ def _check_start_life_and_builders(logic, game_map, errors, require_builders=Tru
             errors.append(f"{start_id}: brak budowniczego")
 
 
+def _check_upgrades(by_id, errors):
+    """A tree of towers: every upgrade has one tower before it, the same size and a price. True when there is any."""
+    before = {}
+    for item_id, item in by_id.items():
+        upgrades = item.get("upgrades")
+        for one in upgrades if isinstance(upgrades, list) else []:
+            other = by_id.get(one) if isinstance(one, str) else None
+            if other is None:
+                errors.append(f"{item_id}: upgrades wskazuje nieznane id {one}")
+                continue
+            if item.get("role") != "tower" or other.get("role") != "tower":
+                errors.append(f"{item_id}: ulepszać można tylko wieżę w wieżę")
+            if one in before:
+                errors.append(f"{one}: ulepszenie ma więcej niż jedną wieżę przed sobą")
+            if other.get("size") != item.get("size"):
+                errors.append(f"{one}: ulepszenie musi mieć rozmiar wieży")
+            if not other.get("cost"):
+                errors.append(f"{one}: ulepszenie musi kosztować")
+            before[one] = item_id
+    for one in before:
+        steps = 0
+        at = one
+        while at in before and steps <= 3:
+            at = before[at]
+            steps += 1
+        if steps > 3:
+            errors.append(f"{one}: za dużo stopni ulepszeń")
+    return bool(before)
+
+
 def _check_tower_defense_logic(logic, game_map, ids, by_id, errors, scripted):
     required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", *(() if scripted else ("lives", "waves"))]
     if not _require_keys(logic, required, "logic", errors):
@@ -1087,6 +1123,10 @@ def _check_tower_defense_logic(logic, game_map, ids, by_id, errors, scripted):
     if not isinstance(verbs, list):
         errors.append("logic.verbs musi być listą")
         verbs = []
+    if _check_upgrades(by_id, errors):
+        if UPGRADE_VERB not in verbs:
+            errors.append("ulepszenia wież wymagają czasownika upgrade")
+        verbs = [verb for verb in verbs if verb != UPGRADE_VERB] + [UPGRADE_VERB] * (verbs.count(UPGRADE_VERB) - 1)
     unknown = [verb for verb in verbs if verb not in TOWER_DEFENSE_VERBS]
     if unknown:
         errors.append(f"nieznany czasownik {unknown[0]}")
