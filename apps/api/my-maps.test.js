@@ -600,7 +600,7 @@ describe("player maps", () => {
     const photo = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: "#804020" } }).jpeg().toBuffer();
     const put = (id, kind, bytes) => {
       world.ddb.items.set("USER#alice\tRES#" + id, { pk: "USER#alice", sk: "RES#" + id, id, name: "Smok  czerwony", kind, status: "ready", s3Key: "resources/alice/" + id });
-      world.s3.objects.set("drafts:resources/alice/" + id, bytes);
+      world.s3.objects.set("resources/alice/" + id, bytes);
     };
     put("a", "2d", photo);
     put("b", "2d", Buffer.from("to nie obraz"));
@@ -622,7 +622,7 @@ describe("player maps", () => {
     await work();
     assert.equal((await admin("GET", "/my-maps")).maps[0].asking, true);
     // The copies are made once, and a file deleted by the player stays in the game.
-    world.s3.objects.delete("drafts:resources/alice/a");
+    world.s3.objects.delete("resources/alice/a");
     await admin("POST", "/my-maps/" + map.id + "/messages", { text: "Tak" });
     await work();
     const wanted = [[{ id: "obraz-1", name: "Smok czerwony", wide: 1024, high: 512 }], ["png", 1024]];

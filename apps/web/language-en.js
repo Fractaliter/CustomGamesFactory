@@ -229,6 +229,20 @@
   "{}. Przeciągnij, żeby obrócić. Kółko albo szczypanie przybliża.": "{1}. Drag to rotate. The wheel or a pinch zooms.", "Model gotowy.": "The model is ready.", "Wczytuję zasób…": "Loading the resource…", "Prywatny model 3D. {}": "Private 3D model. {1}",
   "Prywatny obraz 2D. {}": "Private 2D image. {1}", "Brak obrazu.": "There is no image.", "{}, Chód": "{1}, Walk", "{}, Atak": "{1}, Attack", "{}, Kopanie": "{1}, Mining", "{}, Bezczynność": "{1}, Idle", "{}, Praca": "{1}, Work",
 
+  // Board games made with the agent
+  "Planszówka": "Board game", "Karty, pionki albo plansza, do 4 osób.": "Cards, pieces or a board, up to 4 people.", "dla jednej osoby": "for one person",
+  "Na przykład: coś jak Osadnicy z Catanu, ale na wyspach smoków, dla 2 do 4 osób": "For example: something like Catan, but on dragon islands, for 2 to 4 people",
+  "Twoje obrazki": "Your images", "Wczytuję obrazki…": "Loading the images…", "Dodaj obrazek w zasobach": "Add an image in the resources", "Gra może mieć najwyżej {} obrazków.": "A game can have at most {1} images.",
+  "Wybrane: {}. W opisie napisz, co jest na którym, bo agent widzi tylko ich nazwy.": "Chosen: {1}. Say in the description what is on which, because the agent sees only their names.",
+  "Bez obrazków agent narysuje grę z gotowych kształtów, kolorów i znaków.": "Without images the agent draws the game from ready shapes, colours and signs.",
+  "Ile osób": "How many people", "Niech agent wybierze": "Let the agent choose", "Od 2 do 4": "From 2 to 4", "Zrób planszówkę": "Make the board game", "Nowa planszówka": "New board game", "Opisz grę, a agent poszuka zasad i zrobi stół.": "Describe the game, and the agent looks up the rules and makes the table.", "Liczba osób: {}.": "Number of people: {1}.",
+  "Agent szuka zasad w sieci, pokazuje plan i czeka na twoją zgodę. Potem pisze grę i rozgrywa próbne partie. Zatrzymuje się po 3 USD na jedną wiadomość. Każde wyszukanie kosztuje około 1 centa.":
+    "The agent looks up the rules on the web, shows a plan and waits for your approval. Then it writes the game and plays trial games. It stops after 3 USD per message. Each search costs about 1 cent.",
+  "Stół gry {} na początku partii": "The table of {1} at the start of a game", "Skrypt zasad": "Script of the rules", "Gracze: {} · wolne miejsca zajmuje komputer": "Players: {1} · the computer takes the free seats",
+  "Zagraj tę wersję w CGFClient. Wybierz w menu Mapy graczy, a przy tej grze Testuj. Wystarczy zacząć partię z komputerem.": "Play this version in CGFClient. Choose Mapy graczy (player maps) in the menu, then Testuj (test) next to this game. Starting a game with the computer is enough.",
+  "Opublikuj grę.": "Publish the game.", "Gra jest opublikowana": "The game is published", "Usuń grę": "Delete the game", "Gra pojawi się tu, gdy agent skończy.": "The game appears here when the agent is done.",
+  "Napisz, co zmienić w zasadach albo w wyglądzie, albo zapytaj.": "Write what to change in the rules or the look, or ask.", "Na przykład: niech gra kończy się po dziesięciu punktach": "For example: let the game end at ten points",
+
   // Answers of the API and reasons from the agent
   "Nick ma od 3 do 16 znaków.": "A nickname has 3 to 16 characters.", "Nick może mieć litery, cyfry, _ i -.": "A nickname can have letters, digits, _ and -.", "Ten nick jest zastrzeżony.": "This nickname is reserved.", "Ten nick jest zajęty.": "This nickname is taken.",
   "Wymagane logowanie.": "Sign in first.", "Nieznana ścieżka.": "Unknown address.", "Błąd serwera.": "Server error.", "Agent przerwał pracę. Ponów próbę.": "The agent stopped working. Try again.", "Napisz coś do agenta.": "Write something to the agent.",

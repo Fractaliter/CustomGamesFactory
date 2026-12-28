@@ -1014,7 +1014,7 @@
 
   async function validateBoard(manifest, files, fileMap, total, checkHash) {
     const errors = [];
-    const keys = ["schema", "id", "displayName", "author", "view", "license", "kind", "engine", "minPlayers", "players", "preview", "hash", "bytes"];
+    const keys = ["schema", "id", "displayName", "author", "view", "license", "kind", "engine", "minPlayers", "players", "preview", "pictures", "hash", "bytes"];
     if (requireKeys(manifest, keys, "manifest", errors)) {
       const extra = Object.keys(manifest).filter((key) => !keys.includes(key));
       if (extra.length) errors.push("manifest: nieznane pola " + extra.join(","));
@@ -1034,6 +1034,9 @@
       const size = pngSize(file.bytes);
       if (!size || Math.min(size.width, size.height) < 1 || Math.max(size.width, size.height) > MAX_SPRITE_SIDE) errors.push(file.path + " musi być PNG do " + MAX_SPRITE_SIDE + " px");
     });
+    // The client downloads what the manifest lists.
+    const listed = pictures.map((file) => file.path.slice("pictures/".length, -".png".length)).sort();
+    if (JSON.stringify(manifest.pictures) !== JSON.stringify(listed)) errors.push("manifest.pictures nie zgadza się z obrazkami");
     if (pictures.length > BOARD_PICTURES) errors.push("planszówka ma najwyżej " + BOARD_PICTURES + " obrazków");
     const script = asBytes(fileMap["script.luau"] || new Uint8Array());
     try {

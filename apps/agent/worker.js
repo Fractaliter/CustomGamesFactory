@@ -145,9 +145,14 @@ async function bringPictures(deps, item, folder, prefix) {
   const pictures = [];
   const write = (name, body) => s3.send(new PutObjectCommand({ Bucket: bucket, Key: prefix + "own/" + name, Body: body }));
   for (const { ref, name, file } of item.pictures) {
+    // A file that is gone is left out like a bad one. Any other fault of the storage stops this step, and the player tries again.
+    const source = await read(file).catch((error) => {
+      if (error.name === "NoSuchKey") return Buffer.alloc(0);
+      throw error;
+    });
     let made;
     try {
-      made = await preparePicture(await read(file));
+      made = await preparePicture(source);
     } catch (error) {
       // One bad file does not stop the game. The agent does not see it, and the player sees which pictures were used.
       deps.log("picture for " + item.id + ": " + error.message);

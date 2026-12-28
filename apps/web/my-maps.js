@@ -2,11 +2,12 @@
   const POLL_MS = 2500;
   const DIFFICULTY = { easy: "Łatwa", medium: "Średnia", hard: "Trudna" };
   const MODEL = { "claude-opus-5-6": "Opus 5.6, dokładniejszy", "claude-sonnet-5-6": "Sonnet 5.6, tańszy" };
-  const KIND = { td: "Tower Defense", script: "Gra z własnymi zasadami" };
+  const KIND = { td: "Tower Defense", script: "Gra z własnymi zasadami", board: "Planszówka" };
   // Where a new map begins. The agent reads `say`, the player sees the rest. Only "td" is open to everybody, the server checks it too.
   const STARTS = [
     { id: "td", name: "Tower Defense", text: "Nowe pole, wieże i fale. Najtańsza.", art: "tower-defense", kind: "td" },
     { id: "own", name: "Od zera", text: "Własny teren i własne zasady.", art: "", kind: "script" },
+    { id: "board", name: "Planszówka", text: "Karty, pionki albo plansza, do 4 osób.", art: "board-warcaby", kind: "board" },
     { id: "rts", name: "RTS", text: "Bazy, kopalnie i wojsko.", art: "rts", kind: "script", say: "oficjalna gra RTS (rts)" },
     { id: "moba", name: "MOBA", text: "Bohaterowie, drogi i nexusy.", art: "moba", kind: "script", say: "oficjalna gra MOBA (moba)" },
     { id: "siege", name: "Oblężenie", text: "Wspólna obrona przed falami.", art: "siege", kind: "script", say: "oficjalna gra Oblężenie (siege)" },
@@ -14,6 +15,9 @@
     { id: "two-camps", name: "Dwa obozy", text: "Budynki przyzywają wojsko.", art: "two-camps", kind: "script", say: "oficjalna gra Dwa obozy (two-camps)" },
   ];
   const SIZES = { "": "Niech agent wybierze", "1 na 1": "1 na 1", "2 na 2": "2 na 2", "3 na 3": "3 na 3", "4 na 4": "4 na 4", "wszyscy razem, do 4 graczy": "Razem, do 4 graczy" };
+  const SEATS = { "": "Niech agent wybierze", "od 2 do 4": "Od 2 do 4", "2": "2", "3": "3", "4": "4", "1": "1" };
+  // As many as a board game takes. The server checks it too.
+  const MAX_PICTURES = 30;
   const ROLE = {
     melee: "wręcz", ranged: "strzelec", boss: "wódz", tower: "wieża", wave: "potwór z fali", army: "wojsko", worker: "robotnik", start: "baza", supply: "zaopatrzenie",
     producer: "szkoli wojsko", production: "przyzywa wojsko", caster: "czarodziej", holy: "święty", air: "lata", siege: "oblężnik",
@@ -26,6 +30,7 @@
   const EXAMPLE = {
     td: "Na przykład: bagno pełne pająków, dużo wody, na końcu wielka pajęcza królowa",
     own: "Na przykład: wyspa z czterema mostami, na środku skarb, którego pilnuje golem",
+    board: "Na przykład: coś jak Osadnicy z Catanu, ale na wyspach smoków, dla 2 do 4 osób",
     script: "Na przykład: moja wersja Legion TD, w której stawiamy strażników, a co trzy fale przychodzi wódz",
   };
   const STATUS = { working: "Agent pracuje", ready: "Szkic", error: "Zatrzymane" };
@@ -143,7 +148,7 @@
     card.href = pageUrl(map.id);
     card.append(el("strong", "", title(map)));
     card.append(el("span", map.status === "error" ? "error" : "muted", state(map) + (map.version ? " · wersja " + map.version : "")));
-    card.append(el("span", "muted", (map.kind === "script" ? KIND.script + " · " : "") + DIFFICULTY[map.difficulty] + (map.seconds ? " · " + bill(map) : "")));
+    card.append(el("span", "muted", (map.kind === "script" ? KIND.script + " · " : "") + (map.kind === "board" ? KIND.board : DIFFICULTY[map.difficulty]) + (map.seconds ? " · " + bill(map) : "")));
     return card;
   }
 
@@ -310,6 +315,66 @@
     };
   }
 
+  // Uploaded pictures that a board game may use on its pieces and its board. value() is what the API takes.
+  function pictureChooser() {
+    const box = el("fieldset", "looks");
+    box.append(el("legend", "", "Twoje obrazki"));
+    const grid = el("div", "starts");
+    const note = el("p", "muted");
+    const picked = new Set();
+    let loaded = false;
+
+    function count() {
+      note.textContent = picked.size > MAX_PICTURES ? "Gra może mieć najwyżej " + MAX_PICTURES + " obrazków." : picked.size
+        ? "Wybrane: " + picked.size + ". W opisie napisz, co jest na którym, bo agent widzi tylko ich nazwy."
+        : "Bez obrazków agent narysuje grę z gotowych kształtów, kolorów i znaków.";
+      note.classList.toggle("error", picked.size > MAX_PICTURES);
+    }
+
+    async function load() {
+      if (loaded) return;
+      loaded = true;
+      grid.replaceChildren(el("p", "muted", "Wczytuję obrazki…"));
+      const link = el("a", "", "Dodaj obrazek w zasobach");
+      link.href = "/resources";
+      try {
+        const items = (await window.CGFApp.api("/resources")).resources.filter((item) => item.kind === "2d");
+        const last = el("p", "muted");
+        last.append(link);
+        grid.replaceChildren(...items.map((item) => {
+          const label = el("label", "start");
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.value = item.id;
+          input.addEventListener("change", () => {
+            if (input.checked) picked.add(item.id);
+            else picked.delete(item.id);
+            count();
+          });
+          const picture = el("span", "start-picture");
+          window.CGFApp.file("/resources/" + encodeURIComponent(item.id) + "/file").then((file) => { picture.style.backgroundImage = "url(" + URL.createObjectURL(file) + ")"; }).catch(() => {});
+          const name = el("strong", "", item.name);
+          name.translate = false;
+          label.append(input, picture, name);
+          return label;
+        }), last);
+      } catch (error) {
+        loaded = false;
+        grid.replaceChildren(el("p", "error", error.message));
+      }
+    }
+    box.append(grid, note);
+    count();
+    return {
+      box,
+      load,
+      value() {
+        if (picked.size > MAX_PICTURES) throw new Error("Gra może mieć najwyżej " + MAX_PICTURES + " obrazków.");
+        return [...picked];
+      },
+    };
+  }
+
   // `from` is the official game the player has chosen on its own page.
   function composer(admin, key, from) {
     const form = el("form", "side-block composer");
@@ -319,6 +384,9 @@
     const model = select(MODEL);
     const size = select(SIZES);
     const sizeField = field("map-size", "Gracze", size);
+    const seats = select(SEATS);
+    const seatsField = field("map-seats", "Ile osób", seats);
+    const difficultyField = field("map-difficulty", "Trudność", difficulty);
     const submit = button("Zbuduj mapę", "primary");
     submit.type = "submit";
     const status = el("p", "error");
@@ -348,18 +416,26 @@
 
     function paint() {
       const script = chosen.kind === "script";
+      const board = chosen.kind === "board";
       text.placeholder = EXAMPLE[chosen.id] || EXAMPLE[chosen.kind];
       sizeField.hidden = !script;
+      seatsField.hidden = pictures.box.hidden = !board;
+      difficultyField.hidden = board;
+      submit.textContent = board ? "Zrób planszówkę" : "Zbuduj mapę";
+      if (board) pictures.load();
       looks.box.hidden = !WITH_LOOKS.has(chosen.id);
-      price.textContent = script
+      price.textContent = board
+        ? "Agent szuka zasad w sieci, pokazuje plan i czeka na twoją zgodę. Potem pisze grę i rozgrywa próbne partie. Zatrzymuje się po 3 USD na jedną wiadomość. Każde wyszukanie kosztuje około 1 centa."
+        : script
         ? "Gra z własnymi zasadami to więcej pracy. Agent zatrzymuje się po 3 USD na jedną wiadomość i pyta, czy pracować dalej."
         : "Taka mapa kosztuje zwykle kilka do kilkunastu centów z twojego klucza.";
     }
 
     const looks = lookChooser(admin);
+    const pictures = pictureChooser();
     const choices = el("div", "my-maps-row");
-    choices.append(sizeField, field("map-difficulty", "Trudność", difficulty), field("map-model", "Model agenta", model), submit);
-    form.append(starts, field("map-text", "Opisz grę własnymi słowami", text), looks.box, choices, price, status);
+    choices.append(sizeField, seatsField, difficultyField, field("map-model", "Model agenta", model), submit);
+    form.append(starts, field("map-text", "Opisz grę własnymi słowami", text), looks.box, pictures.box, choices, price, status);
     form.addEventListener("input", () => { status.textContent = ""; });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -369,10 +445,11 @@
       if (chosen.say) more.push("Punkt wyjścia: " + chosen.say + ".");
       if (chosen.id === "own") more.push("Punkt wyjścia: własny teren od zera.");
       if (chosen.kind === "script" && size.value) more.push("Gracze: " + size.value + ".");
+      if (chosen.kind === "board" && seats.value) more.push("Liczba osób: " + seats.value + ".");
       try {
         const answer = await window.CGFApp.api("/my-maps", {
           method: "POST",
-          body: { text: [text.value.trim(), more.join(" ")].filter(Boolean).join("\n\n"), kind: chosen.kind, difficulty: difficulty.value, model: model.value, looks: WITH_LOOKS.has(chosen.id) ? looks.value() : undefined },
+          body: { text: [text.value.trim(), more.join(" ")].filter(Boolean).join("\n\n"), kind: chosen.kind, difficulty: difficulty.value, model: model.value, looks: WITH_LOOKS.has(chosen.id) ? looks.value() : undefined, pictures: chosen.kind === "board" ? pictures.value() : undefined },
         });
         window.location.assign(pageUrl(answer.map.id));
       } catch (error) {
@@ -506,7 +583,22 @@
     ];
   }
 
+  function previewBoard(shown) {
+    const picture = el("img", "my-maps-canvas");
+    picture.src = shown.picture;
+    picture.alt = "Stół gry " + shown.name + " na początku partii";
+    const rules = el("details");
+    const code = el("pre", "my-maps-scroll", shown.script);
+    code.translate = false;
+    rules.append(el("summary", "", "Skrypt zasad"), code);
+    const people = shown.maxPlayers === 1 ? "1" : shown.minPlayers === shown.maxPlayers ? String(shown.maxPlayers) : shown.minPlayers + "–" + shown.maxPlayers;
+    const about = el("p", "", shown.about);
+    about.translate = false;
+    return [picture, about, el("p", "muted", "Gracze: " + people + " · wolne miejsca zajmuje komputer"), rules];
+  }
+
   function previewParts(shown) {
+    if (shown.kind === "board") return previewBoard(shown);
     if (shown.kind === "script") return previewGame(shown);
     const canvas = el("canvas", "my-maps-canvas");
     drawField(canvas, shown);
@@ -529,12 +621,13 @@
   function publishParts(map, act, write) {
     const live = map.published === map.version;
     const played = live || map.played === map.version;
+    const board = map.kind === "board";
     const steps = el("ol");
     const step = (done, text) => steps.append(el("li", done ? "is-done" : "", (done ? "✓ " : "") + text));
     step(true, "Wersja " + map.version + " jest zapisana. Każda poprawka od agenta zapisuje się sama jako nowa wersja.");
     step(Boolean(map.how), map.how ? "Instrukcja „Jak grać” jest gotowa. Zobaczą ją gracze na stronie i w grze." : "Agent musi napisać krótką instrukcję „Jak grać”. To kilka centów z twojego klucza.");
-    step(played, "Zagraj tę wersję w CGFClient. Wybierz w menu Mapy graczy, a przy tej mapie Testuj. Wystarczy wejść do meczu.");
-    step(live, live ? "Wszyscy widzą nazwę, autora i pracę agenta: " + bill(map) + "." : "Opublikuj mapę. Wszyscy zobaczą nazwę, autora i pracę agenta: " + bill(map) + ".");
+    step(played, board ? "Zagraj tę wersję w CGFClient. Wybierz w menu Mapy graczy, a przy tej grze Testuj. Wystarczy zacząć partię z komputerem." : "Zagraj tę wersję w CGFClient. Wybierz w menu Mapy graczy, a przy tej mapie Testuj. Wystarczy wejść do meczu.");
+    step(live, live ? "Wszyscy widzą nazwę, autora i pracę agenta: " + bill(map) + "." : (board ? "Opublikuj grę." : "Opublikuj mapę.") + " Wszyscy zobaczą nazwę, autora i pracę agenta: " + bill(map) + ".");
     const row = el("div", "my-maps-row");
     if (!played && window.CGFClient && (window.CGFClient.isAndroid() || !window.CGFClient.isPhone())) row.append(button("Uruchom CGFClient", "primary", () => window.CGFClient.launch()));
     if (!map.how) row.append(button("Napisz instrukcję", "primary", write));
@@ -550,7 +643,7 @@
         if (window.confirm("Zdjąć mapę z półki? Szkic i rozmowa zostaną, a gracze nie założą nowych pokoi.")) act("/unpublish");
       }));
     }
-    const parts = [el("h2", "", live ? "Mapa jest opublikowana" : "Publikacja"), steps];
+    const parts = [el("h2", "", live ? board ? "Gra jest opublikowana" : "Mapa jest opublikowana" : "Publikacja"), steps];
     if (map.published && !live) parts.push(el("p", "muted", "Gracze widzą teraz wersję " + map.published + "."));
     return [...parts, row];
   }
@@ -612,7 +705,8 @@
     const form = document.createElement("form");
     const actions = el("div", "my-maps-row");
     actions.append(send, again);
-    form.append(field("map-remark", "Napisz, co zmienić, albo zapytaj. Kliknij mapę, żeby wskazać miejsce.", text), actions);
+    const remark = field("map-remark", "Napisz, co zmienić, albo zapytaj. Kliknij mapę, żeby wskazać miejsce.", text);
+    form.append(remark, actions);
     const talk = el("section", "side-block my-maps-talk");
     talk.append(el("h2", "", "Rozmowa z agentem"), log, progress, orders, status, form);
     const preview = el("section", "side-block my-maps-preview");
@@ -674,7 +768,12 @@
         const { map, log: lines } = await window.CGFApp.api(mapUrl(id));
         working = map.status === "working";
         heading.textContent = title(map);
-        facts.textContent = state(map) + (map.version ? " · wersja " + map.version : "") + " · trudność na start: " + DIFFICULTY[map.difficulty].toLowerCase() + (map.seconds ? " · razem " + bill(map) : "");
+        if (map.kind === "board") {
+          remark.firstChild.textContent = "Napisz, co zmienić w zasadach albo w wyglądzie, albo zapytaj.";
+          text.placeholder = "Na przykład: niech gra kończy się po dziesięciu punktach";
+          remove.textContent = "Usuń grę";
+        }
+        facts.textContent = state(map) + (map.version ? " · wersja " + map.version : "") + " · " + (map.kind === "board" ? KIND.board : "trudność na start: " + DIFFICULTY[map.difficulty].toLowerCase()) + (map.seconds ? " · razem " + bill(map) : "");
         progress.textContent = map.writing ? "Agent pisze instrukcję „Jak grać”. To trwa do minuty." : map.dressing ? "Wstawiam nowe modele do mapy." : working ? "Agent pracuje, próba " + Math.min(map.attempt + 1, map.attempts || 5) + " z najwyżej " + (map.attempts || 5) + ". Jedna trwa od pół minuty do kilku minut. Możesz zamknąć stronę." : "";
         const made = map.orders || [];
         const making = made.some((order) => order.status === "working");
@@ -713,7 +812,7 @@
         howPlace.replaceChildren(...(how ? [how] : []));
         if (map.version !== version) {
           preview.replaceChildren(el("h2", "", map.version ? "Podgląd, wersja " + map.version : "Podgląd"), ...(map.version
-            ? previewParts(await window.CGFApp.api(mapUrl(id, "/preview"))) : [el("p", "muted", "Mapa pojawi się tu, gdy agent skończy.")]));
+            ? previewParts(await window.CGFApp.api(mapUrl(id, "/preview"))) : [el("p", "muted", map.kind === "board" ? "Gra pojawi się tu, gdy agent skończy." : "Mapa pojawi się tu, gdy agent skończy.")]));
           version = map.version;
         }
       } catch (error) {

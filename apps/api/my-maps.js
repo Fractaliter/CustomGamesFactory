@@ -299,7 +299,7 @@ async function createMap(ddb, table, sub, body, deps, admin) {
   if ((await ownMaps(ddb, table, sub)).length >= MAX_MAPS) fail(400, "Możesz mieć najwyżej " + MAX_MAPS + " map. Usuń którąś.");
   const id = "m-" + Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
   return start(ddb, table, sub, {
-    pk: owner(sub), sk: mapSk(id), id, name: "", description: text.slice(0, 120), kind, difficulty, model,
+    pk: owner(sub), sk: mapSk(id), id, name: "", description: text.split("\n\n")[0].slice(0, 120), kind, difficulty, model,
     version: 0, pending: text, createdAt: Date.now(), ...(looks ? { looks } : {}), ...(pictures.length ? { pictures } : {}),
   }, deps);
 }

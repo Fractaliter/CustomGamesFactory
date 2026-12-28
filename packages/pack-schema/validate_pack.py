@@ -1339,7 +1339,7 @@ def _check_board_info(info, manifest, file_map, errors):
 
 
 def _validate_board(manifest, files, file_map, total, errors, check_hash):
-    keys = ("schema", "id", "displayName", "author", "view", "license", "kind", "engine", "minPlayers", "players", "preview", "hash", "bytes")
+    keys = ("schema", "id", "displayName", "author", "view", "license", "kind", "engine", "minPlayers", "players", "preview", "pictures", "hash", "bytes")
     if _require_keys(manifest, keys, "manifest", errors):
         if set(manifest) != set(keys):
             errors.append(f"manifest: nieznane pola {sorted(set(manifest) - set(keys))}")
@@ -1367,6 +1367,9 @@ def _validate_board(manifest, files, file_map, total, errors, check_hash):
             size = png_size(data)
             if size is None or not 1 <= min(size) <= max(size) <= MAX_SPRITE_SIDE:
                 errors.append(f"{rel} musi być PNG do {MAX_SPRITE_SIDE} px")
+    # The client downloads what the manifest lists.
+    if manifest.get("pictures") != sorted(rel[len("pictures/"):-len(".png")] for rel in pictures):
+        errors.append("manifest.pictures nie zgadza się z obrazkami")
     if len(pictures) > BOARD_PICTURES:
         errors.append(f"planszówka ma najwyżej {BOARD_PICTURES} obrazków")
     script = file_map.get("script.luau", b"")

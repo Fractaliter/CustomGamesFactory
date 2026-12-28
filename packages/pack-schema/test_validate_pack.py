@@ -74,7 +74,7 @@ def board_faults():
     look = {"id": "a", "shape": "disc"}
     own = {"pieces": "own", "signs": []}
     return [
-        ("manifest.json", info(schema=2)), ("manifest.json", info(engine=99)), ("manifest.json", info(players=5)), ("manifest.json", info(minPlayers=5)), ("manifest.json", info(view="action3d")), ("manifest.json", info(extra=1)),
+        ("manifest.json", info(schema=2)), ("manifest.json", info(engine=99)), ("manifest.json", info(players=5)), ("manifest.json", info(minPlayers=5)), ("manifest.json", info(view="action3d")), ("manifest.json", info(extra=1)), ("manifest.json", info(pictures=["obraz-1"])),
         ("manifest.json", info(displayName="Inna")), ("board.json", info(name="X")), ("board.json", info(how="Krótko")), ("board.json", info(maxPlayers=3)), ("board.json", info(extra=1)), ("board.json", info(pace=10)),
         ("board.json", info(looks=[look])), ("board.json", info(pieces="own")), ("board.json", info(**own, looks=[look, look])), ("board.json", info(**own, looks=[{**look, "shape": "kula"}])),
         ("board.json", info(**own, looks=[{**look, "picture": "obraz-1"}])), ("board.json", info(**own, looks=[{**look, "color": "red"}])), ("board.json", info(signs=["s99"])), ("board.json", lambda data: b"{"),
