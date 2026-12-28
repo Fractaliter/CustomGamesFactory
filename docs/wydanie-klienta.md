@@ -22,6 +22,8 @@ Komendy wpisuj w PowerShell, po jednej linii. Opis dotyczy komputera, na którym
 
 Przy 1.3 kolejność jest ta sama: strona, klient, mapy (`two-camps`, `two-camps-2v2`, `tower-defense`, `tower-defense-2v2`, `moba`, `moba-2v2`, `siege`), na końcu agent. Te mapy mają piątą bohaterkę i ulepszenia budynków, więc starszy klient ich nie otworzy.
 
+Przy 1.4: serwery stołów (`provision-tables.py --connect-players`), strona razem z klientem, na końcu agent (`provision-agent.py --connect`, dodaje też trasę `POST /my-maps/{id}/played`). Map nie trzeba publikować.
+
 Od 1.0 zasady wszystkich oficjalnych trybów są w skryptach. Zmiana zasad to krok 3 bez nowego klienta. Numer ma zawsze trzy części, więc 1.0 to `1.0.0`.
 
 ## Krok 1. Podnieś numer wersji

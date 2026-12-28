@@ -1,0 +1,1 @@
+{"name":"Pięć Lew","note":"2–4 graczy, karty","about":"Wybieraj kartę w tajemnicy i bierz lewy.","how":"Każdy ma pięć kart. W każdej rundzie wszyscy tajnie wybierają jedną kartę, a potem je odkrywają. Najwyższa bierze lewę. Po pięciu rundach wygrywa ten, kto ma najwięcej lew.","minPlayers":2,"maxPlayers":4,"pieces":"cards","pace":900,"signs":["s14"],"engine":4}

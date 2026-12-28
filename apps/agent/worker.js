@@ -19,10 +19,10 @@ const RUN_MS = 14 * 60 * 1000;
 // command: how to start cgf-sim, for example ["dotnet", "cgf-sim.dll"]. The key goes only into the environment of that process.
 function runSim(command, packs, folder, item, key, extraEnv) {
   // A game with its own rules has another agent, but the same talk and the same steps.
-  const work = item.kind === "script" ? ["game", folder, "--packs", packs] : ["talk", folder, "--template", path.join(packs, "tower-defense")];
+  const work = item.kind === "board" ? ["boardgame", folder] : item.kind === "script" ? ["game", folder, "--packs", packs] : ["talk", folder, "--template", path.join(packs, "tower-defense")];
   // The models the player has chosen for buildings and towers.
   const own = path.join(folder, "own");
-  if (item.kind === "script" && fs.existsSync(own)) work.push("--own", own);
+  if ((item.kind === "script" || item.kind === "board") && fs.existsSync(own)) work.push("--own", own);
   // Only puts ready models into the finished map, without Claude.
   if (item.dressing) return runProgram(command, [...command.slice(1), ...work, "--dress"], key, extraEnv);
   const args = [...command.slice(1), ...work, "--step", "--difficulty", item.difficulty, "--model", item.model];
@@ -127,6 +127,45 @@ async function bringLooks(deps, item, folder, prefix, record) {
     }
     return model;
   }
+}
+
+// The same for pictures of a board game: PNG files that the client can read, made once.
+async function bringPictures(deps, item, folder, prefix) {
+  const { s3, bucket } = deps;
+  const own = path.join(folder, "own");
+  fs.mkdirSync(own);
+  const read = async (key) => Buffer.from(await (await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }))).Body.transformToByteArray());
+  const list = path.join(own, "pictures.json");
+  if (item.picturesReady) {
+    fs.writeFileSync(list, await read(prefix + "own/pictures.json"));
+    for (const { id } of JSON.parse(fs.readFileSync(list, "utf8")).pictures) fs.writeFileSync(path.join(own, id + ".png"), await read(prefix + "own/" + id + ".png"));
+    return;
+  }
+  const { preparePicture } = require("./model");
+  const pictures = [];
+  const write = (name, body) => s3.send(new PutObjectCommand({ Bucket: bucket, Key: prefix + "own/" + name, Body: body }));
+  for (const { ref, name, file } of item.pictures) {
+    // A file that is gone is left out like a bad one. Any other fault of the storage stops this step, and the player tries again.
+    const source = await read(file).catch((error) => {
+      if (error.name === "NoSuchKey") return Buffer.alloc(0);
+      throw error;
+    });
+    let made;
+    try {
+      made = await preparePicture(source);
+    } catch (error) {
+      // One bad file does not stop the game. The agent does not see it, and the player sees which pictures were used.
+      deps.log("picture for " + item.id + ": " + error.message);
+      continue;
+    }
+    fs.writeFileSync(path.join(own, ref + ".png"), made.bytes);
+    await write(ref + ".png", made.bytes);
+    pictures.push({ id: ref, name, wide: made.wide, high: made.high });
+  }
+  const saved = JSON.stringify({ pictures });
+  fs.writeFileSync(list, saved);
+  await write("pictures.json", saved);
+  item.picturesReady = true;
 }
 
 // A model ordered for a map has ended. When it was the last one, the map gets a version with the new models.
@@ -298,6 +337,7 @@ async function handleJob(job, deps) {
       fs.writeFileSync(file, Buffer.from(await object.Body.transformToByteArray()));
     }
     if (item.looks) await bringLooks(deps, item, folder, prefix, read);
+    if (item.pictures) await bringPictures(deps, item, folder, prefix);
     const done = await deps.run(folder, item, key);
     if ((done.code !== 0 && done.code !== 1) || !fs.existsSync(file)) {
       deps.log("agent " + job.id + ": cgf-sim " + done.code + " " + done.problem.trim());
@@ -323,6 +363,12 @@ async function handleJob(job, deps) {
     delete item.dressing;
     item.status = talk.status;
     item.error = talk.error;
+    // The agent of board games writes the rules for players together with the game.
+    const board = path.join(versions, String(talk.version), "board.json");
+    if (item.kind === "board" && fs.existsSync(board)) {
+      item.how = JSON.parse(fs.readFileSync(board, "utf8")).how;
+      item.howVersion = talk.version;
+    }
     item.version = talk.version;
     item.asking = Boolean(talk.waiting && talk.waiting.length);
     item.name = talk.name;

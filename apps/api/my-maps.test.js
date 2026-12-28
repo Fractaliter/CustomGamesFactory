@@ -38,6 +38,14 @@ const GAME = {
   "script.luau": "cgf.win()",
 };
 
+const HOW = "Każdy ma pięć kart i co rundę tajnie wybiera jedną.";
+const BOARD = {
+  "manifest.json": { displayName: "Pięć Lew", hash: "ef".repeat(32), view: "board", kind: "board", minPlayers: 1, players: 4, bytes: 100 },
+  "board.json": { name: "Pięć Lew", about: "Bierz lewy.", how: HOW, minPlayers: 1, maxPlayers: 4 },
+  "script.luau": "cgf.draw()",
+  "preview.png": "obraz",
+};
+
 describe("player maps", () => {
   let world;
 
@@ -54,7 +62,7 @@ describe("player maps", () => {
         const pack = path.join(folder, "versions", String(next.version));
         fs.mkdirSync(pack, { recursive: true });
         for (const [name, value] of Object.entries(next.pack || PACK)) fs.writeFileSync(path.join(pack, name), JSON.stringify(value));
-        talk.name = "Bagno";
+        talk.name = (next.pack || PACK)["manifest.json"].displayName;
         talk.version = next.version;
         talk.log.push({ who: "map", text: "Wersja", version: next.version, usd: 0.1, seconds: 42 });
       }
@@ -274,6 +282,7 @@ describe("player maps", () => {
     };
     try {
       assert.deepEqual((await args("script")).slice(0, 5), ["game", folder, "--packs", "packs", "--step"]);
+      assert.deepEqual((await args("board")).slice(0, 3), ["boardgame", folder, "--step"]);
       assert.deepEqual((await args(undefined)).slice(0, 5), ["talk", folder, "--template", path.join("packs", "tower-defense"), "--step"]);
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
@@ -579,6 +588,60 @@ describe("player maps", () => {
     const event = { requestContext: { http: { method: "POST" } }, rawPath: "/api/my-maps" };
     const { map } = await handleMyMaps(event, world.ddb, "test", { sub: "alice", "cognito:groups": "[admin]" }, { text: "Dużo wież", kind: "script", looks: { own } }, (status, payload) => payload, "Ala", { ...world, queue: async () => {}, kmsKey: "k" });
     assert.deepEqual(map.looks.own, own);
+  });
+
+  it("makes a board game of an admin with pictures, and the trial needs no room", async () => {
+    process.env.PACKS_BUCKET = "packs";
+    const admin = (method, route, body) => {
+      const reply = (status, payload) => ({ status, ...payload });
+      return handleMyMaps({ requestContext: { http: { method } }, rawPath: "/api" + route }, world.ddb, "test", { sub: "alice", "cognito:groups": "[admin]" }, body || {}, reply, "Ala", { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k" });
+    };
+    const sharp = require("../agent/model/node_modules/sharp");
+    const photo = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: "#804020" } }).jpeg().toBuffer();
+    const put = (id, kind, bytes) => {
+      world.ddb.items.set("USER#alice\tRES#" + id, { pk: "USER#alice", sk: "RES#" + id, id, name: "Smok  czerwony", kind, status: "ready", s3Key: "resources/alice/" + id });
+      world.s3.objects.set("resources/alice/" + id, bytes);
+    };
+    put("a", "2d", photo);
+    put("b", "2d", Buffer.from("to nie obraz"));
+    put("c", "3d", photo);
+    await admin("POST", "/agent/key", { key: KEY });
+    assert.equal((await call("alice", "POST", "/my-maps", { text: "Karty", kind: "board" })).status, 403);
+    for (const pictures of [["c"], ["nic"], Array.from({ length: 31 }, (_, i) => "x" + i)]) await assert.rejects(admin("POST", "/my-maps", { text: "Karty", kind: "board", pictures }), { status: 400 });
+
+    plan({ status: "ready", asks: true }, { version: 1, status: "ready", pack: BOARD });
+    const seen = [];
+    const run = world.run;
+    world.run = async (folder, item, key) => {
+      const list = JSON.parse(fs.readFileSync(path.join(folder, "own/pictures.json"), "utf8")).pictures;
+      seen.push([list, await sharp(path.join(folder, "own/obraz-1.png")).metadata().then(({ format, width }) => [format, width])]);
+      return run(folder, item, key);
+    };
+    const { map } = await admin("POST", "/my-maps", { text: "Karty", kind: "board", pictures: ["a", "b", "a"] });
+    assert.deepEqual(map.pictures, ["Smok czerwony", "Smok czerwony"]);
+    await work();
+    assert.equal((await admin("GET", "/my-maps")).maps[0].asking, true);
+    // The copies are made once, and a file deleted by the player stays in the game.
+    world.s3.objects.delete("resources/alice/a");
+    await admin("POST", "/my-maps/" + map.id + "/messages", { text: "Tak" });
+    await work();
+    const wanted = [[{ id: "obraz-1", name: "Smok czerwony", wide: 1024, high: 512 }], ["png", 1024]];
+    assert.deepEqual(seen, [wanted, wanted]);
+    assert.equal(world.howRuns.length, 0);
+    const [made] = (await admin("GET", "/my-maps")).maps;
+    assert.deepEqual([made.status, made.version, made.how, made.name], ["ready", 1, HOW, "Pięć Lew"]);
+    const shown = await admin("GET", "/my-maps/" + map.id + "/preview");
+    assert.equal(shown.kind, "board");
+    assert.match(shown.picture, /^data:image\/png;base64,/);
+
+    await assert.rejects(admin("POST", "/my-maps/" + map.id + "/publish"), { status: 400 });
+    const test = (await admin("POST", "/my-maps/" + map.id + "/test")).map;
+    assert.deepEqual([test.view, test.minPlayers, test.players], ["board", 1, 4]);
+    assert.equal((await admin("POST", "/my-maps/" + map.id + "/played", { hash: "00" })).map.played, 0);
+    assert.equal((await admin("POST", "/my-maps/" + map.id + "/played", { hash: test.hash })).map.played, 1);
+    assert.equal((await admin("POST", "/my-maps/" + map.id + "/publish")).map.published, 1);
+    const record = world.ddb.items.get("MAP#" + map.id + "\tMETA");
+    assert.deepEqual([record.view, record.kind, record.game, record.minPlayers, record.listed], ["board", "board", "board", 1, true]);
   });
 
   it("a player tests a version, publishes it and takes it down", async () => {

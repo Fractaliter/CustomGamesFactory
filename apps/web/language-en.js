@@ -102,6 +102,14 @@
   "Szóstka wyprowadza pionek z bazy na start i daje jeszcze jeden rzut.": "A six takes a pawn out of the base and gives another throw.", "Gdy cały komplet czeka w bazie, rzucasz do trzech razy.": "With all your pawns in the base you throw up to three times.",
   "Pionek, który staje na polu z cudzym pionkiem, odsyła go do bazy. Na swoim stanąć nie można.": "A pawn that lands on another player's pawn sends it back to the base. You cannot land on your own.", "Po pełnym okrążeniu pionek wchodzi na pola swojego koloru.": "After a full lap a pawn enters the fields of its colour.",
   "Ruch:": "Moving:", "po rzucie wskaż podświetlony pionek, a gdy jest tylko jeden, ruszy sam.": "after a throw choose a lit pawn. If there is only one, it moves on its own.", "Kostkę rzuca serwer, więc nikt nie zna wyniku wcześniej.": "The server throws the die, so nobody knows the result before.",
+  "Nowe Brzegi": "New Shores", "Zasiedl wyspę: zbieraj towary, buduj drogi, osady i miasta, i handluj. Wygrywa pierwszy z 10 punktami.": "Settle the island: collect goods, build roads, settlements and cities, and trade. The first with 10 points wins.",
+  "Zdobądź 10 punktów w swojej turze.": "Get 10 points in your turn.", "Na początku każdy stawia po kolei dwie osady z drogą.": "At the start everyone places two settlements with a road, one after another.",
+  "W swojej turze rzucasz kostkami. Pola z wyrzuconą liczbą dają towar każdemu, kto ma przy nich osadę, a za miasto dwa.": "In your turn you roll the dice. Fields with the rolled number give a good to everyone with a settlement next to them, and two for a city.",
+  "Za towary budujesz drogi, osady i miasta albo kupujesz kartę. Osady dzielą co najmniej dwie drogi.": "With goods you build roads, settlements and cities, or buy a card. There are at least two roads between settlements.",
+  "Towary wymieniasz z bankiem, w portach albo z innymi graczami.": "You trade goods with the bank, in harbours or with other players.",
+  "Gdy wypadnie 7, kto ma ponad 7 towarów, oddaje połowę, a ty przesuwasz burzę i zabierasz towar sąsiadowi.": "On a 7 whoever has more than 7 goods gives back half, and you move the storm and take a good from a neighbour.",
+  "Punkty": "Points", "osada 1, miasto 2, najdłuższa droga od 5 odcinków 2, najwięcej strażników od trzech 2": "settlement 1, city 2, the longest road from 5 parts 2, the most guards from three 2",
+  "Wyspa jest za każdym razem inna.": "The island is different every time.", "Pole z burzą nic nie daje, dopóki ktoś jej nie przesunie.": "A field with the storm gives nothing until someone moves it.",
   "Ostatnia karta": "Last card", "Dokładaj karty w tym samym kolorze albo z tym samym znakiem. Wygrywa ten, kto pierwszy pozbędzie się wszystkich.": "Play cards of the same colour or with the same sign. The first to get rid of all cards wins.",
   "Zostań bez kart jako pierwszy.": "Be the first with no cards left.",
   "Każdy dostaje siedem kart. Karta, którą zagrywasz, musi zgadzać się kolorem, liczbą albo znakiem z kartą na stosie.": "Everyone gets seven cards. The card you play must match the card on the pile by colour, number or sign.",
@@ -228,6 +236,20 @@
   "Budowniczy startu Dwa obozy. Tutaj animują się chód i atak.": "The starting builder of Two Camps. Walk and attack are animated here.", "Nie ma tego modelu na półce.": "This model is not on the shelf.",
   "{}. Przeciągnij, żeby obrócić. Kółko albo szczypanie przybliża.": "{1}. Drag to rotate. The wheel or a pinch zooms.", "Model gotowy.": "The model is ready.", "Wczytuję zasób…": "Loading the resource…", "Prywatny model 3D. {}": "Private 3D model. {1}",
   "Prywatny obraz 2D. {}": "Private 2D image. {1}", "Brak obrazu.": "There is no image.", "{}, Chód": "{1}, Walk", "{}, Atak": "{1}, Attack", "{}, Kopanie": "{1}, Mining", "{}, Bezczynność": "{1}, Idle", "{}, Praca": "{1}, Work",
+
+  // Board games made with the agent
+  "Planszówka": "Board game", "Karty, pionki albo plansza, do 4 osób.": "Cards, pieces or a board, up to 4 people.", "dla jednej osoby": "for one person",
+  "Na przykład: coś jak Osadnicy z Catanu, ale na wyspach smoków, dla 2 do 4 osób": "For example: something like Catan, but on dragon islands, for 2 to 4 people",
+  "Twoje obrazki": "Your images", "Wczytuję obrazki…": "Loading the images…", "Dodaj obrazek w zasobach": "Add an image in the resources", "Gra może mieć najwyżej {} obrazków.": "A game can have at most {1} images.",
+  "Wybrane: {}. W opisie napisz, co jest na którym, bo agent widzi tylko ich nazwy.": "Chosen: {1}. Say in the description what is on which, because the agent sees only their names.",
+  "Bez obrazków agent narysuje grę z gotowych kształtów, kolorów i znaków.": "Without images the agent draws the game from ready shapes, colours and signs.",
+  "Ile osób": "How many people", "Niech agent wybierze": "Let the agent choose", "Od 2 do 4": "From 2 to 4", "Zrób planszówkę": "Make the board game", "Nowa planszówka": "New board game", "Opisz grę, a agent poszuka zasad i zrobi stół.": "Describe the game, and the agent looks up the rules and makes the table.", "Liczba osób: {}.": "Number of people: {1}.",
+  "Agent szuka zasad w sieci, pokazuje plan i czeka na twoją zgodę. Potem pisze grę i rozgrywa próbne partie. Zatrzymuje się po 3 USD na jedną wiadomość. Każde wyszukanie kosztuje około 1 centa.":
+    "The agent looks up the rules on the web, shows a plan and waits for your approval. Then it writes the game and plays trial games. It stops after 3 USD per message. Each search costs about 1 cent.",
+  "Stół gry {} na początku partii": "The table of {1} at the start of a game", "Skrypt zasad": "Script of the rules", "Gracze: {} · wolne miejsca zajmuje komputer": "Players: {1} · the computer takes the free seats",
+  "Zagraj tę wersję w CGFClient. Wybierz w menu Mapy graczy, a przy tej grze Testuj. Wystarczy zacząć partię z komputerem.": "Play this version in CGFClient. Choose Mapy graczy (player maps) in the menu, then Testuj (test) next to this game. Starting a game with the computer is enough.",
+  "Opublikuj grę.": "Publish the game.", "Gra jest opublikowana": "The game is published", "Usuń grę": "Delete the game", "Gra pojawi się tu, gdy agent skończy.": "The game appears here when the agent is done.",
+  "Napisz, co zmienić w zasadach albo w wyglądzie, albo zapytaj.": "Write what to change in the rules or the look, or ask.", "Na przykład: niech gra kończy się po dziesięciu punktach": "For example: let the game end at ten points",
 
   // Answers of the API and reasons from the agent
   "Nick ma od 3 do 16 znaków.": "A nickname has 3 to 16 characters.", "Nick może mieć litery, cyfry, _ i -.": "A nickname can have letters, digits, _ and -.", "Ten nick jest zastrzeżony.": "This nickname is reserved.", "Ten nick jest zajęty.": "This nickname is taken.",

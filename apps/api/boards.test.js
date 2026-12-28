@@ -115,6 +115,35 @@ test("a person alone in a room plays there with the computer", async () => {
 
 test("new tables go only to open servers", async () => {
   const ddb = { send: async () => ({ Item: { servers: [{ url: "1", open: false }, { url: "2", open: true }, { url: "3", open: true }] } }) };
-  assert.equal(await pickTableServer(ddb, "test", () => 0), "2");
-  assert.equal(await pickTableServer(ddb, "test", () => 0.99), "3");
+  assert.equal(await pickTableServer(ddb, "test", "b-poker", () => 0), "2");
+  assert.equal(await pickTableServer(ddb, "test", "b-poker", () => 0.99), "3");
+});
+
+test("a board game of a player has its own servers, and the table gets its pack", async () => {
+  const id = "m-abc-0123abcd";
+  const map = (more) => rows.set("MAP#" + (more.id || id) + "|META", { pk: "MAP#" + id, sk: "META", id, gsi1pk: "PLAYERMAPS", name: "Lewy", view: "board", hash: "ab".repeat(32), players: 3, minPlayers: 1, listed: true, author: "Ala", ...more });
+  map({});
+  servers(one);
+  assert.match((await create(2, id)).error, /zamknięte/);
+  rows.set("SERVERS|player-tables", { pk: "SERVERS", sk: "player-tables", servers: [{ url: "wss://one/player-table", open: true }] });
+  for (const slots of [1, 4]) assert.equal((await create(slots, id)).status, 400, String(slots));
+  const { lobby } = await create(3, id);
+  assert.deepEqual([lobby.mapView, lobby.slots, lobby.minPlayers], ["board", 3, 2]);
+  const path = "/api/lobbies/" + lobby.id;
+  assert.equal((await call("a", "POST", path + "/team", { team: 2 })).status, 400);
+  await call("a", "POST", path + "/ready", { ready: true });
+  assert.equal((await call("a", "POST", path + "/start")).status, 200);
+  rows.get("LOBBY#" + lobby.id + "|META").countdownEndsAt = Date.now() - 1;
+  // The next version does not change a game that has begun.
+  map({ hash: "cd".repeat(32) });
+  const { match } = (await call("a", "GET", path)).lobby;
+  assert.equal(match.url, "wss://one/player-table");
+  const ticket = claims(match);
+  assert.deepEqual([ticket.game, ticket.hash, ticket.seats], [id, "ab".repeat(32), 3]);
+  // Old clients do not get these games.
+  const shelf = async (query) => JSON.parse((await handler({ rawPath: "/api/maps", queryStringParameters: { source: "players", ...query }, requestContext: { http: { method: "GET" } } })).body).maps.map((item) => item.minPlayers);
+  assert.deepEqual([await shelf({}), await shelf({ boards: "1" })], [[], [1]]);
+  map({ players: 1 });
+  assert.match((await create(1, id)).error, /jednej osoby/);
+  rows.clear();
 });

@@ -35,7 +35,7 @@ ROUTES = [
     "GET /api/agent/key", "POST /api/agent/key", "POST /api/agent/key/delete",
     "GET /api/my-maps", "POST /api/my-maps", "GET /api/my-maps/{id}",
     "GET /api/my-maps/{id}/preview", "POST /api/my-maps/{id}/messages", "POST /api/my-maps/{id}/delete",
-    "POST /api/my-maps/{id}/test", "POST /api/my-maps/{id}/publish", "POST /api/my-maps/{id}/unpublish",
+    "POST /api/my-maps/{id}/test", "POST /api/my-maps/{id}/played", "POST /api/my-maps/{id}/publish", "POST /api/my-maps/{id}/unpublish",
 ]
 
 

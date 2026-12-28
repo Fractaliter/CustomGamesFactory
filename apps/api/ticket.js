@@ -1,5 +1,5 @@
 const crypto = require("crypto");
-const { boardOf } = require("./boards");
+const { boardOf, isBoardRoom } = require("./boards");
 
 // The longest match on the match server is 3 hours, and a player who comes back shows the same ticket.
 const TICKET_SEC = 4 * 60 * 60;
@@ -15,13 +15,15 @@ function tableAccess(lobby, sub, env, nowSec) {
   const seats = lobby.seats || [];
   const seat = seats.findIndex((player) => player.sub === sub);
   if (!env.TABLE_TICKET_KEY || !lobby.server || lobby.status !== "started" || seat < 0) return undefined;
-  const claims = { kind: "table", room: lobby.id, game: boardOf(lobby.mapId), seat, seats: lobby.tableSeats || lobby.slots, names: seats.map((player) => player.name), sub, exp: nowSec + TICKET_SEC };
+  // The game of a player is known by its pack, and the room keeps its version.
+  const game = boardOf(lobby.mapId) ? { game: boardOf(lobby.mapId) } : { game: lobby.mapId, hash: lobby.mapHash };
+  const claims = { kind: "table", room: lobby.id, ...game, seat, seats: lobby.tableSeats || lobby.slots, names: seats.map((player) => player.name), sub, exp: nowSec + TICKET_SEC };
   return { url: lobby.server, ticket: issueTicket(claims, env.TABLE_TICKET_KEY) };
 }
 
 // Only for a seated player of a started match with an opponent. Without the settings the match goes through lobby.wire.
 function matchAccess(lobby, sub, env, nowSec) {
-  if (boardOf(lobby.mapId)) return tableAccess(lobby, sub, env, nowSec);
+  if (isBoardRoom(lobby)) return tableAccess(lobby, sub, env, nowSec);
   const players = lobby.players || [];
   const seat = players.findIndex((player) => player.sub === sub);
   if (!env.MATCH_TICKET_KEY || !env.MATCH_URL || lobby.status !== "started" || players.length < 2 || seat < 0) return undefined;

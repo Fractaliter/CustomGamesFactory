@@ -2,6 +2,8 @@
 packages/official-maps/**/*.json text eol=lf
 packages/official-maps/**/*.luau text eol=lf
 packages/pack-schema/old-rules/** text eol=lf
+packages/pack-schema/board-sample/*.json text eol=lf
+packages/pack-schema/board-sample/*.luau text eol=lf
 
 # CGFClient checks the SHA-256 of these files.
 apps/web/board-packs/** -text

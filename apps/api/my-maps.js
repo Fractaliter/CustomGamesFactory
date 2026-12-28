@@ -13,12 +13,14 @@ const MAX_TEXT = 2000;
 const MAX_ENTRIES = 300;
 // One step is one question to the model, at most 15 minutes. After this time the worker is gone.
 const STEP_MS = 20 * 60 * 1000;
-// td: Tower Defense from data. script: a game with its own rules, only for admins for now.
-const KINDS = ["td", "script"];
+// td: Tower Defense from data. script: a game with its own rules. board: a board game. The last two are only for admins for now.
+const KINDS = ["td", "script", "board"];
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"];
 // More than an account can hold. The player has no limit of models to choose from.
 const MAX_IDS = 200;
+// Pictures of the author that a board game may use.
+const MAX_PICTURES = 30;
 const MAX_PUBLISHED_A_DAY = 3;
 const PACKS_URL = "https://dcebka9tigz8y.cloudfront.net";
 const KEY_FORMAT = /^sk-ant-[A-Za-z0-9_-]{20,200}$/;
@@ -137,6 +139,7 @@ function publicMap(item, state) {
     difficulty: item.difficulty,
     model: item.model,
     // Names of the player's own models of buildings and towers, and whether the official ones may be used too.
+    pictures: (item.pictures || []).map((picture) => picture.name),
     looks: item.looks ? { official: item.looks.official, own: item.looks.own.map((look) => look.name), fresh: item.looks.fresh || 0 } : null,
     status: stopped ? "error" : item.status,
     error: stopped ? "Agent przerwał pracę. Ponów próbę." : item.error || "",
@@ -272,21 +275,32 @@ async function readLooks(ddb, table, sub, raw, admin) {
   return { official, own, ...(fresh ? { fresh } : {}) };
 }
 
+// Pictures uploaded by the player, for pieces and boards of the new game. The worker makes copies fit for the game.
+async function readPictures(ddb, table, sub, raw) {
+  const ids = Array.isArray(raw) ? [...new Set(raw.map(String))] : [];
+  if (ids.length > MAX_PICTURES) fail(400, "Gra może mieć najwyżej " + MAX_PICTURES + " obrazków.");
+  const found = await Promise.all(ids.map((id) => getItem(ddb, table, sub, "RES#" + id)));
+  if (found.some((item) => !item || item.status !== "ready" || item.kind !== "2d")) fail(400, "Nie ma obrazka, który został wybrany. Odśwież stronę.");
+  return found.map((item, index) => ({ ref: "obraz-" + (index + 1), name: String(item.name).replace(/\s+/g, " ").trim().slice(0, 48), file: item.s3Key }));
+}
+
 async function createMap(ddb, table, sub, body, deps, admin) {
   const text = readText(body.text);
   const difficulty = String(body.difficulty || "medium");
   const model = String(body.model || MODELS[0]);
   const kind = String(body.kind || "td");
   if (!KINDS.includes(kind)) fail(400, "Nieznany rodzaj gry.");
+  if (kind === "board" && !admin) fail(403, "Planszówki robi na razie tylko administrator.");
   if (kind === "script" && !admin) fail(403, "Gry z własnymi zasadami robi na razie tylko administrator.");
   if (!DIFFICULTIES.includes(difficulty)) fail(400, "Nieznana trudność.");
   if (!MODELS.includes(model)) fail(400, "Nieznany model.");
   const looks = kind === "script" ? await readLooks(ddb, table, sub, body.looks, admin) : null;
+  const pictures = kind === "board" ? await readPictures(ddb, table, sub, body.pictures) : [];
   if ((await ownMaps(ddb, table, sub)).length >= MAX_MAPS) fail(400, "Możesz mieć najwyżej " + MAX_MAPS + " map. Usuń którąś.");
   const id = "m-" + Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
   return start(ddb, table, sub, {
-    pk: owner(sub), sk: mapSk(id), id, name: "", description: text.slice(0, 120), kind, difficulty, model,
-    version: 0, pending: text, createdAt: Date.now(), ...(looks ? { looks } : {}),
+    pk: owner(sub), sk: mapSk(id), id, name: "", description: text.split("\n\n")[0].slice(0, 120), kind, difficulty, model,
+    version: 0, pending: text, createdAt: Date.now(), ...(looks ? { looks } : {}), ...(pictures.length ? { pictures } : {}),
   }, deps);
 }
 
@@ -423,6 +437,11 @@ async function previewMap(ddb, table, sub, id, deps) {
   const item = await readOwned(ddb, table, sub, id);
   if (!item.version) fail(404, "Ta mapa nie ma jeszcze wersji.");
   const folder = draftPrefix(sub, id) + "versions/" + item.version + "/";
+  if (item.kind === "board") {
+    const [info, script, picture] = await Promise.all([readJson(deps.s3, folder + "board.json"), readObject(deps.s3, folder + "script.luau"), readObject(deps.s3, folder + "preview.png")]);
+    // The draft is private, so its picture comes with the answer.
+    return { kind: "board", version: item.version, name: info.name, about: info.about, how: info.how, minPlayers: info.minPlayers, maxPlayers: info.maxPlayers, script: script.toString("utf8"), picture: "data:image/png;base64," + picture.toString("base64") };
+  }
   const [map, catalog, logic] = await Promise.all(["map.json", "catalog.json", "logic.json"].map((name) => readJson(deps.s3, folder + name)));
   if (item.kind === "script") return { ...(map.roads ? previewGame : previewClassic)(map, catalog, logic), version: item.version, script: (await readObject(deps.s3, folder + logic.script)).toString("utf8") };
   const zone = map.buildZones[0];
@@ -480,6 +499,7 @@ function mapRecord(item, manifest, sub, author, id) {
     pk: "MAP#" + id, sk: "META", id, ownerSub: sub, author, official: false, listed: false,
     name: String(item.name || manifest.displayName).slice(0, 40),
     view: manifest.view, kind: manifest.kind, game: item.kind || "td", players: manifest.players, hash: manifest.hash, bytes: manifest.bytes,
+    ...(manifest.kind === "board" ? { minPlayers: manifest.minPlayers } : {}),
     previewUrl: PACKS_URL + "/" + manifest.hash + "/preview.png", fileName: "manifest.json",
     how: hasHow(item) ? item.how : "", howHash: manifest.hash, version: item.version, usd: item.usd || 0, seconds: item.seconds || 0, createdAt: Date.now(),
   };
@@ -496,7 +516,15 @@ async function testMap(ddb, table, sub, id, author, deps) {
   const played = Boolean(state.test && state.test.hash === manifest.hash && state.test.played);
   state.test = { version: item.version, hash: manifest.hash, played };
   await ddb.send(new PutCommand({ TableName: table, Item: state }));
-  return { id: record.id, name: record.name, players: record.players, hash: record.hash, how: record.how };
+  return { id: record.id, name: record.name, view: record.view, players: record.players, minPlayers: record.minPlayers, hash: record.hash, how: record.how };
+}
+
+// A board game needs no room for a trial: the author plays it with the computer and the client says that it has started.
+async function playedMap(ddb, table, sub, id, body) {
+  const item = await readOwned(ddb, table, sub, id);
+  if (item.kind !== "board") fail(400, "Tę mapę sprawdza się w pokoju.");
+  await markPlayed(ddb, table, sub, testId(id), String(body.hash || ""));
+  return publicMap(item, await getItem(ddb, table, sub, pubSk(id)));
 }
 
 // Called when the author starts a match on the private map.
@@ -593,13 +621,14 @@ async function handleMyMaps(event, ddb, table, claims, body, reply, author, inje
   if (method === "GET" && path === "/api/my-maps") return reply(200, { maps: await listMaps(ddb, table, sub) });
   if (method === "POST" && path === "/api/my-maps") return reply(200, { map: await createMap(ddb, table, sub, body, deps, groupsOf(claims).includes("admin")) });
 
-  const match = path.match(/^\/api\/my-maps\/([^/]+)(?:\/(messages|preview|delete|test|publish|unpublish))?$/);
+  const match = path.match(/^\/api\/my-maps\/([^/]+)(?:\/(messages|preview|delete|test|played|publish|unpublish))?$/);
   if (match) {
     const id = decodeURIComponent(match[1]);
     if (method === "GET" && !match[2]) return reply(200, await openMap(ddb, table, sub, id, deps, groupsOf(claims).includes("admin")));
     if (method === "GET" && match[2] === "preview") return reply(200, await previewMap(ddb, table, sub, id, deps));
     if (method === "POST" && match[2] === "messages") return reply(200, { map: await sayMap(ddb, table, sub, id, body, deps, groupsOf(claims).includes("admin")) });
     if (method === "POST" && match[2] === "test") return reply(200, { map: await testMap(ddb, table, sub, id, author, deps) });
+    if (method === "POST" && match[2] === "played") return reply(200, { map: await playedMap(ddb, table, sub, id, body) });
     if (method === "POST" && match[2] === "publish") return reply(200, { map: await publishMap(ddb, table, sub, id, author, deps) });
     if (method === "POST" && match[2] === "unpublish") return reply(200, { map: await unpublishMap(ddb, table, sub, id) });
     if (method === "POST" && match[2] === "delete") return reply(200, await deleteMap(ddb, table, sub, id, deps));

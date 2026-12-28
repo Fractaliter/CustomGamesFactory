@@ -101,6 +101,7 @@ WantedBy=multi-user.target
 
 CADDYFILE = f"""{HOST} {{
 	reverse_proxy /table 127.0.0.1:8091
+	reverse_proxy /player-table 127.0.0.1:8092
 	reverse_proxy 127.0.0.1:8090
 }}
 """

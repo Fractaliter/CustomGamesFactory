@@ -117,6 +117,33 @@ function pretendGame(client, messages) {
   return [{ type: "text", text: "Stawiacie wojowników przy drogach, a co falę bronią oni nexusa." }, call("try_map", { difficulty: "easy" })];
 }
 
+// A board game: finds the rules, asks about the plan, then gives draughts with the first picture of the player on the light pieces.
+function pretendBoard(client, messages) {
+  const call = (name, input) => ({ type: "tool_use", id: "toolu_" + name + "_" + messages.length, name, input });
+  const done = messages.filter((message) => message.role === "assistant").flatMap((message) => message.content).filter((part) => part.type === "tool_use").map((part) => part.name);
+  const said = messages.filter((message) => message.role === "user" && typeof message.content === "string").at(-1).content.split("Gracz pisze:\n").at(-1);
+  if (!done.includes("ask_player")) {
+    return [
+      { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: { query: "zasady gry warcaby" } },
+      { type: "web_search_tool_result", tool_use_id: "srvtoolu_1", content: [{ type: "web_search_result", url: "https://example.com/zasady", title: "Zasady", encrypted_content: "abc", page_age: null }] },
+      call("ask_player", {
+        about: "plan", plan: "Gra dla dwóch osób na planszy 8 na 8. Każdy ma dwanaście pionków. Pionek idzie po skosie, a bicie jest obowiązkowe. Wygrywa ten, kto zbije wszystkie pionki przeciwnika albo zablokuje mu ruch.",
+        missing: "Bez zegara.", question: "Czy tak ma działać ta gra?", options: ["Tak, zrób taką", "Zmień zasady"],
+      }),
+    ];
+  }
+  if (done.includes("try_board") && said.includes("?")) return [{ type: "text", text: "Gdy możesz bić, musisz. Damka bije na dowolną odległość." }];
+  const folder = path.join(client, "Assets/StreamingAssets/Boards/warcaby");
+  const { name, note, about, how, minPlayers, maxPlayers, pieces, pace, signs, looks } = JSON.parse(fs.readFileSync(path.join(folder, "board.json"), "utf8"));
+  const picture = (JSON.stringify(messages).match(/- (obraz-\d+): /) || [])[1];
+  const dressed = looks.map((look) => (picture && look.id === "white" ? { ...look, picture } : look));
+  return [
+    { type: "text", text: "Plansza 8 na 8, po dwanaście pionków, bicie obowiązkowe." },
+    call("write_board", { name: done.includes("try_board") ? name + " " + done.length : name, note, about, how, minPlayers, maxPlayers, pieces, pace, signs, looks: dressed }),
+    call("write_script", { script: fs.readFileSync(path.join(folder, "script.luau"), "utf8") }), call("try_board", {}),
+  ];
+}
+
 // Answers like the Claude API: first a map that is too easy, then harder ones until the bot is pleased. A remark with "?" gets text, "trudn" a harder map.
 function pretendModel(client) {
   const spec = JSON.parse(fs.readFileSync(path.join(client, "tools/sim/example-map.json"), "utf8"));
@@ -135,8 +162,8 @@ function pretendModel(client) {
       return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content: [{ type: "tool_use", id: "toolu_how", name: "write_how", input }], usage: { input_tokens: 3000, output_tokens: 500 } }), 1500);
     }
     if (tools.some((tool) => tool.name === "write_script")) {
-      const content = pretendGame(client, messages);
-      return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content, usage: { input_tokens: 1500, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }), 500);
+      const content = tools.some((tool) => tool.name === "write_board") ? pretendBoard(client, messages) : pretendGame(client, messages);
+      return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content, usage: { input_tokens: 1500, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: content.filter((part) => part.type === "server_tool_use").length } } }), 500);
     }
     const spoken = messages.filter((message) => message.role === "user" && typeof message.content === "string");
     const tries = messages.length - 1 - messages.lastIndexOf(spoken.at(-1));
@@ -183,6 +210,16 @@ function pretendTripo() {
   return server;
 }
 
+// Two uploaded pictures of alicja, for board games.
+function pretendPictures(items, objects) {
+  ["board-warcaby", "board-poker"].forEach((name, index) => {
+    const id = "obrazek-" + (index + 1);
+    const s3Key = "resources/alicja/" + id;
+    objects.set(s3Key, fs.readFileSync(path.join(WEB, "art", name + ".jpg")));
+    items.set("USER#alicja\tRES#" + id, { pk: "USER#alicja", sk: "RES#" + id, id, name: index ? "Karty" : "Znak na pionek", kind: "2d", status: "ready", contentType: "image/jpeg", s3Key });
+  });
+}
+
 // Two pretend accounts, so it is easy to check that one does not see the maps of the other.
 function login(url, response) {
   const back = new URL(url.searchParams.get("redirect_uri") || "/callback", "http://localhost:" + PORT);
@@ -219,6 +256,7 @@ async function main() {
 
   const { items, objects } = load();
   const official = officialMaps(items);
+  if (PRETEND) pretendPictures(items, objects);
   const command = ["dotnet", path.join(bin, "bin/cgf-sim.dll")];
   const packs = path.join(client, "Assets/StreamingAssets/Packs");
   const deps = {
@@ -361,7 +399,12 @@ async function main() {
         return response.end(bytes);
       }
       if (/^\/api\/(models$|my-models|credits|admin\/(models|maps|keys|credits|payments|overview|rooms|audit|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
-      if (url.pathname === "/api/resources") return json(response, 200, { resources: [] });
+      if (url.pathname === "/api/resources") return json(response, 200, { resources: [...items.values()].filter((item) => item.pk === "USER#" + claimsOf(request)?.sub && item.sk.startsWith("RES#")) });
+      if (/^\/api\/resources\/[^/]+\/file$/.test(url.pathname)) {
+        const item = items.get("USER#" + claimsOf(request)?.sub + "\tRES#" + url.pathname.split("/")[3]);
+        response.writeHead(item ? 200 : 404, { "content-type": item?.contentType || "text/plain" });
+        return response.end(item && objects.get(item.s3Key));
+      }
       if (url.pathname === "/api/maps") return json(response, 200, { maps: url.search ? [] : [...items.values()].filter((item) => item.pk.startsWith("MAP#") && item.official) });
       if (url.pathname.startsWith("/api/maps/")) {
         const map = items.get("MAP#" + url.pathname.split("/").pop() + "\tMETA");

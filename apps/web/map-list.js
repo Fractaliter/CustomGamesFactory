@@ -29,6 +29,7 @@
 
   function size(map) {
     // Players of such a map may be rivals or one team, only its rules know.
+    if (isPlayerMap(map) && map.players === 1) return "dla jednej osoby";
     if (isPlayerMap(map)) return "do " + (map.players || "?") + " graczy";
     if (map.id === "siege") return "1–4 graczy razem";
     if (map.players === 2) return "1v1";
@@ -55,7 +56,7 @@
 
   // The card of a map made by a player with the agent.
   function playerCard(map) {
-    const kind = map.game === "script" ? "Gra z własnymi zasadami" : "Tower Defense";
+    const kind = map.view === "board" ? "Planszówka" : map.game === "script" ? "Gra z własnymi zasadami" : "Tower Defense";
     return { id: map.id, name: map.name, text: kind + " · " + size(map) + " · autor: " + (map.author || "gracz"), note: "Praca agenta: " + bill(map), image: map.previewUrl };
   }
 
@@ -81,7 +82,7 @@
   }
 
   async function loadPlayerMaps() {
-    const response = await fetch("/api/maps?source=players");
+    const response = await fetch("/api/maps?source=players&boards=1");
     if (!response.ok) throw new Error("Nie udało się wczytać map graczy.");
     return (await response.json()).maps || [];
   }
