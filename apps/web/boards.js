@@ -44,11 +44,56 @@
       facts: ["Pusta płytka zastępuje dowolną literę.", "Możesz użyć każdego z 3,2 mln słów słownika. Komputer układa tylko te powszechnie znane."],
       credit: true,
     },
+    {
+      id: "warcaby",
+      name: "Warcaby",
+      players: "2 graczy, drugie miejsce może zająć komputer",
+      text: "Zbij wszystkie pionki przeciwnika albo zablokuj mu ruch. Bicie jest obowiązkowe.",
+      goal: "Zostaw przeciwnika bez pionków albo bez ruchu.",
+      steps: [
+        "Pionek idzie o jedno pole po skosie do przodu, a bije w każdą stronę.",
+        "Gdy możesz bić, musisz, i wybierasz drogę z największą liczbą bić.",
+        "Pionek, który kończy ruch w ostatnim rzędzie, zostaje damką. Damka chodzi i bije na dowolną odległość.",
+        "Zbite pionki znikają po całym ruchu.",
+      ],
+      more: ["Remis", "trzy razy ta sama pozycja albo po 15 ruchów każdej strony samymi damkami, bez bicia"],
+      facts: ["Zielone pola pokazują, czym możesz ruszyć.", "Plansza ma 8 × 8 pól, a zasady są międzynarodowe."],
+    },
+    {
+      id: "wyscig",
+      name: "Wyścig pionków",
+      players: "2–4 graczy, resztę miejsc bierze komputer",
+      text: "Obejdź planszę czterema pionkami i wprowadź je do domu, zanim zrobią to inni.",
+      goal: "Ustaw wszystkie cztery pionki w domu.",
+      steps: [
+        "Szóstka wyprowadza pionek z bazy na start i daje jeszcze jeden rzut.",
+        "Gdy cały komplet czeka w bazie, rzucasz do trzech razy.",
+        "Pionek, który staje na polu z cudzym pionkiem, odsyła go do bazy. Na swoim stanąć nie można.",
+        "Po pełnym okrążeniu pionek wchodzi na pola swojego koloru.",
+      ],
+      more: ["Ruch", "po rzucie wskaż podświetlony pionek, a gdy jest tylko jeden, ruszy sam"],
+      facts: ["Kostkę rzuca serwer, więc nikt nie zna wyniku wcześniej."],
+    },
+    {
+      id: "ostatnia",
+      name: "Ostatnia karta",
+      players: "2–4 graczy, resztę miejsc bierze komputer",
+      text: "Dokładaj karty w tym samym kolorze albo z tym samym znakiem. Wygrywa ten, kto pierwszy pozbędzie się wszystkich.",
+      goal: "Zostań bez kart jako pierwszy.",
+      steps: [
+        "Każdy dostaje siedem kart. Karta, którą zagrywasz, musi zgadzać się kolorem, liczbą albo znakiem z kartą na stosie.",
+        "Nie masz ruchu? Dobierz kartę. Jeśli pasuje, możesz ją od razu zagrać.",
+        "STOP zabiera następnemu kolejkę, a ZWROT odwraca kierunek gry. We dwoje ZWROT działa jak STOP.",
+        "Po +2 następny gracz dobiera dwie karty, a po +4 cztery. Traci przy tym kolejkę.",
+      ],
+      more: ["Karty bez koloru", "po nich wybierasz kolor, ale +4 zagrasz tylko wtedy, gdy nie masz kart w kolorze stosu"],
+      facts: ["Karty, które możesz zagrać, są podświetlone.", "Gdy komuś zostaje jedna karta, gra sama to ogłasza."],
+    },
   ];
   const NOTE = "1–4 graczy, resztę miejsc bierze komputer";
 
   function card(game) {
-    return window.CGFLobby.modeCard({ id: game.id, name: game.name, text: game.text, note: NOTE, image: "/art/card-board-" + game.id + ".jpg", href: "/boards/" + game.id });
+    return window.CGFLobby.modeCard({ id: game.id, name: game.name, text: game.text, note: game.players || NOTE, image: "/art/card-board-" + game.id + ".jpg", href: "/boards/" + game.id });
   }
 
   function cards() {
@@ -87,7 +132,7 @@
     const root = el("article", "board-page");
     const hero = el("section", "panel seam board-hero");
     const text = el("div", "board-intro");
-    text.append(el("p", "mode-note", "Planszówka · " + NOTE), el("h1", "", game.name), el("p", "", game.text), playButtons(), el("p", "muted", "W kliencie wybierz Planszówki, potem " + game.name + ". Zagrasz od razu z komputerem albo założysz pokój dla innych."));
+    text.append(el("p", "mode-note", "Planszówka · " + (game.players || NOTE)), el("h1", "", game.name), el("p", "", game.text), playButtons(), el("p", "muted", "W kliencie wybierz Planszówki, potem " + game.name + ". Zagrasz od razu z komputerem albo założysz pokój dla innych."));
     const image = el("img", "board-shot");
     image.src = "/art/board-" + game.id + ".jpg";
     image.alt = game.name + ": stół w trakcie gry";

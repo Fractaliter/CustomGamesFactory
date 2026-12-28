@@ -12,7 +12,8 @@
     "auto-fight",
     "bounty",
     "leak",
-    "lives"
+    "lives",
+    "upgrade"
   ],
   "win": "survive-waves",
   "life": [
@@ -53,5 +54,5 @@
   },
   "shop": [],
   "script": "script.luau",
-  "scriptApi": 1
+  "scriptApi": 2
 }

@@ -1,8 +1,8 @@
 const TWO_CAMPS_RACES = ["Losowa", "Człowiek", "Ork", "Nieumarły", "Nocny elf"];
 const RTS_RACES = ["Losowa", "Anioły", "Demony", "anioly", "demony", "Kuźnicy", "Gajnicy", "Kuznicy", "kuznia", "gaj"];
 // A MOBA room keeps the chosen hero in the race field of a player.
-const MOBA_HEROES = ["Losowa", "Aurelion", "Noctis", "aurelion", "noctis"];
-const SIEGE_HEROES = [...MOBA_HEROES, "Seraphine", "Ignar", "seraphine", "ignar"];
+// Which of them a map really has the client reads from the pack of the map.
+const HEROES = ["Losowa", "Aurelion", "Noctis", "Seraphine", "Ignar", "Vesper", "aurelion", "noctis", "seraphine", "ignar", "vesper"];
 const ALLOWED_SLOTS = [2, 4, 6, 8];
 const LOBBY_NAME_MAX = 32;
 
@@ -31,10 +31,9 @@ function modeOfMap(mapId) {
 
 function racesForMap(mapId) {
   const mode = modeOfMap(mapId);
-  if (mode === "moba") return MOBA_HEROES;
-  if (mode === "siege") return SIEGE_HEROES;
+  if (mode === "moba" || mode === "siege") return HEROES;
   // A map of a player may have heroes or races. The server does not open its pack, so it lets through every known choice.
-  if (mode.startsWith("m-")) return [...TWO_CAMPS_RACES, ...RTS_RACES, ...SIEGE_HEROES];
+  if (mode.startsWith("m-")) return [...TWO_CAMPS_RACES, ...RTS_RACES, ...HEROES];
   return mode === "rts" ? RTS_RACES : TWO_CAMPS_RACES;
 }
 
@@ -77,8 +76,7 @@ function raceAllowed(mapId, race) {
 module.exports = {
   TWO_CAMPS_RACES,
   RTS_RACES,
-  MOBA_HEROES,
-  SIEGE_HEROES,
+  HEROES,
   ALLOWED_SLOTS,
   LOBBY_NAME_MAX,
   allowedSlots,

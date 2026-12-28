@@ -1,0 +1,308 @@
+-- Draughts on 64 fields. The first player has the light pieces and begins. The rules are those of the international game:
+-- men take in every direction, kings go any distance, and the longest way of taking has to be chosen.
+
+local TURN = 90000
+local QUIET = 30        -- moves in a row of kings alone, without taking, that make a draw
+
+local side = {[1] = "white", [2] = "black"}
+local board = {}        -- field -> 1, 2 for men, 11, 12 for kings
+local piece = {}        -- field -> piece on the table
+local current = 1
+local ways = {}         -- what the player may do now
+local step = 0          -- how much of a way is done
+local quiet = 0
+local seen = {}
+local last = {}
+
+local function row(field) return (field - 1) // 8 end
+local function column(field) return (field - 1) % 8 end
+local function dark(field) return (row(field) + column(field)) % 2 == 1 end
+
+-- The fields from every field in the four directions, counted once.
+local RAY = {}
+for field = 1, 64 do
+    RAY[field] = {}
+    for at, way in {{-1, -1}, {-1, 1}, {1, -1}, {1, 1}} do
+        local list = {}
+        local r, c = row(field) + way[1], column(field) + way[2]
+        while r >= 0 and r < 8 and c >= 0 and c < 8 do
+            table.insert(list, r * 8 + c + 1)
+            r += way[1]
+            c += way[2]
+        end
+        RAY[field][at] = list
+    end
+end
+
+local function owner(one) return one and one % 10 end
+
+-- ---- moves: {from, to, to, ..., taken = {fields}}
+
+local function jumps(state, player, from, king, taken, path, out)
+    local found = false
+    for way = 1, 4 do
+        local ray = RAY[from][way]
+        local at = 1
+        while king and ray[at] and not state[ray[at]] do at += 1 end
+        local over = ray[at]
+        if over and state[over] and owner(state[over]) ~= player and not table.find(taken, over) then
+            at += 1
+            while ray[at] and not state[ray[at]] do
+                found = true
+                table.insert(taken, over)
+                table.insert(path, ray[at])
+                jumps(state, player, ray[at], king, taken, path, out)
+                table.remove(path)
+                table.remove(taken)
+                if not king then break end
+                at += 1
+            end
+        end
+    end
+    if not found and #taken > 0 then
+        local move = table.clone(path)
+        move.taken = table.clone(taken)
+        table.insert(out, move)
+    end
+end
+
+local function moves(state, player)
+    local out = {}
+    for field = 1, 64 do
+        local one = state[field]
+        if one and owner(one) == player then
+            state[field] = nil
+            jumps(state, player, field, one > 10, {}, {field}, out)
+            state[field] = one
+        end
+    end
+    if #out > 0 then
+        local most = 0
+        for _, move in out do most = math.max(most, #move.taken) end
+        local best = {}
+        for _, move in out do if #move.taken == most then table.insert(best, move) end end
+        return best
+    end
+    for field = 1, 64 do
+        local one = state[field]
+        if one and owner(one) == player then
+            for way = 1, 4 do
+                if one > 10 or (way <= 2) == (player == 1) then
+                    for _, to in RAY[field][way] do
+                        if state[to] then break end
+                        table.insert(out, {field, to, taken = {}})
+                        if one < 10 then break end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function crowned(player, field) return row(field) == (player == 1 and 0 or 7) end
+
+-- Does a move on a plain board, and gives back what is needed to undo it.
+local function go(state, move)
+    local from, to = move[1], move[#move]
+    local one = state[from]
+    local gone = {}
+    state[from] = nil
+    for at, field in move.taken do
+        gone[at] = state[field]
+        state[field] = nil
+    end
+    state[to] = one < 10 and crowned(one, to) and one + 10 or one
+    return one, gone
+end
+
+local function back(state, move, one, gone)
+    state[move[#move]] = nil
+    state[move[1]] = one
+    for at, field in move.taken do state[field] = gone[at] end
+end
+
+-- ---- the table
+
+local function paint()
+    for field = 1, 64 do
+        if dark(field) then cgf.mark("board", field, "", table.find(last, field) and "gold" or "dark")
+        else cgf.mark("board", field, "", "light") end
+    end
+end
+
+local function tell()
+    local count = {0, 0}
+    for _, one in board do count[owner(one)] += 1 end
+    for player = 1, 2 do cgf.label(player, (player == 1 and "Jasne" or "Ciemne") .. " · zostało " .. count[player]) end
+end
+
+local function offer()
+    paint()
+    -- The computer does not need to be shown what it may move.
+    if cgf.bot(current) then return end
+    local from = {}
+    for _, way in ways do if not table.find(from, way[step + 1]) then table.insert(from, way[step + 1]) end end
+    for _, field in from do cgf.mark("board", field, "", "green") end
+end
+
+local function finish(winner, why)
+    cgf.message(why)
+    print("end " .. (winner or 0))
+    if winner then cgf.win(winner) else cgf.draw() end
+end
+
+local function begin(player)
+    current = player
+    step = 0
+    tell()
+    ways = moves(board, player)
+    if #ways == 0 then return finish(3 - player, "{" .. player .. "} nie ma ruchu") end
+    local key = {tostring(player)}
+    for field = 1, 64 do if dark(field) then table.insert(key, tostring(board[field] or 0)) end end
+    local place = table.concat(key, ",")
+    seen[place] = (seen[place] or 0) + 1
+    if seen[place] == 3 then return finish(nil, "Remis: trzeci raz ta sama pozycja") end
+    if quiet >= QUIET then return finish(nil, "Remis: długo nikt nic nie zbił") end
+    cgf.turn(player, TURN)
+    cgf.allow(player, {take = {"board"}, put = {"board"}})
+    cgf.goal(#ways[1].taken > 0 and "{" .. player .. "} musi bić" or "Ruch: {" .. player .. "}")
+    offer()
+end
+
+local function complete(move)
+    local one = board[move[1]]
+    local king = one > 10
+    go(board, move)
+    local to = move[#move]
+    piece[to], piece[move[1]] = piece[move[1]], nil
+    for _, field in move.taken do
+        cgf.move(piece[field], "taken" .. current)
+        piece[field] = nil
+    end
+    if board[to] > 10 and not king then
+        cgf.paint(piece[to], "queen-" .. side[current])
+        cgf.message("{" .. current .. "} ma damkę")
+    elseif #move.taken > 0 then cgf.message("{" .. current .. "} bije: " .. #move.taken) end
+    if king and #move.taken == 0 then quiet += 1 else
+        quiet = 0
+        -- A place from before this can never come back.
+        seen = {}
+    end
+    last = {move[1], to}
+    print("move " .. current .. " " .. table.concat(move, " ") .. " x " .. table.concat(move.taken, " "))
+    begin(3 - current)
+end
+
+-- One hop of a way. The others that go another way are left out.
+local function hop(id, to)
+    local rest = {}
+    for _, way in ways do
+        if piece[way[1]] == id and way[step + 2] == to then table.insert(rest, way) end
+    end
+    if #rest == 0 then return false end
+    ways = rest
+    step += 1
+    cgf.move(id, "board", to)
+    if step + 1 == #ways[1] then complete(ways[1]) else offer() end
+    return true
+end
+
+cgf.on("move", function(player, id, zone, slot)
+    if player ~= current then return end
+    local _, from = cgf.where(id)
+    if from == slot then return end
+    if hop(id, slot) then return end
+    -- A king may take in one sweep: the end of a way is enough when only one way ends there.
+    local whole
+    for _, way in ways do
+        if piece[way[1]] == id and way[#way] == slot then
+            if whole then return cgf.message("Kilka dróg kończy się na tym polu. Bij pole po polu.", player) end
+            whole = way
+        end
+    end
+    if whole then
+        ways = {whole}
+        for at = step + 2, #whole do hop(id, whole[at]) end
+        return
+    end
+    cgf.message(#ways[1].taken > 0 and "Musisz bić, i to najdłuższą drogą." or "Tak się nie rusza.", player)
+end)
+
+-- ---- the computer
+
+local budget = 0
+
+local function value(state)
+    local sum = 0
+    for field, one in state do
+        local mine = owner(one)
+        local worth
+        if one > 10 then worth = 300
+        else
+            local far = mine == 1 and 7 - row(field) or row(field)
+            -- Men at home guard the last row, and those in the middle can go both ways.
+            worth = 100 + far * far + (far == 0 and 8 or 0) + (column(field) > 1 and column(field) < 6 and 4 or 0)
+        end
+        sum += mine == 1 and worth or -worth
+    end
+    return sum
+end
+
+local function search(state, player, depth, low, high)
+    budget -= 1
+    local list = moves(state, player)
+    if #list == 0 then return -10000 - depth end
+    -- It never stops in the middle of an exchange.
+    if (depth <= 0 and #list[1].taken == 0) or budget <= 0 then return player == 1 and value(state) or -value(state) end
+    for _, move in list do
+        local one, gone = go(state, move)
+        local score = -search(state, 3 - player, depth - 1, -high, -low)
+        back(state, move, one, gone)
+        if score > low then low = score end
+        if low >= high then break end
+    end
+    return low
+end
+
+cgf.on("bot", function(player)
+    if step > 0 then
+        -- Somebody left in the middle of taking.
+        local way = ways[1]
+        for at = step + 2, #way do cgf.drag(player, piece[way[1]], "board", way[at]) end
+        return
+    end
+    local best, list = -100000, {}
+    local state = table.clone(board)
+    budget = 1500
+    if #ways == 1 then list = ways else
+        local share = budget // #ways
+        for _, move in ways do
+            budget = share
+            local one, gone = go(state, move)
+            local score = -search(state, 3 - player, 4, -100000, 100000) + cgf.random(0, 6)
+            back(state, move, one, gone)
+            if score > best then best, list = score, {move} end
+        end
+    end
+    local move = list[1]
+    for at = 2, #move do cgf.drag(player, piece[move[1]], "board", move[at]) end
+end)
+
+cgf.on("timeout", function(player)
+    finish(3 - player, "{" .. player .. "}: czas minął")
+end)
+
+cgf.on("start", function()
+    cgf.zone("board", {kind = "grid", columns = 8, rows = 8, flip = 2})
+    cgf.zone("taken1", {kind = "row", owner = 1, see = "all", title = "Zbite"})
+    cgf.zone("taken2", {kind = "row", owner = 2, see = "all", title = "Zbite"})
+    for field = 1, 64 do
+        if dark(field) and (row(field) < 3 or row(field) > 4) then
+            local player = row(field) > 4 and 1 or 2
+            board[field] = player
+            piece[field] = cgf.piece(side[player], "board", field)
+        end
+    end
+    begin(1)
+end)

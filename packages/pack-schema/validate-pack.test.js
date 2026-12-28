@@ -17,9 +17,14 @@ function oldPack(name) {
   const folder = copyPack(path.join(__dirname, "..", "official-maps", name));
   fs.rmSync(path.join(folder, "script.luau"));
   fs.cpSync(path.join(__dirname, "old-rules", name), folder, { recursive: true });
-  // The pictures of items that came later.
+  // The first official MOBA brought its own ground. Now the client paints it, so the old map borrows the one of the siege.
   const listed = fs.readFileSync(path.join(folder, "catalog.json"), "utf8");
-  fs.readdirSync(path.join(folder, "textures")).filter((file) => file.startsWith("item-") && !listed.includes(file)).forEach((file) => fs.rmSync(path.join(folder, "textures", file)));
+  const siege = path.join(__dirname, "..", "official-maps", "siege", "textures");
+  if (name === "moba") fs.readdirSync(siege).filter((file) => file.startsWith("ground")).forEach((file) => fs.copyFileSync(path.join(siege, file), path.join(folder, "textures", file)));
+  // Heroes, monsters and items that came later.
+  ["textures", "models"].filter((part) => fs.existsSync(path.join(folder, part))).forEach((part) => {
+    fs.readdirSync(path.join(folder, part)).filter((file) => !listed.includes(part + "/" + file)).forEach((file) => fs.rmSync(path.join(folder, part, file)));
+  });
   return folder;
 }
 
@@ -84,8 +89,8 @@ describe("schema 2 pack validator", () => {
       assert.equal(result.mode, "two-camps");
       const logic = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
       const gameMap = JSON.parse(fs.readFileSync(path.join(folder, "map.json"), "utf8"));
-      assert.equal(gameMap.width, 48);
-      assert.equal(gameMap.height, 28);
+      assert.equal(gameMap.width, 64);
+      assert.equal(gameMap.height, 35);
       assert.equal(logic.economy.baseIncome, 7.5);
       assert.equal(logic.economy.mineIncome, 3.75);
       assert.equal(logic.builder.move, "own-half");
@@ -126,9 +131,9 @@ describe("schema 2 pack validator", () => {
       [{}, true, null, "nieznany czasownik upgrade"],
       [{ straznica: ["nie-ma"] }, true, null, "nieznane id nie-ma"],
       [{ straznica: ["portal"] }, true, null, "tylko wieżę w wieżę"],
-      [{ straznica: ["magiczna"], lucznicza: ["magiczna"] }, true, null, "więcej niż jedną wieżę"],
+      [{ straznica: ["magiczna"], lucznicza: ["magiczna"] }, true, null, "więcej niż jeden budynek"],
       [{ straznica: ["lucznicza"], lucznicza: ["straznica"] }, true, null, "za dużo stopni"],
-      [tree, true, (kind) => { if (kind.id === "lodowa") kind.size = 1; }, "musi mieć rozmiar wieży"],
+      [tree, true, (kind) => { if (kind.id === "lodowa") kind.size = 1; }, "musi mieć ten sam rozmiar"],
       [tree, true, (kind) => { if (kind.id === "lodowa") kind.cost = 0; }, "musi kosztować"],
       [{ straznica: ["lucznicza", "magiczna", "lodowa", "ogniowa"] }, true, null, "złe upgrades"],
     ];
@@ -219,7 +224,7 @@ describe("schema 2 pack validator", () => {
 
   it("accepts a moba pack with the old rules and refuses a broken one", async () => {
     const files = readOld("moba");
-    const result = await validator.validatePack(files);
+    const result = await validator.validatePack(files, { checkHash: false });
     assert.equal(result.ok, true, result.errors.join("; "));
     assert.equal(result.mode, "moba");
     const broken = async (name, change) => {

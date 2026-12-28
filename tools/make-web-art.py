@@ -78,7 +78,7 @@ card(RTS, RTS, [
     (sprite(RTS, "aniol-lucznik-walk", (0, 5, 72)), 92, 114), (sprite(RTS, "aniol-budowniczy-walk", (0, 3, 72)), 172, 112), (sprite(RTS, "tree"), 252, 126),
 ], 5)
 card(CAMPS, CAMPS, [
-    (sprite(CAMPS, "barracks"), 48, 74), (sprite(CAMPS, "castle"), 128, 70), (sprite(CAMPS, "archery-range"), 214, 76),
+    (sprite(CAMPS, "aniol-koszary"), 48, 76), (sprite(CAMPS, "aniol-ratusz"), 128, 84), (sprite(CAMPS, "dwor-krag"), 214, 78),
     (sprite(CAMPS, "warrior-walk", (0, 2, 72)), 92, 112), (sprite(CAMPS, "archer-walk", (0, 4, 72)), 150, 114), (sprite(CAMPS, "zaklinacz-walk", (0, 1, 72)), 190, 118),
 ], 7, 0.25)
 

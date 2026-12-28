@@ -1,0 +1,222 @@
+-- A race around a cross of 40 fields, with four pawns for everybody.
+-- A pawn is at 0 in its base, from 1 to 40 on the way, counted from its own start, and from 41 to 44 at home.
+
+local TURN = 30000
+local PAWNS = 4
+local LAST = 44
+local COLOR = {"red", "blue", "green", "gold"}
+
+local COUNT = cgf.players()
+-- Two players sit across the board from each other.
+local corner = COUNT == 2 and {1, 3} or {1, 2, 3, 4}
+local pawn = {}         -- player -> pieces
+local at = {}           -- piece -> how far it went
+local owner = {}
+local current, dice, tries = 1, 0, 0
+
+-- ---- places on the table: 1 to 40 the way, then 4 fields of home and 4 of the base for every corner
+
+local function spots()
+    local list = {}
+    -- The first arm goes up on the left of the top, and the others are the same, turned by a quarter.
+    local arm = {{4, 10}, {4, 9}, {4, 8}, {4, 7}, {4, 6}, {3, 6}, {2, 6}, {1, 6}, {0, 6}, {0, 5}}
+    local function put(x, y) table.insert(list, {60 + x * 88, 60 + y * 88}) end
+    local function turned(x, y, times)
+        for _ = 1, times do x, y = 10 - y, x end
+        put(x, y)
+    end
+    for quarter = 0, 3 do for _, one in arm do turned(one[1], one[2], quarter) end end
+    for quarter = 0, 3 do
+        for far = 1, 4 do turned(5, 10 - far, quarter) end
+        for _, one in {{1, 8}, {2, 8}, {1, 9}, {2, 9}} do turned(one[1], one[2], quarter) end
+    end
+    return list
+end
+
+local function place(player, far, number)
+    local quarter = corner[player] - 1
+    if far == 0 then return 40 + quarter * 8 + 4 + number end
+    if far > 40 then return 40 + quarter * 8 + far - 40 end
+    return (quarter * 10 + far - 1) % 40 + 1
+end
+
+local function slotOf(piece)
+    local player = owner[piece]
+    return place(player, at[piece], table.find(pawn[player], piece))
+end
+
+local function home(player)
+    local count = 0
+    for _, piece in pawn[player] do if at[piece] > 40 then count += 1 end end
+    return count
+end
+
+local function tell()
+    for player = 1, COUNT do cgf.label(player, "W domu: " .. home(player) .. " z " .. PAWNS) end
+end
+
+local function on(slot)
+    return cgf.at("board", slot)
+end
+
+-- Pawns that may go now.
+local function able(player, number)
+    local list, base = {}, false
+    for _, piece in pawn[player] do
+        local far = at[piece]
+        local to = far == 0 and (number == 6 and 1 or nil) or far > 0 and far + number or nil
+        if to and to <= LAST then
+            local there = on(place(player, to, 0))
+            if not (there and owner[there] == player) then
+                -- In the first base only one pawn is offered: they are all the same.
+                if far > 0 then table.insert(list, piece)
+                elseif not base then
+                    base = true
+                    table.insert(list, piece)
+                end
+            end
+        end
+    end
+    return list
+end
+
+local begin
+
+local function pass()
+    local player = current
+    if dice == 6 then return begin(player) end
+    begin(player % COUNT + 1)
+end
+
+local function go(player, piece)
+    local far = at[piece] == 0 and 1 or at[piece] + dice
+    local slot = place(player, far, 0)
+    local there = on(slot)
+    print("go " .. player .. " " .. dice .. " " .. at[piece] .. " " .. far .. (there and " x" .. owner[there] or ""))
+    if there then
+        at[there] = 0
+        cgf.move(there, "board", slotOf(there))
+        cgf.message("{" .. player .. "} zbija pionek: {" .. owner[there] .. "}")
+    elseif far > 40 and at[piece] <= 40 then cgf.message("{" .. player .. "} wprowadza pionek do domu") end
+    at[piece] = far
+    cgf.move(piece, "board", slot)
+    tell()
+    if home(player) == PAWNS then
+        print("end " .. player)
+        return cgf.win(player)
+    end
+    pass()
+end
+
+local function throw(player)
+    dice = cgf.roll(1, 6)
+    print("roll " .. player .. " " .. dice)
+    local list = able(player, dice)
+    if #list == 0 then
+        tries -= 1
+        local again = tries > 0 and dice ~= 6
+        cgf.message("{" .. player .. "}: " .. dice .. (again and ", rzuca dalej" or ", bez ruchu"))
+        if again then return begin(player, tries) end
+        -- Everybody can see the throw before the next one.
+        cgf.turn(nil)
+        cgf.after(1200, pass)
+        return
+    end
+    cgf.message("{" .. player .. "}: " .. dice)
+    if #list == 1 then
+        cgf.turn(nil)
+        cgf.after(900, function() go(player, list[1]) end)
+        return
+    end
+    -- A new turn gives new time, and the computer thinks about the pawn after it saw the dice.
+    cgf.turn(player, TURN)
+    cgf.goal("{" .. player .. "}: wybierz pionek")
+    local slots = {}
+    for _, piece in list do table.insert(slots, slotOf(piece)) end
+    cgf.pick(player, "board", slots)
+end
+
+begin = function(player, left)
+    current = player
+    dice = 0
+    if left then tries = left else
+        -- With nobody on the way there are three throws.
+        tries = 3
+        for _, piece in pawn[player] do
+            -- A pawn at home that still can go forward counts as one on the way.
+            if at[piece] > 0 and at[piece] <= 40 then tries = 1 end
+        end
+        if tries == 3 then
+            local want = LAST
+            for _ = 1, home(player) do
+                local there = false
+                for _, piece in pawn[player] do if at[piece] == want then there = true end end
+                if not there then tries = 1 end
+                want -= 1
+            end
+        end
+    end
+    tell()
+    cgf.turn(player, TURN)
+    cgf.goal("Rzuca: {" .. player .. "}")
+    cgf.buttons(player, {{id = "roll", text = "Rzuć kostką"}})
+end
+
+cgf.on("press", function(player, what)
+    if player == current and what == "roll" and dice == 0 then throw(player) end
+end)
+
+cgf.on("pick", function(player, zone, slot)
+    if player == current and dice > 0 then go(player, on(slot)) end
+end)
+
+local function best(player)
+    local top, score = nil, -1000
+    for _, piece in able(player, dice) do
+        local far = at[piece] == 0 and 1 or at[piece] + dice
+        local slot = place(player, far, 0)
+        local there = on(slot)
+        local value = far + cgf.random(0, 12)
+        if there then value += 60 + at[there] end
+        if far > 40 and at[piece] <= 40 then value += 50 end
+        if at[piece] == 0 then value += 45 end
+        if at[piece] == 1 then value += 20 end
+        -- How many others stand close behind.
+        if far <= 40 then
+            for behind = 1, 6 do
+                local other = on((slot - behind - 1) % 40 + 1)
+                if other and owner[other] ~= player then value -= 9 end
+            end
+        end
+        if value > score then top, score = piece, value end
+    end
+    return top
+end
+
+cgf.on("bot", function(player)
+    if dice == 0 then return cgf.press(player, "roll") end
+    cgf.choose(player, "board", slotOf(best(player)))
+end)
+
+cgf.on("timeout", function(player)
+    if dice == 0 then return throw(player) end
+    go(player, best(player))
+end)
+
+cgf.on("start", function()
+    cgf.zone("board", {spots = spots()})
+    for player = 1, COUNT do
+        pawn[player] = {}
+        local color = COLOR[player]
+        for number = 1, PAWNS do
+            cgf.mark("board", place(player, 40 + number, 0), "", color)
+            cgf.mark("board", place(player, 0, number), "", color)
+            local piece = cgf.piece("p" .. player, "board", place(player, 0, number))
+            pawn[player][number] = piece
+            at[piece] = 0
+            owner[piece] = player
+        end
+        cgf.mark("board", place(player, 1, 0), "", color)
+    end
+    begin(cgf.random(1, COUNT))
+end)

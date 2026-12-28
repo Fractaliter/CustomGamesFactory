@@ -1,0 +1,268 @@
+-- A shedding game in the classic way: match the colour or the sign, and get rid of all cards first.
+-- 108 cards. A face is a colour and a sign: r7, bs (stop), gz (turn back), yd (two cards).
+-- Cards without a colour are w and f (four cards). When they lie on the pile they get one: rw, bf.
+
+local TURN = 25000
+local HAND = 7
+local COLOURS = {"r", "b", "g", "y"}
+local NAMES = {r = "czerwony", b = "niebieski", g = "zielony", y = "żółty"}
+local SIGNS = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "s", "z", "d"}
+
+local COUNT = cgf.players()
+
+local way = 1       -- 1 or -1, around the table
+local colour = ""   -- what has to be matched
+local sign = ""
+local drawn = nil   -- the card taken in this turn; only this one may be played then
+local wild = nil    -- a card on the pile that waits for its colour
+
+local function hand(player) return "hand" .. player end
+
+local function isWild(face) return face == "w" or face == "f" end
+
+local function other(player, steps)
+    return (player - 1 + way * steps) % COUNT + 1
+end
+
+local function hasColour(player)
+    for _, piece in cgf.pieces(hand(player)) do
+        if string.sub(cgf.face(piece), 1, 1) == colour then return true end
+    end
+    return false
+end
+
+local function fits(player, face)
+    if face == "w" then return true end
+    -- The strongest card only when there is nothing in the colour.
+    if face == "f" then return not hasColour(player) end
+    return string.sub(face, 1, 1) == colour or string.sub(face, 2) == sign
+end
+
+-- The places in the hand of cards that may be played now.
+local function playable(player)
+    local list = {}
+    for slot, piece in cgf.pieces(hand(player)) do
+        if (drawn == nil or piece == drawn) and fits(player, cgf.face(piece)) then table.insert(list, slot) end
+    end
+    return list
+end
+
+-- Colours together, then numbers, and cards without a colour at the end.
+local function order(face)
+    if isWild(face) then return face == "w" and 900 or 901 end
+    local last = string.sub(face, 2)
+    return table.find(COLOURS, string.sub(face, 1, 1)) * 100 + (tonumber(last) or 10 + table.find({"s", "z", "d"}, last))
+end
+
+-- When the deck ends, the pile without its top card becomes the new one.
+local function refill()
+    if #cgf.pieces("deck") > 0 then return end
+    local pile = cgf.pieces("pile")
+    for at = 1, #pile - 1 do
+        local face = cgf.face(pile[at])
+        local last = string.sub(face, 2)
+        if last == "w" or last == "f" then cgf.paint(pile[at], last) end
+        cgf.move(pile[at], "deck")
+    end
+    cgf.shuffle("deck")
+end
+
+-- One card to the hand, in its place there. Nil when all cards are in hands.
+local function take(player)
+    refill()
+    local piece = cgf.top("deck")
+    if piece == nil then return nil end
+    local mine = cgf.pieces(hand(player))
+    local slot = #mine + 1
+    for at, one in mine do
+        if order(cgf.face(one)) > order(cgf.face(piece)) then slot = at break end
+    end
+    cgf.move(piece, hand(player), slot)
+    return piece
+end
+
+local function show(player)
+    for one = 1, COUNT do cgf.label(one, "Karty: " .. #cgf.pieces(hand(one))) end
+    cgf.goal(wild and "Kolor wybiera {" .. player .. "}" or "Kolor: " .. NAMES[colour] .. " · potem {" .. other(player, 1) .. "}")
+end
+
+local function begin(player)
+    drawn, wild = nil, nil
+    refill()
+    show(player)
+    cgf.turn(player, TURN)
+    local list = playable(player)
+    if #list > 0 then cgf.pick(player, hand(player), list) end
+    local left = #cgf.pieces("deck")
+    if left > 0 then
+        cgf.pick(player, "deck", {left})
+        cgf.buttons(player, {{id = "draw", text = "Dobierz kartę"}})
+    else
+        cgf.buttons(player, {{id = "pass", text = "Pas"}})
+    end
+end
+
+local function draw(player)
+    local piece = take(player)
+    local face = cgf.face(piece)
+    print("draw " .. player .. " " .. face)
+    cgf.message("{" .. player .. "} dobiera kartę")
+    drawn = piece
+    local list = playable(player)
+    if #list == 0 then return begin(other(player, 1)) end
+    show(player)
+    cgf.turn(player, TURN)
+    cgf.pick(player, hand(player), list)
+    cgf.buttons(player, {{id = "pass", text = "Zatrzymaj kartę"}})
+end
+
+local function pass(player)
+    print("pass " .. player)
+    begin(other(player, 1))
+end
+
+-- What the card on the pile does. Everything of one move is in one line for the judge.
+local function finish(player, face)
+    local log = "play " .. player .. " " .. face
+    local left = #cgf.pieces(hand(player))
+    if left == 0 then
+        print(log)
+        show(player)
+        return cgf.win(player)
+    end
+    if left == 1 then cgf.message("{" .. player .. "}: ostatnia karta!") end
+    local steps = 1
+    if sign == "z" then
+        way = -way
+        -- With two players it is the same as a stop.
+        if COUNT == 2 then steps = 2 else cgf.message("{" .. player .. "} zmienia kierunek") end
+    end
+    if sign == "s" or steps == 2 then
+        steps = 2
+        cgf.message("{" .. other(player, 1) .. "} traci kolejkę")
+    end
+    local more = sign == "d" and 2 or sign == "f" and 4 or 0
+    if more > 0 then
+        steps = 2
+        local victim = other(player, 1)
+        local got = {}
+        for _ = 1, more do
+            local piece = take(victim)
+            if piece then table.insert(got, cgf.face(piece)) end
+        end
+        log ..= " " .. victim .. ":" .. table.concat(got, ",")
+        cgf.message("{" .. victim .. "} dobiera: " .. #got .. ", traci kolejkę")
+    end
+    print(log)
+    begin(other(player, steps))
+end
+
+local function play(player, piece)
+    local face = cgf.face(piece)
+    cgf.move(piece, "pile")
+    if isWild(face) and #cgf.pieces(hand(player)) > 0 then
+        wild, drawn = piece, nil
+        colour, sign = "", face
+        show(player)
+        cgf.turn(player, TURN)
+        local list = {}
+        for _, one in COLOURS do table.insert(list, {id = one, text = NAMES[one]}) end
+        return cgf.buttons(player, list)
+    end
+    if not isWild(face) then colour, sign = string.sub(face, 1, 1), string.sub(face, 2) end
+    finish(player, face)
+end
+
+local function choose(player, one)
+    local face = one .. sign
+    cgf.paint(wild, face)
+    colour = one
+    cgf.message("{" .. player .. "} wybiera kolor: " .. NAMES[one])
+    finish(player, face)
+end
+
+-- The colour that a player has the most of.
+local function best(player)
+    local count, top = {r = 0, b = 0, g = 0, y = 0}, "r"
+    for _, piece in cgf.pieces(hand(player)) do
+        local one = string.sub(cgf.face(piece), 1, 1)
+        if count[one] then count[one] += 1 end
+    end
+    for _, one in COLOURS do if count[one] > count[top] then top = one end end
+    return top
+end
+
+-- ---- the computer: knows its own cards, the pile and how many cards others have
+
+local function bot(player)
+    if wild then return cgf.press(player, best(player)) end
+    local list = playable(player)
+    if #list == 0 then return cgf.press(player, #cgf.pieces("deck") > 0 and drawn == nil and "draw" or "pass") end
+    local mine = cgf.pieces(hand(player))
+    local danger = #cgf.pieces(hand(other(player, 1))) <= 2
+    local liked = best(player)
+    local top, chosen = -math.huge, list[1]
+    for _, slot in list do
+        local face = cgf.face(mine[slot])
+        local first, last = string.sub(face, 1, 1), string.sub(face, 2)
+        local points = cgf.random(0, 5)
+        if isWild(face) then points += danger and 30 or -20
+        else
+            if first == liked then points += 8 end
+            if last == "s" or last == "d" or last == "z" and COUNT == 2 then points += danger and 25 or 4 end
+        end
+        if points > top then top, chosen = points, slot end
+    end
+    cgf.choose(player, hand(player), chosen)
+end
+
+-- ---- the table
+
+cgf.on("start", function()
+    cgf.zone("deck", {kind = "stack", see = "none", title = "Talia"})
+    cgf.zone("pile", {kind = "stack", title = "Stos"})
+    for player = 1, COUNT do cgf.zone(hand(player), {kind = "row", owner = player}) end
+    for _, one in COLOURS do
+        cgf.piece(one .. "0", "deck", nil, "back")
+        for _, last in SIGNS do
+            for _ = 1, 2 do cgf.piece(one .. last, "deck", nil, "back") end
+        end
+    end
+    for _ = 1, 4 do
+        cgf.piece("w", "deck", nil, "back")
+        cgf.piece("f", "deck", nil, "back")
+    end
+    if COUNT == 1 then return cgf.win(1) end
+    -- The first card on the pile is a number, so nobody loses a turn before the game.
+    repeat cgf.shuffle("deck") until tonumber(string.sub(cgf.face(cgf.top("deck")), 2))
+    local first = cgf.top("deck")
+    colour, sign = string.sub(cgf.face(first), 1, 1), string.sub(cgf.face(first), 2)
+    cgf.move(first, "pile")
+    local log = {"deal", cgf.face(first)}
+    for _ = 1, HAND do
+        for player = 1, COUNT do table.insert(log, player .. ":" .. cgf.face(take(player))) end
+    end
+    local player = cgf.random(1, COUNT)
+    table.insert(log, 3, tostring(player))
+    print(table.concat(log, " "))
+    begin(player)
+end)
+
+cgf.on("pick", function(player, zone, slot)
+    if zone == "deck" then return draw(player) end
+    play(player, cgf.pieces(zone)[slot])
+end)
+
+cgf.on("press", function(player, id)
+    if id == "draw" then draw(player)
+    elseif id == "pass" then pass(player)
+    else choose(player, id) end
+end)
+
+cgf.on("timeout", function(player)
+    if wild then choose(player, best(player))
+    elseif drawn or #cgf.pieces("deck") == 0 then pass(player)
+    else draw(player) end
+end)
+
+cgf.on("bot", bot)

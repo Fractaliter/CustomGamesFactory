@@ -280,7 +280,7 @@ describe("factory resources page", () => {
     const env = createDom();
     await renderSignedIn(env);
     const api = env.windowObj.CGFResources;
-    assert.equal(api.SPRITES.length, 70);
+    assert.equal(api.SPRITES.length, 74);
     assert.equal(api.SPRITES.some((item) => item.id === "farm"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "gold-mine"), true);
     assert.equal(api.SPRITES.some((item) => item.id === "tree"), true);
@@ -343,7 +343,7 @@ describe("factory resources page", () => {
     assert.equal(cards.length, 1 + 10 + 2 + 2 + 10 + 10 + 10 + 3);
     const kinds = {};
     api.officialItems([], [{ id: "t-1", name: "Stary" }, { id: "t-2", name: "Nowa", kind: "tower" }]).forEach((item) => { kinds[item.type + "-" + item.kind] = (kinds[item.type + "-" + item.kind] || 0) + 1; });
-    assert.deepEqual(kinds, { "sprite-building": 28, "sprite-unit": 26, "sprite-other": 3, "sprite-tower": 13, "model-unit": 15, "model-tower": 3, "model-building": 2, "model-other": 1 });
+    assert.deepEqual(kinds, { "sprite-building": 32, "sprite-unit": 26, "sprite-other": 3, "sprite-tower": 13, "model-unit": 16, "model-tower": 3, "model-building": 2, "model-other": 1 });
     assert.equal(env.app.textContent.includes("Castle Fight"), false);
     assert.match(env.app.textContent, /Następna/);
     const items = api.officialItems([{ id: "two-camps", name: "Dwa obozy", players: 2, view: "isometric" }]);
@@ -377,7 +377,7 @@ describe("factory resources page", () => {
     assert.equal(polishTower[0].id, "lucznicza");
     const towerKind = api.filterItems(items, { type: "sprite", q: "wieza", page: 1 });
     assert.equal(towerKind.filter((item) => item.note === "Wieża").length, 13);
-    assert.equal(towerKind.length, 13);
+    assert.equal(towerKind.length, 14);
     const tdMap = api.filterItems(items, { type: "sprite", q: "tower defense", page: 1 });
     assert.equal(tdMap.length, 15);
     const page = api.pageSlice(items, 2);
@@ -585,7 +585,7 @@ describe("factory resources page", () => {
     const [prev, next] = shelf.querySelectorAll("button");
     assert.equal(prev.disabled, true);
     next.click();
-    assert.equal(names("model-unit").length, 5);
+    assert.equal(names("model-unit").length, 6);
     assert.notDeepEqual(names("model-unit"), models);
     assert.deepEqual(names("sprite-unit"), sprites);
     assert.equal(next.disabled, true);
@@ -594,7 +594,7 @@ describe("factory resources page", () => {
     // The address brings back the same pages, and a page that is too far becomes the last one.
     const back = createDom({ search: "?page-model-unit=2&page-sprite-unit=99" });
     await renderSignedIn(back);
-    assert.deepEqual(sectionsOf(back), ALL.map((line) => ({ "model-unit: 10": "model-unit: 5", "sprite-unit: 10": "sprite-unit: 6" })[line] || line));
+    assert.deepEqual(sectionsOf(back), ALL.map((line) => ({ "model-unit: 10": "model-unit: 6", "sprite-unit: 10": "sprite-unit: 6" })[line] || line));
     assert.equal(back.location.search, "?page-model-unit=2&page-sprite-unit=3");
 
     const towers = createDom({ search: "?kind=tower" });

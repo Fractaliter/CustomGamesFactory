@@ -17,9 +17,11 @@ PACKS = ROOT / "packages" / "official-maps"
 SITE = ROOT / "apps" / "web"
 CHECK = "--check" in sys.argv
 CLIPS = ("walk", "attack", "mine", "idle", "work")
+# Small things on the grass, only for the game.
+GROUND = ("ozdoba-", "plama-")
 SHOWN = {
-    "two-camps": lambda name: True,
-    "tower-defense": lambda name: name not in ("tree", "builder"),
+    "two-camps": lambda name: not name.startswith(GROUND),
+    "tower-defense": lambda name: name not in ("tree", "builder") and not name.startswith(GROUND),
     # The human units and buildings of RTS are the same pictures as in Dwa obozy.
     "rts": lambda name: name.startswith(("aniol-", "demon-")) or name in ("dom", "gold-mine", "tree"),
 }
@@ -63,7 +65,7 @@ for pack, shown in SHOWN.items():
         put(SITE / "sprites" / pack / path.name, first_row(path) if clip else path.read_bytes())
 for target, name in MODELS.items():
     put(SITE / "models" / target, (PACKS / "moba" / "models" / name).read_bytes())
-for name in ("seraphine", "ignar", "pelzacz", "biegacz", "pancerny", "herszt"):
+for name in ("seraphine", "ignar", "vesper", "pelzacz", "biegacz", "pancerny", "herszt"):
     put(SITE / "models" / "siege" / (name + ".glb"), (PACKS / "siege" / "models" / (name + ".glb")).read_bytes())
 
 print(json.dumps({"changed": len(stale), "files": stale[:8]}))
