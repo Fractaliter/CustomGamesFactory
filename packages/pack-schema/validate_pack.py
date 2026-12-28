@@ -1,4 +1,4 @@
-"""Shared pack validator for schema 1 melee packs and schema 2 mode packs."""
+"""Shared pack validator for schema 1 melee packs, schema 2 mode packs, and schema 3 board games."""
 from __future__ import annotations
 
 import hashlib
@@ -12,6 +12,19 @@ MAX_TRIS = 40000
 MAX_SPRITE_SIDE = 1024
 SCHEMA1_FILES = {"manifest.json", "map.json", "logic.json", "preview.png"}
 SCHEMA2_FILES = SCHEMA1_FILES | {"catalog.json", "paths.json"}
+# A board game made by the agent: rules in a script, pictures of the author, and no map.
+BOARD_FILES = ("board.json", "manifest.json", "preview.png", "script.luau")
+BOARD_ENGINE = 4
+BOARD_BYTES = 8 * 1024 * 1024
+BOARD_SCRIPT = 256 * 1024
+BOARD_PICTURES = 100
+BOARD_LOOKS = 200
+BOARD_TEXTS = {"name": (2, 30), "note": (2, 40), "about": (10, 160), "how": (100, 1200)}
+BOARD_SHAPES = {"disc", "pawn", "card", "tile", "hex", "house", "tower", "road"}
+PICTURE_RE = re.compile(r"^pictures/[a-z][a-z0-9-]{0,24}\.png$")
+LOOK_RE = re.compile(r"^[a-z0-9_ąćęłńóśźż-]{1,24}$")
+CARD_RE = re.compile(r"^[cdhs]([2-9]|1[0-4])$")
+COLOR_RE = re.compile(r"^[0-9a-f]{6}$")
 SCHEMA1_UNITS = {"town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"}
 SCHEMA1_VERBS = ["select", "move", "attack", "hold", "gather", "train"]
 TWO_CAMPS_VERBS = [
@@ -1290,6 +1303,96 @@ def _check_rts_logic(logic, game_map, ids, by_id, catalog, errors):
     _check_number(march.get("leaveRadius"), 0, 8, "march.leaveRadius", errors, integer=True)
 
 
+def _check_board_info(info, manifest, file_map, errors):
+    keys = {"name", "note", "about", "how", "minPlayers", "maxPlayers", "pieces", "engine"}
+    if not _require_keys(info, sorted(keys), "board.json", errors):
+        return
+    extra = set(info) - keys - {"pace", "looks", "signs"}
+    if extra:
+        errors.append(f"board.json: nieznane pola {sorted(extra)}")
+    for key, (low, high) in BOARD_TEXTS.items():
+        if not isinstance(info[key], str) or not low <= len(info[key]) <= high:
+            errors.append(f"board.json {key}: od {low} do {high} znaków")
+    if (info["name"], info["minPlayers"], info["maxPlayers"], info["engine"]) != tuple(manifest.get(key) for key in ("displayName", "minPlayers", "players", "engine")):
+        errors.append("board.json i manifest.json mówią co innego")
+    if "pace" in info and (not _is_int(info["pace"]) or info["pace"] != 0 and not 300 <= info["pace"] <= 5000):
+        errors.append("board.json pace: od 300 do 5000")
+    looks, signs = info.get("looks", []), info.get("signs", [])
+    if not isinstance(looks, list) or not all(isinstance(look, dict) for look in looks) or not isinstance(signs, list):
+        errors.append("board.json: looks i signs to listy")
+        return
+    if info["pieces"] not in ("own", "cards") or (info["pieces"] == "own") != bool(looks) or len(looks) > BOARD_LOOKS:
+        errors.append(f"board.json: pieces own ma od 1 do {BOARD_LOOKS} looks, a cards nie ma żadnych")
+    ids = [look.get("id") for look in looks]
+    for look in looks:
+        name, picture = look.get("id"), look.get("picture", "")
+        fine = isinstance(name, str) and LOOK_RE.match(name) and ids.count(name) == 1
+        fine = fine and not set(look) - {"id", "shape", "color", "ink", "sign", "text", "picture"} and all(isinstance(value, str) for value in look.values())
+        fine = fine and look.get("shape", "") in BOARD_SHAPES | {""} and all(COLOR_RE.match(look[key]) for key in ("color", "ink") if look.get(key))
+        fine = fine and re.match(r"^[a-z]{0,24}$", look.get("sign", "")) and len(look.get("text", "")) <= 14
+        if not fine:
+            errors.append(f"board.json: zły wygląd {name}")
+        elif picture and f"pictures/{picture}.png" not in file_map:
+            errors.append(f"board.json: brak obrazka {picture}")
+    if len(signs) > 3 or not all(isinstance(sign, str) and (sign in ids if info["pieces"] == "own" else CARD_RE.match(sign)) for sign in signs):
+        errors.append("board.json signs: do trzech elementów gry")
+
+
+def _validate_board(manifest, files, file_map, total, errors, check_hash):
+    keys = ("schema", "id", "displayName", "author", "view", "license", "kind", "engine", "minPlayers", "players", "preview", "hash", "bytes")
+    if _require_keys(manifest, keys, "manifest", errors):
+        if set(manifest) != set(keys):
+            errors.append(f"manifest: nieznane pola {sorted(set(manifest) - set(keys))}")
+        if manifest["schema"] != 3 or manifest["view"] != "board" or manifest["preview"] != "preview.png":
+            errors.append("manifest: planszówka ma schema 3, view board i preview.png")
+        if not isinstance(manifest["id"], str) or not ID_RE.match(manifest["id"]):
+            errors.append("manifest.id jest niepoprawne")
+        if not all(isinstance(manifest[key], str) and 1 <= len(manifest[key]) <= 48 for key in ("author", "license")):
+            errors.append("manifest: zły autor albo licencja")
+        if not _is_int(manifest["engine"]) or not 1 <= manifest["engine"] <= BOARD_ENGINE:
+            errors.append(f"manifest.engine od 1 do {BOARD_ENGINE}")
+        if not _is_int(manifest["minPlayers"]) or not _is_int(manifest["players"]) or not 1 <= manifest["minPlayers"] <= manifest["players"] <= 4:
+            errors.append("manifest: planszówka jest dla 1 do 4 graczy")
+    if total > BOARD_BYTES:
+        errors.append(f"planszówka ma {total} B, limit to 8 MB")
+    for name in BOARD_FILES:
+        if name not in file_map:
+            errors.append(f"brak pliku {name}")
+    pictures = [rel for rel in file_map if PICTURE_RE.match(rel)]
+    for rel, data in files:
+        _scan_secrets(rel, data, errors)
+        if rel not in BOARD_FILES and rel not in pictures:
+            errors.append(f"niedozwolony plik {rel}")
+        if rel in pictures or rel == "preview.png":
+            size = png_size(data)
+            if size is None or not 1 <= min(size) <= max(size) <= MAX_SPRITE_SIDE:
+                errors.append(f"{rel} musi być PNG do {MAX_SPRITE_SIDE} px")
+    if len(pictures) > BOARD_PICTURES:
+        errors.append(f"planszówka ma najwyżej {BOARD_PICTURES} obrazków")
+    script = file_map.get("script.luau", b"")
+    try:
+        text = script.decode("utf-8")
+        if not text.strip() or len(script) > BOARD_SCRIPT or "\0" in text:
+            errors.append("script.luau musi być tekstem do 256 KB")
+        if SECRET_RE.search(text):
+            errors.append("script.luau: wygląda na klucz API albo sekret")
+    except UnicodeDecodeError:
+        errors.append("script.luau musi być tekstem UTF-8")
+    try:
+        if "board.json" in file_map:
+            _check_board_info(json.loads(file_map["board.json"].decode("utf-8")), manifest, file_map, errors)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        errors.append("board.json jest nieczytelny")
+    if check_hash:
+        if digest([("manifest.json", canonical_manifest(manifest)), *(file for file in files if file[0] != "manifest.json")]) != manifest.get("hash"):
+            errors.append("hash paczki się nie zgadza")
+        if manifest.get("bytes") != total:
+            errors.append("manifest.bytes nie zgadza się z rozmiarem paczki")
+    if errors:
+        raise PackError(errors)
+    return {"schema": 3, "id": manifest["id"], "kind": "board", "mode": None, "hash": manifest["hash"], "bytes": total}
+
+
 def validate_folder(folder, check_hash=True):
     folder = Path(folder)
     errors = []
@@ -1299,6 +1402,12 @@ def validate_folder(folder, check_hash=True):
     total = sum(len(data) for _, data in files)
     if total > MAX_BYTES:
         errors.append(f"paczka ma {total} B, limit to 32 MB")
+    try:
+        first = json.loads(file_map["manifest.json"].decode("utf-8")) if "manifest.json" in file_map else None
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise PackError([f"nieczytelny JSON: {error}"]) from error
+    if isinstance(first, dict) and first.get("kind") == "board":
+        return _validate_board(first, files, file_map, total, errors, check_hash)
     for required in ("manifest.json", "map.json", "logic.json", "preview.png"):
         if required not in file_map:
             errors.append(f"brak pliku {required}")

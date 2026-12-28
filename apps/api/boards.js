@@ -1,5 +1,6 @@
 // Board games with people. A room of a board game has "b-<game>" as its map. The table server (tools/tables in CGFClient)
-// counts the game, and every room keeps one server until the end.
+// counts the game, and every room keeps one server until the end. A board game made by a player has the id of a player map and
+// the view "board". Other servers count those, so a bad script of a player cannot stop the official games.
 const { GetCommand } = require("@aws-sdk/lib-dynamodb");
 
 const INDEX_URL = process.env.CGF_BOARDS_URL || "https://customgamesfactory.com/board-packs/index.json";
@@ -30,13 +31,19 @@ async function findBoard(mapId) {
   return board && board.name && board.maxPlayers >= 2 ? board : null;
 }
 
+// Also for a map record. Players of a board game have no teams and no races.
+function isBoardRoom(lobby) {
+  return Boolean(boardOf(lobby.mapId)) || lobby.mapView === "board";
+}
+
 // The list of table servers: { pk: "SERVERS", sk: "tables", servers: [{ url, open }] }, written by infra/aws/provision-tables.py.
+// "player-tables" is the same for games of players.
 // A server that is not open gets no new tables, and its old ones play to the end.
-async function pickTableServer(ddb, table, chance = Math.random) {
+async function pickTableServer(ddb, table, mapId, chance = Math.random) {
   if (!process.env.TABLE_TICKET_KEY) return "";
-  const { Item } = await ddb.send(new GetCommand({ TableName: table, Key: { pk: "SERVERS", sk: "tables" } }));
+  const { Item } = await ddb.send(new GetCommand({ TableName: table, Key: { pk: "SERVERS", sk: boardOf(mapId) ? "tables" : "player-tables" } }));
   const open = ((Item && Item.servers) || []).filter((server) => server.open);
   return open.length ? open[Math.floor(chance() * open.length)].url : "";
 }
 
-module.exports = { boardOf, findBoard, pickTableServer };
+module.exports = { boardOf, findBoard, isBoardRoom, pickTableServer };

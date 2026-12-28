@@ -67,7 +67,47 @@ def reseal(folder):
     return manifest["hash"]
 
 
+# What has to be refused in a board game: a file, and how it is broken. The other validator has the same list.
+def board_faults():
+    def info(**changes):
+        return lambda data: json.dumps({**json.loads(data), **changes}).encode("utf-8")
+    look = {"id": "a", "shape": "disc"}
+    own = {"pieces": "own", "signs": []}
+    return [
+        ("manifest.json", info(schema=2)), ("manifest.json", info(engine=99)), ("manifest.json", info(players=5)), ("manifest.json", info(minPlayers=5)), ("manifest.json", info(view="action3d")), ("manifest.json", info(extra=1)),
+        ("manifest.json", info(displayName="Inna")), ("board.json", info(name="X")), ("board.json", info(how="Krótko")), ("board.json", info(maxPlayers=3)), ("board.json", info(extra=1)), ("board.json", info(pace=10)),
+        ("board.json", info(looks=[look])), ("board.json", info(pieces="own")), ("board.json", info(**own, looks=[look, look])), ("board.json", info(**own, looks=[{**look, "shape": "kula"}])),
+        ("board.json", info(**own, looks=[{**look, "picture": "obraz-1"}])), ("board.json", info(**own, looks=[{**look, "color": "red"}])), ("board.json", info(signs=["s99"])), ("board.json", lambda data: b"{"),
+        ("script.luau", lambda data: b""), ("script.luau", lambda data: b"\xff\xfe"), ("script.luau", lambda data: b"-" * (256 * 1024 + 1)), ("script.luau", lambda data: b"-- sk-aaaaaaaaaaaaaaaa"), ("script.luau", None),
+        ("preview.png", lambda data: b"GIF"), ("preview.png", None), ("map.json", lambda data: b"{}"), ("pictures/obraz-1.gif", lambda data: b"GIF"), ("pictures/obraz-1.png", lambda data: b"GIF"), ("run.exe", lambda data: b"MZ"),
+    ]
+
+
 class PackContractTests(unittest.TestCase):
+    def test_board_game(self):
+        self.assertEqual(validate_folder(SCHEMA_DIR / "board-sample")["kind"], "board")
+        for number, (name, change) in enumerate(board_faults()):
+            folder = copy_pack(SCHEMA_DIR / "board-sample")
+            try:
+                path = folder / name
+                path.parent.mkdir(exist_ok=True)
+                old = path.read_bytes() if path.exists() else b""
+                path.unlink(missing_ok=True)
+                if change:
+                    path.write_bytes(change(old))
+                with self.assertRaises(PackError, msg=f"{number} {name}"):
+                    validate_folder(folder, check_hash=False)
+            finally:
+                shutil.rmtree(folder)
+        folder = copy_pack(SCHEMA_DIR / "board-sample")
+        try:
+            with (folder / "script.luau").open("ab") as script:
+                script.write(b"\n")
+            with self.assertRaisesRegex(PackError, "hash"):
+                validate_folder(folder)
+        finally:
+            shutil.rmtree(folder)
+
     def test_schema1_ash_valley_still_validates(self):
         folder = copy_pack(ASH_VALLEY)
         try:

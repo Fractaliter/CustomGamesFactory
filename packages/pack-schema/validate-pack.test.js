@@ -419,3 +419,35 @@ describe("schema 2 pack validator", () => {
     }
   });
 });
+
+describe("board game", () => {
+  const sample = () => validator.readFolder(path.join(__dirname, "board-sample"));
+  const info = (changes) => (data) => Buffer.from(JSON.stringify({ ...JSON.parse(data), ...changes }));
+  const raw = (text) => () => Buffer.from(text, "latin1");
+  const look = { id: "a", shape: "disc" };
+  const own = (...looks) => info({ pieces: "own", signs: [], looks });
+  // The other validator has the same list.
+  const faults = [
+    ["manifest.json", info({ schema: 2 })], ["manifest.json", info({ engine: 99 })], ["manifest.json", info({ players: 5 })], ["manifest.json", info({ minPlayers: 5 })], ["manifest.json", info({ view: "action3d" })], ["manifest.json", info({ extra: 1 })],
+    ["manifest.json", info({ displayName: "Inna" })], ["board.json", info({ name: "X" })], ["board.json", info({ how: "Krótko" })], ["board.json", info({ maxPlayers: 3 })], ["board.json", info({ extra: 1 })], ["board.json", info({ pace: 10 })],
+    ["board.json", info({ looks: [look] })], ["board.json", info({ pieces: "own" })], ["board.json", own(look, look)], ["board.json", own({ ...look, shape: "kula" })],
+    ["board.json", own({ ...look, picture: "obraz-1" })], ["board.json", own({ ...look, color: "red" })], ["board.json", info({ signs: ["s99"] })], ["board.json", raw("{")],
+    ["script.luau", raw(" ")], ["script.luau", raw("\xff\xfe")], ["script.luau", raw("-".repeat(256 * 1024 + 1))], ["script.luau", raw("-- sk-aaaaaaaaaaaaaaaa")], ["script.luau", null],
+    ["preview.png", raw("GIF")], ["preview.png", null], ["map.json", raw("{}")], ["pictures/obraz-1.gif", raw("GIF")], ["pictures/obraz-1.png", raw("GIF")], ["run.exe", raw("MZ")],
+  ];
+
+  it("accepts the game made by cgf-sim and refuses broken ones", async () => {
+    const good = await validator.validatePack(sample());
+    assert.deepEqual([good.errors, good.kind], [[], "board"]);
+    for (const [index, [name, change]] of faults.entries()) {
+      const files = sample();
+      const old = files[name];
+      delete files[name];
+      if (change) files[name] = change(old);
+      assert.equal((await validator.validatePack(files, { checkHash: false })).ok, false, index + " " + name);
+    }
+    const files = sample();
+    files["script.luau"] = Buffer.concat([files["script.luau"], Buffer.from("\n")]);
+    assert.match((await validator.validatePack(files)).errors.join(), /hash/);
+  });
+});

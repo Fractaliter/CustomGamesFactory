@@ -18,7 +18,7 @@ const { handleWebhook, readWallet, startCheckout } = require("./payments");
 const { handleMyModels, handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
 const { handleReport, report } = require("./errors");
-const { boardOf, findBoard, pickTableServer } = require("./boards");
+const { boardOf, findBoard, isBoardRoom, pickTableServer } = require("./boards");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_KICKED = 100;
@@ -49,7 +49,7 @@ exports.handler = async (event) => {
     const claims = event.requestContext?.authorizer?.jwt?.claims || null;
     const body = parseBody(event);
 
-    if (method === "GET" && path === "/api/maps") return reply(200, { maps: event.queryStringParameters?.source === "players" ? await listPlayerMaps() : await listMaps() });
+    if (method === "GET" && path === "/api/maps") return reply(200, { maps: event.queryStringParameters?.source === "players" ? await listPlayerMaps(event.queryStringParameters.boards === "1") : await listMaps() });
     const mapMatch = path.match(/^\/api\/maps\/([^/]+)$/);
     if (method === "GET" && mapMatch) return reply(200, { map: await readMap(decodeURIComponent(mapMatch[1])) });
     if (method === "GET" && path === "/api/lobbies") return reply(200, { lobbies: await listLobbies() });
@@ -268,7 +268,8 @@ async function listMaps() {
     .sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
-async function listPlayerMaps() {
+// Clients before 1.4 cannot open board games of players, so only those who ask for them get them.
+async function listPlayerMaps(boards) {
   const result = await ddb.send(new QueryCommand({
     TableName: TABLE,
     IndexName: "gsi1",
@@ -277,7 +278,7 @@ async function listPlayerMaps() {
     ScanIndexForward: false,
     Limit: 100,
   }));
-  return (result.Items || []).filter((item) => mapIsPlayable(item)).map(publicMap);
+  return (result.Items || []).filter((item) => mapIsPlayable(item) && (boards || item.view !== "board")).map(publicMap);
 }
 
 async function readMap(id) {
@@ -332,11 +333,14 @@ async function createLobby(user, body) {
   const mapId = String(body.mapId || "");
   const slots = Number(body.slots);
   if (!name) fail(400, "Podaj nazwę gry.");
-  if (!boardOf(mapId) && !allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
+  if (!isPlayerMapId(mapId) && !boardOf(mapId) && !allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
   const map = await requireOfferedMap(mapId, user);
-  if (boardOf(mapId)) {
-    if (!Number.isInteger(slots) || slots < Math.max(2, map.minPlayers) || slots > map.maxPlayers) fail(400, "Przy tym stole siada od " + Math.max(2, map.minPlayers) + " do " + map.maxPlayers + " graczy.");
-    if (!(await pickTableServer(ddb, TABLE))) fail(400, TABLES_CLOSED);
+  const table = map.view === "board";
+  const least = Math.max(2, map.minPlayers || 0);
+  if (table) {
+    if (Number(map.players) < 2) fail(400, "To gra dla jednej osoby. Zagraj w nią bez pokoju.");
+    if (!Number.isInteger(slots) || slots < least || slots > map.players) fail(400, "Przy tym stole siada od " + least + " do " + map.players + " graczy.");
+    if (!(await pickTableServer(ddb, TABLE, mapId))) fail(400, TABLES_CLOSED);
   } else if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
   const open = await listLobbies();
@@ -364,7 +368,7 @@ async function createLobby(user, body) {
     hostSub: user.sub,
     hostName: user.name,
     slots,
-    minPlayers: boardOf(mapId) ? Math.max(2, map.minPlayers) : 1,
+    minPlayers: table ? least : 1,
     nobody: [],
     players: [seat(user, [])],
     chat: [chatLine("Gra", user.name + " utworzył grę. Ustaw gotowość.")],
@@ -446,7 +450,7 @@ async function setReady(id, user, body, net) {
 async function setRace(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
-    if (boardOf(lobby.mapId)) fail(400, "W planszówkach nie ma ras.");
+    if (isBoardRoom(lobby)) fail(400, "W planszówkach nie ma ras.");
     const race = String(body.race || "");
     if (!raceAllowed(lobby.mapId, race)) fail(400, "Nieznana rasa.");
     const player = seated(lobby, user);
@@ -460,7 +464,7 @@ async function setRace(id, user, body) {
 async function setTeam(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
-    if (boardOf(lobby.mapId)) fail(400, "W planszówkach nie ma drużyn.");
+    if (isBoardRoom(lobby)) fail(400, "W planszówkach nie ma drużyn.");
     const team = Number(body.team);
     const player = seated(lobby, user);
     if (player.team === team) return lobby;
@@ -531,8 +535,8 @@ async function startLobby(id, user) {
       lobby.expiresAt = freshExpiry();
       return lobby;
     }
-    if (boardOf(lobby.mapId)) {
-      lobby.server = await pickTableServer(ddb, TABLE);
+    if (isBoardRoom(lobby)) {
+      lobby.server = await pickTableServer(ddb, TABLE, lobby.mapId);
       if (!lobby.server) fail(400, TABLES_CLOSED);
     }
     if (isTestMapId(lobby.mapId)) await markPlayed(ddb, TABLE, user.sub, lobby.mapId, lobby.mapHash);
@@ -568,7 +572,7 @@ function settleCountdown(lobby) {
   if (isInactiveMapId(lobby.mapId) && !isPlayerMapId(lobby.mapId) && !boardOf(lobby.mapId)) return ticksChanged;
   lobby.status = "started";
   // Somebody may leave the room later, and the places at the table must not move then: a place shows its cards.
-  if (boardOf(lobby.mapId)) {
+  if (isBoardRoom(lobby)) {
     lobby.seats = lobby.players.map(({ sub, name }) => ({ sub, name }));
     lobby.tableSeats = tableSeats(lobby);
   }
@@ -649,6 +653,7 @@ function publicMap(item) {
     official: Boolean(item.official),
     view: item.view || "",
     kind: item.kind || "",
+    ...(item.view === "board" ? { minPlayers: item.minPlayers } : {}),
     players: Number(item.players) || 0,
     hash: item.hash || "",
     bytes: item.bytes || 0,
@@ -666,6 +671,7 @@ function publicLobbySummary(item) {
     mapId: item.mapId,
     mapName: item.mapName,
     mapHash: item.mapHash || "",
+    mapView: item.mapView || "",
     hostName: item.hostName,
     hostSub: item.hostSub,
     slots: item.slots,

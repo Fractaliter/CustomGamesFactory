@@ -4,6 +4,8 @@ const MAX_TRIANGLES = 15000;
 const MAX_READ = 1500000;
 const MAX_BYTES = 3 * 1024 * 1024;
 const TEXTURE = 1024;
+// The longest side of a picture in a board game.
+const PICTURE = 1024;
 const MAX_PIXELS = 8192 * 8192;
 
 // The reason is for the player.
@@ -211,4 +213,12 @@ async function prepare(bytes) {
   return { bytes: file, triangles: count(), wide };
 }
 
-module.exports = { ModelProblem, prepareModel };
+// A picture of a board game: a small PNG that every client reads. An animation gives its first frame.
+async function preparePicture(bytes) {
+  const { sharp } = await tools();
+  const { data, info } = await sharp(bytes, { limitInputPixels: MAX_PIXELS }).rotate().resize(PICTURE, PICTURE, { fit: "inside", withoutEnlargement: true })
+    .png({ palette: true, quality: 90 }).toBuffer({ resolveWithObject: true });
+  return { bytes: data, wide: info.width, high: info.height };
+}
+
+module.exports = { ModelProblem, prepareModel, preparePicture };

@@ -81,7 +81,7 @@
   }
 
   async function loadPlayerMaps() {
-    const response = await fetch("/api/maps?source=players");
+    const response = await fetch("/api/maps?source=players&boards=1");
     if (!response.ok) throw new Error("Nie udało się wczytać map graczy.");
     return (await response.json()).maps || [];
   }
