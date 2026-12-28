@@ -1,6 +1,31 @@
 {
   "boards": [
     {
+      "id": "ostatnia",
+      "version": 1,
+      "engine": 3,
+      "name": "Ostatnia karta",
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "files": [
+        {
+          "path": "ostatnia/board.json",
+          "sha256": "5b5432ef986f376b8548ed77241876031b4b570245c58713b56fad5000f592a4",
+          "size": 7469
+        },
+        {
+          "path": "ostatnia/script.luau",
+          "sha256": "b8918bc5ad4970e4424d7a0fcf0dc3f790a40dfc9765b27e6d2ddd26aa18f785",
+          "size": 9454
+        },
+        {
+          "path": "ostatnia/en.json",
+          "sha256": "633ba4a1809c31629281011651d637bc3479012955933cc470189bf12d57c98e",
+          "size": 2152
+        }
+      ]
+    },
+    {
       "id": "poker",
       "version": 2,
       "engine": 1,

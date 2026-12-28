@@ -74,6 +74,21 @@
       more: ["Ruch", "po rzucie wskaż podświetlony pionek, a gdy jest tylko jeden, ruszy sam"],
       facts: ["Kostkę rzuca serwer, więc nikt nie zna wyniku wcześniej."],
     },
+    {
+      id: "ostatnia",
+      name: "Ostatnia karta",
+      players: "2–4 graczy, resztę miejsc bierze komputer",
+      text: "Dokładaj karty w tym samym kolorze albo z tym samym znakiem. Wygrywa ten, kto pierwszy pozbędzie się wszystkich.",
+      goal: "Zostań bez kart jako pierwszy.",
+      steps: [
+        "Każdy dostaje siedem kart. Karta, którą zagrywasz, musi zgadzać się kolorem, liczbą albo znakiem z kartą na stosie.",
+        "Nie masz ruchu? Dobierz kartę. Jeśli pasuje, możesz ją od razu zagrać.",
+        "STOP zabiera następnemu kolejkę, a ZWROT odwraca kierunek gry. We dwoje ZWROT działa jak STOP.",
+        "Po +2 następny gracz dobiera dwie karty, a po +4 cztery. Traci przy tym kolejkę.",
+      ],
+      more: ["Karty bez koloru", "po nich wybierasz kolor, ale +4 zagrasz tylko wtedy, gdy nie masz kart w kolorze stosu"],
+      facts: ["Karty, które możesz zagrać, są podświetlone.", "Gdy komuś zostaje jedna karta, gra sama to ogłasza."],
+    },
   ];
   const NOTE = "1–4 graczy, resztę miejsc bierze komputer";
 
