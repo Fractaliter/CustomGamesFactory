@@ -1,0 +1,20 @@
+{
+  "id": "wyscig",
+  "version": 1,
+  "engine": 3,
+  "name": "Wyścig pionków",
+  "note": "2–4 graczy, kostka",
+  "about": "Obejdź planszę czterema pionkami i wprowadź je do domu, zanim zrobią to inni.",
+  "how": "Szóstka wyprowadza pionek z bazy na start i daje jeszcze jeden rzut. Gdy cały komplet czeka w bazie, rzucasz do trzech razy. Pionek, który staje na polu z cudzym pionkiem, zbija go i odsyła do bazy. Na swoim pionku stanąć nie można. Po pełnym okrążeniu pionek wchodzi na pola swojego koloru. Wygrywa ten, kto pierwszy ustawi tam wszystkie cztery. Po rzucie wskaż podświetlony pionek.",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "pieces": "own",
+  "pace": 900,
+  "signs": ["p1", "p2", "p3"],
+  "looks": [
+    { "id": "p1", "shape": "pawn", "color": "c0332a" },
+    { "id": "p2", "shape": "pawn", "color": "2f6fc0" },
+    { "id": "p3", "shape": "pawn", "color": "3f9a4a" },
+    { "id": "p4", "shape": "pawn", "color": "e0a92e" }
+  ]
+}

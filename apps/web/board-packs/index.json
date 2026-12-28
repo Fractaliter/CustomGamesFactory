@@ -79,6 +79,46 @@
           "size": 313
         }
       ]
+    },
+    {
+      "id": "warcaby",
+      "version": 1,
+      "engine": 3,
+      "name": "Warcaby",
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "files": [
+        {
+          "path": "warcaby/board.json",
+          "sha256": "3cfdd71b050387280e46a32b99006016d16ba29ba3cfb04ae4bf9f94a2e3ffab",
+          "size": 1104
+        },
+        {
+          "path": "warcaby/script.luau",
+          "sha256": "41cc200ed16b8bd5999aaabf928f31e21993b035c32746964b5fff90cb553da8",
+          "size": 10673
+        }
+      ]
+    },
+    {
+      "id": "wyscig",
+      "version": 1,
+      "engine": 3,
+      "name": "Wyścig pionków",
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "files": [
+        {
+          "path": "wyscig/board.json",
+          "sha256": "7270ec491520a0820a9f5cf30536db8b545513f1be95c20d70e258de6b85acda",
+          "size": 964
+        },
+        {
+          "path": "wyscig/script.luau",
+          "sha256": "a1d55a2b97746cf7ce0bdeb6db895997ae75c706f14f4a8f4583811e3ef8e235",
+          "size": 7589
+        }
+      ]
     }
   ]
 }
