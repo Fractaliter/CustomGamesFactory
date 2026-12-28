@@ -2,7 +2,7 @@
   "boards": [
     {
       "id": "poker",
-      "version": 1,
+      "version": 2,
       "engine": 1,
       "name": "Texas Hold'em",
       "minPlayers": 2,
@@ -10,19 +10,24 @@
       "files": [
         {
           "path": "poker/board.json",
-          "sha256": "93ea9c5dfe1a2301398b8a98a504c620ea241ed5eeef008e4afd42f496d72ee6",
+          "sha256": "ab4d5c826298077bf71dfb6583102acd1f93b4b1341a8cad890178aaff00c7fe",
           "size": 680
         },
         {
           "path": "poker/script.luau",
           "sha256": "b0c4204956d65084d26ddc446ff6d9a6517a3de0e3f30ff89347ac14d2ce5867",
           "size": 14403
+        },
+        {
+          "path": "poker/en.json",
+          "sha256": "8d27dfd239eb3fd99f2282981ce500ef4581be3049a2fdc9962f9e2846893f2d",
+          "size": 1870
         }
       ]
     },
     {
       "id": "rumi",
-      "version": 2,
+      "version": 3,
       "engine": 1,
       "name": "Rumi",
       "minPlayers": 2,
@@ -30,19 +35,24 @@
       "files": [
         {
           "path": "rumi/board.json",
-          "sha256": "574d4bb5e3eb31813fd9f9e919a495c72dc64522c9e2d8bcdba1a484632ffdff",
+          "sha256": "f3261d736e8d18b257d751f77b441cfa2b87b9e9cd34ebda462be9435527c6f1",
           "size": 692
         },
         {
           "path": "rumi/script.luau",
           "sha256": "11eb99b3b0030d2578bbffc1c34e97c7bb65b89330d936506918c216530c337f",
           "size": 21801
+        },
+        {
+          "path": "rumi/en.json",
+          "sha256": "499f6a5fc6888ba5b41b7fdfd7a74c3df7d2285fb50e89c5a124502f95fea1d0",
+          "size": 2084
         }
       ]
     },
     {
       "id": "slowolejka",
-      "version": 3,
+      "version": 4,
       "engine": 2,
       "name": "Słowolejka",
       "minPlayers": 2,
@@ -50,13 +60,18 @@
       "files": [
         {
           "path": "slowolejka/board.json",
-          "sha256": "61160290866d1fc7e6c7761116b644cc1fddaa8688f9fff714f364ec72b5ca9e",
+          "sha256": "19945be7b8d6c6d7cb6614eb7e4250be0a1569aee449f6aed3e996399eeeaa54",
           "size": 888
         },
         {
           "path": "slowolejka/script.luau",
           "sha256": "72e620381817f0e839978471207e484ca86fa338408818200f1b11c3c389daed",
           "size": 21066
+        },
+        {
+          "path": "slowolejka/en.json",
+          "sha256": "368d11bfdd55a4010c38a6cd346948c5bbb9191b7b4b496353e710464b795071",
+          "size": 2672
         },
         {
           "path": "words/pl-common.bin",
@@ -97,6 +112,11 @@
           "path": "warcaby/script.luau",
           "sha256": "41cc200ed16b8bd5999aaabf928f31e21993b035c32746964b5fff90cb553da8",
           "size": 10673
+        },
+        {
+          "path": "warcaby/en.json",
+          "sha256": "e82ad34d333aef1be2adf4d0e903895f1d7c60357869555f76d0117b8a66b637",
+          "size": 1859
         }
       ]
     },
@@ -117,6 +137,11 @@
           "path": "wyscig/script.luau",
           "sha256": "a1d55a2b97746cf7ce0bdeb6db895997ae75c706f14f4a8f4583811e3ef8e235",
           "size": 7589
+        },
+        {
+          "path": "wyscig/en.json",
+          "sha256": "9e0778f88ea7928dbe0fc1b286800cc70a50d89f858bdc28d3d67bc3be6dc8a0",
+          "size": 1388
         }
       ]
     }

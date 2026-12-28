@@ -1,6 +1,6 @@
 {
   "id": "poker",
-  "version": 1,
+  "version": 2,
   "engine": 1,
   "name": "Texas Hold'em",
   "note": "2–4 graczy, żetony",

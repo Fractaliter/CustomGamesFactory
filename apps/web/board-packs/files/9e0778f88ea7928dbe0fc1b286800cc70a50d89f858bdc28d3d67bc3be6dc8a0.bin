@@ -1,0 +1,14 @@
+{
+  "Wyścig pionków": "Pawn race",
+  "2–4 graczy, kostka": "2–4 players, dice",
+  "Obejdź planszę czterema pionkami i wprowadź je do domu, zanim zrobią to inni.": "Take four pawns around the board and bring them home before the others do.",
+  "Szóstka wyprowadza pionek z bazy na start i daje jeszcze jeden rzut. Gdy cały komplet czeka w bazie, rzucasz do trzech razy. Pionek, który staje na polu z cudzym pionkiem, zbija go i odsyła do bazy. Na swoim pionku stanąć nie można. Po pełnym okrążeniu pionek wchodzi na pola swojego koloru. Wygrywa ten, kto pierwszy ustawi tam wszystkie cztery. Po rzucie wskaż podświetlony pionek.": "A six takes a pawn out of the base to the start and gives another throw. When all your pawns wait in the base, you throw up to three times. A pawn that lands on another player's pawn sends it back to the base. You cannot land on your own pawn. After a full lap a pawn enters the fields of its colour. The first to put all four there wins. After a throw choose a lit pawn.",
+  "W domu: {} z {}": "Home: {1} of {2}",
+  "{} zbija pionek: {}": "{1} takes a pawn: {2}",
+  "{} wprowadza pionek do domu": "{1} brings a pawn home",
+  "{}: {}, rzuca dalej": "{1}: {2}, throws again",
+  "{}: {}, bez ruchu": "{1}: {2}, no move",
+  "{}: wybierz pionek": "{1}: choose a pawn",
+  "Rzuca: {}": "Throwing: {1}",
+  "Rzuć kostką": "Throw the dice"
+}
