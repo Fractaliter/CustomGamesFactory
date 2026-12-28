@@ -20,6 +20,8 @@ Komendy wpisuj w PowerShell, po jednej linii. Opis dotyczy komputera, na którym
 3. Oficjalne mapy ze skryptami: `python infra/aws/publish-official-maps.py --only two-camps two-camps-2v2 tower-defense tower-defense-2v2 rts rts-2v2 moba moba-2v2 siege`. Bez `--only` ta komenda pomija te mapy i czyści kanał. Klient 0.9.9 ich nie otworzy, więc nigdy przed krokiem 2.
 4. Na końcu agent (`infra/aws/provision-agent.py`), bo jego nowe mapy wymagają klienta 1.0.
 
+Przy 1.3 kolejność jest ta sama: strona, klient, mapy (`two-camps`, `two-camps-2v2`, `tower-defense`, `tower-defense-2v2`, `moba`, `moba-2v2`, `siege`), na końcu agent. Te mapy mają piątą bohaterkę i ulepszenia budynków, więc starszy klient ich nie otworzy.
+
 Od 1.0 zasady wszystkich oficjalnych trybów są w skryptach. Zmiana zasad to krok 3 bez nowego klienta. Numer ma zawsze trzy części, więc 1.0 to `1.0.0`.
 
 ## Krok 1. Podnieś numer wersji

@@ -41,7 +41,7 @@ TOWER_DEFENSE_VERBS = [
     "leak",
     "lives",
 ]
-# Only for maps whose towers have upgrades. Clients before 1.2.1 refuse it.
+# Only for maps whose towers or production buildings have upgrades. Clients before 1.2.1 refuse it.
 UPGRADE_VERB = "upgrade"
 RTS_VERBS = ["select", "move", "attack", "gather", "train", "build"]
 RTS_RACE_NAMES = {"Anioły", "Demony"}
@@ -74,7 +74,7 @@ SCRIPT_NUMBERS = tuple(field for field in SIEGE_NUMBERS if field not in ("firstW
 SCRIPT_FILE = "script.luau"
 # Modes seen from above keep their mode when a script brings the rules. Their table of functions has its own version.
 MATCH_MODES = ("two-camps", "tower-defense", "rts")
-MATCH_SCRIPT_API = 1
+MATCH_SCRIPT_API = 2
 SCRIPT_BYTES = 256 * 1024
 SCRIPT_API = 6
 ITEM_NUMBERS = ("hp", "mana", "damage", "power", "armor", "speed", "lifesteal", "hpRegen", "manaRegen", "haste")
@@ -82,7 +82,7 @@ ITEM_LIMITS = {"lifesteal": 100, "haste": 40}
 # The client paints the ground of these by itself, so such a map brings no pictures of it.
 SCRIPT_THEMES = ("las", "popiol", "snieg", "pustynia")
 SCRIPT_HEROES = ("aurelion", "noctis", "seraphine", "ignar")
-# A room of these official maps offers only two heroes.
+# These official maps had only the first two heroes, and their old packs must stay valid.
 TWO_HERO_MAPS = ("moba", "moba-2v2", "moba-4v4")
 # What stands at the top of the screen: the wave and the nexus, or the score of two teams.
 SCRIPT_PANELS = ("wave", "score")
@@ -395,7 +395,8 @@ def _catalog_entries(catalog, errors):
         if not isinstance(items, list) or not items:
             errors.append(f"catalog.{group} musi być niepustą listą")
             continue
-        if len(items) > 32:
+        # Ten towers with a tree of three upgrades each take 41 places.
+        if len(items) > 48:
             errors.append(f"catalog.{group} przekracza limit typów")
         for item in items:
             if not isinstance(item, dict):
@@ -975,6 +976,7 @@ def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
     if not isinstance(verbs, list):
         errors.append("logic.verbs musi być listą")
         verbs = []
+    verbs = _without_upgrades(verbs, by_id, errors)
     unknown = [verb for verb in verbs if verb not in TWO_CAMPS_VERBS]
     if unknown:
         errors.append(f"nieznany czasownik {unknown[0]}")
@@ -1083,7 +1085,7 @@ def _check_start_life_and_builders(logic, game_map, errors, require_builders=Tru
 
 
 def _check_upgrades(by_id, errors):
-    """A tree of towers: every upgrade has one tower before it, the same size and a price. True when there is any."""
+    """A tree of towers, or of buildings that send soldiers: every upgrade has one building before it, the same size and a price. True when there is any."""
     before = {}
     for item_id, item in by_id.items():
         upgrades = item.get("upgrades")
@@ -1092,12 +1094,12 @@ def _check_upgrades(by_id, errors):
             if other is None:
                 errors.append(f"{item_id}: upgrades wskazuje nieznane id {one}")
                 continue
-            if item.get("role") != "tower" or other.get("role") != "tower":
-                errors.append(f"{item_id}: ulepszać można tylko wieżę w wieżę")
+            if item.get("role") not in ("tower", "production") or other.get("role") != item.get("role"):
+                errors.append(f"{item_id}: ulepszać można tylko wieżę w wieżę albo budynek z żołnierzami w taki sam")
             if one in before:
-                errors.append(f"{one}: ulepszenie ma więcej niż jedną wieżę przed sobą")
+                errors.append(f"{one}: ulepszenie ma więcej niż jeden budynek przed sobą")
             if other.get("size") != item.get("size"):
-                errors.append(f"{one}: ulepszenie musi mieć rozmiar wieży")
+                errors.append(f"{one}: ulepszenie musi mieć ten sam rozmiar")
             if not other.get("cost"):
                 errors.append(f"{one}: ulepszenie musi kosztować")
             before[one] = item_id
@@ -1112,6 +1114,15 @@ def _check_upgrades(by_id, errors):
     return bool(before)
 
 
+def _without_upgrades(verbs, by_id, errors):
+    """The verbs without the one for upgrades, which a map must have exactly when something can be upgraded."""
+    if not _check_upgrades(by_id, errors):
+        return verbs
+    if UPGRADE_VERB not in verbs:
+        errors.append("ulepszenia budynków wymagają czasownika upgrade")
+    return [verb for verb in verbs if verb != UPGRADE_VERB] + [UPGRADE_VERB] * (verbs.count(UPGRADE_VERB) - 1)
+
+
 def _check_tower_defense_logic(logic, game_map, ids, by_id, errors, scripted):
     required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", *(() if scripted else ("lives", "waves"))]
     if not _require_keys(logic, required, "logic", errors):
@@ -1123,10 +1134,7 @@ def _check_tower_defense_logic(logic, game_map, ids, by_id, errors, scripted):
     if not isinstance(verbs, list):
         errors.append("logic.verbs musi być listą")
         verbs = []
-    if _check_upgrades(by_id, errors):
-        if UPGRADE_VERB not in verbs:
-            errors.append("ulepszenia wież wymagają czasownika upgrade")
-        verbs = [verb for verb in verbs if verb != UPGRADE_VERB] + [UPGRADE_VERB] * (verbs.count(UPGRADE_VERB) - 1)
+    verbs = _without_upgrades(verbs, by_id, errors)
     unknown = [verb for verb in verbs if verb not in TOWER_DEFENSE_VERBS]
     if unknown:
         errors.append(f"nieznany czasownik {unknown[0]}")

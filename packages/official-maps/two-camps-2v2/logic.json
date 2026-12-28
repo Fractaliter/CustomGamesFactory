@@ -13,7 +13,8 @@
     "auto-fight",
     "bounty",
     "recruit",
-    "mine"
+    "mine",
+    "upgrade"
   ],
   "win": "eliminate-starts",
   "life": [
@@ -28,7 +29,19 @@
     "krag-magow",
     "sanktuarium",
     "gniazdo",
-    "warsztat"
+    "warsztat",
+    "barracks-2",
+    "barracks-3",
+    "archery-range-2",
+    "archery-range-3",
+    "krag-magow-2",
+    "krag-magow-3",
+    "sanktuarium-2",
+    "sanktuarium-3",
+    "gniazdo-2",
+    "gniazdo-3",
+    "warsztat-2",
+    "warsztat-3"
   ],
   "economy": {
     "startingGold": 160,
@@ -81,5 +94,5 @@
     }
   ],
   "script": "script.luau",
-  "scriptApi": 1
+  "scriptApi": 2
 }

@@ -13,7 +13,7 @@ Jedna zmiana klienta jest potrzebna: wersja z silnikiem skryptów. Starszy klien
 | Obraz, dźwięk, panel | Cel, komunikaty, linie z wynikiem |
 | Boty | Kto wygrywa i kiedy |
 
-Gra ma 2, 4, 6 albo 8 graczy (najwyżej 4 na 4), czterech bohaterów (Aurelion, Noctis, Seraphine, Ignar) i jednostki z paczki. Są dwa rodzaje:
+Gra ma 2, 4, 6 albo 8 graczy (najwyżej 4 na 4), bohaterów (Aurelion, Noctis, Seraphine i Ignar są w każdej paczce, od klienta 1.3 może dojść Vesper; pokój pokazuje tych, których ma paczka) i jednostki z paczki. Są dwa rodzaje:
 
 | Rodzaj | Drużyny | Koniec |
 |--------|---------|--------|
@@ -83,11 +83,13 @@ Od klienta 1.0. `mode`, `win`, katalog i mapa zostają bez zmian, a w `logic.jso
 | Jednostki | `cgf.spawn(typ, {player, x, y, hp, damage, wave})`, `cgf.unit(id)`, `cgf.units({team, player, type, role, bots, mobile, building, main, worker, builder, wave, ready, x, y, range})`, `cgf.alive`, `cgf.kill`, `cgf.remove`, `cgf.damage`, `cgf.heal`, `cgf.set(id, "damage" \| "range" \| "max_hp", liczba)` |
 | Katalog | `cgf.kind(typ)`, `cgf.trains(typ)`, `cgf.builds(gracz)` |
 | Gracze | `cgf.players()`, `cgf.human`, `cgf.plays`, `cgf.team`, `cgf.race`, `cgf.start`, `cgf.gold`, `cgf.add_gold`, `cgf.wood`, `cgf.add_wood` |
-| Komputer | `cgf.build`, `cgf.build_spot`, `cgf.tower_spots`, `cgf.resume`, `cgf.leave_site`, `cgf.train`, `cgf.can_train`, `cgf.recruit`, `cgf.recruit_cost`, `cgf.free_mine`, `cgf.mining`, `cgf.gather(id, "gold" \| "wood")`, `cgf.attack`, `cgf.move`; tylko jednostki, którymi nie kieruje gracz |
+| Komputer | `cgf.build`, `cgf.build_spot`, `cgf.tower_spots`, `cgf.upgrades(budynek)` i `cgf.upgrade(budynek, typ)` (`scriptApi: 2`, od klienta 1.3), `cgf.resume`, `cgf.leave_site`, `cgf.train`, `cgf.can_train`, `cgf.recruit`, `cgf.recruit_cost`, `cgf.free_mine`, `cgf.mining`, `cgf.gather(id, "gold" \| "wood")`, `cgf.attack`, `cgf.move`; tylko jednostki, którymi nie kieruje gracz |
 | Ekran | `cgf.message`, `cgf.goal`, `cgf.line`, `cgf.gate(drużyna, numer)`, `cgf.wave(numer, ile_fal, {next, hp, units, coming})`, `cgf.lives(drużyna, zostało, wszystkie)`, `cgf.income(gracz, liczba)` |
 | Koniec | `cgf.win(drużyna)`, `cgf.lose(drużyna)`; każda drużyna kończy osobno |
 
 Zasady oficjalnych trybów leżą w `tools/maps` w repo klienta: `rts.luau`, `tower-defense.luau`, `dwa-obozy.luau`, `oblezenie.luau`, `moba.luau`. `python tools/scripted_modes.py <paczka>` wkłada je do paczki, a `tools/test-scripted-modes.py` sprawdza krok po kroku, że mecz jest taki sam jak w zasadach wbudowanych w klienta. Po celowej zmianie zasad ten test trzeba zmienić razem ze skryptem.
+
+Oficjalne mapy mają od klienta 1.3 własne wersje, inne niż paczki wbudowane w klienta: `dwa-obozy-oficjalne.luau`, `tower-defense-oficjalne.luau` i `dwie-sciezki.luau` (MOBA na dwóch drogach). Składa je `python tools/make-official-maps.py --out <packages/official-maps>` w repo klienta. Paczki wbudowane zostają przy starych zasadach, bo opierają się na nich starsze mapy graczy i testy.
 
 Paczki ze skryptami publikujemy dopiero po wydaniu klienta 1.0, bo klient 0.9.9 ich nie otworzy.
 

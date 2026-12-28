@@ -385,6 +385,580 @@
       ]
     },
     {
+      "id": "seraphine",
+      "name": "Seraphine",
+      "title": "Pieśń Światła",
+      "side": "anioly",
+      "role": "hero",
+      "model": "models/seraphine.glb",
+      "height": 2250,
+      "radius": 410,
+      "hp": 500,
+      "hpPerLevel": 76,
+      "mana": 380,
+      "manaPerLevel": 48,
+      "hpRegen": 14,
+      "manaRegen": 32,
+      "damage": 46,
+      "damagePerLevel": 4,
+      "armor": 20,
+      "armorPerLevel": 4,
+      "range": 5000,
+      "speed": 3300,
+      "attackMs": 1300,
+      "hitMs": 300,
+      "shotSpeed": 14000,
+      "sight": 9000,
+      "xp": 0,
+      "gold": 0,
+      "icon": "seraphine",
+      "texture": "textures/seraphine.png",
+      "passive": {
+        "name": "Łaska",
+        "text": "Co piąty atak jest mocniejszy i leczy Seraphine.",
+        "icon": "laska",
+        "texture": "textures/laska.png",
+        "kind": "radiance",
+        "every": 5,
+        "percent": 30,
+        "heal": 18,
+        "healPerLevel": 5
+      },
+      "skills": [
+        {
+          "name": "Włócznia Blasku",
+          "text": "Świetlista włócznia rani wszystkich wrogów na linii.",
+          "icon": "wlocznia-blasku",
+          "texture": "textures/wlocznia-blasku.png",
+          "kind": "line",
+          "clip": "cast",
+          "mana": [
+            45,
+            50,
+            55,
+            60
+          ],
+          "cooldownMs": [
+            7500,
+            7000,
+            6500,
+            6000
+          ],
+          "damage": [
+            60,
+            100,
+            140,
+            180
+          ],
+          "powerPercent": 65,
+          "range": 8000,
+          "width": 500,
+          "speed": 16000,
+          "castMs": 300,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Pieśń Uzdrowienia",
+          "text": "Leczy Seraphine i wszystkich sojuszników w pobliżu.",
+          "icon": "piesn-uzdrowienia",
+          "texture": "textures/piesn-uzdrowienia.png",
+          "kind": "heal",
+          "clip": "cast",
+          "mana": [
+            70,
+            80,
+            90,
+            100
+          ],
+          "cooldownMs": [
+            13000,
+            12000,
+            11000,
+            10000
+          ],
+          "damage": [
+            70,
+            115,
+            160,
+            205
+          ],
+          "powerPercent": 60,
+          "range": 0,
+          "width": 5000,
+          "speed": 0,
+          "castMs": 300,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Krąg Ciszy",
+          "text": "Krąg światła zatrzymuje wrogów w miejscu.",
+          "icon": "krag-ciszy",
+          "texture": "textures/krag-ciszy.png",
+          "kind": "zone",
+          "clip": "cast",
+          "mana": [
+            70,
+            75,
+            80,
+            85
+          ],
+          "cooldownMs": [
+            15000,
+            14000,
+            13000,
+            12000
+          ],
+          "damage": [
+            50,
+            85,
+            120,
+            155
+          ],
+          "powerPercent": 40,
+          "range": 7500,
+          "width": 2000,
+          "speed": 0,
+          "castMs": 300,
+          "delayMs": 600,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 1500,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Deszcz Gwiazd",
+          "text": "Gwiazdy spadają na duży obszar i spowalniają wrogów.",
+          "icon": "deszcz-gwiazd",
+          "texture": "textures/deszcz-gwiazd.png",
+          "kind": "zone",
+          "clip": "ult",
+          "mana": [
+            110,
+            110
+          ],
+          "cooldownMs": [
+            85000,
+            70000
+          ],
+          "damage": [
+            220,
+            350
+          ],
+          "powerPercent": 90,
+          "range": 9000,
+          "width": 3600,
+          "speed": 0,
+          "castMs": 400,
+          "delayMs": 1200,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 45,
+          "slowMs": 3000,
+          "hastePercent": 0,
+          "summon": ""
+        }
+      ]
+    },
+    {
+      "id": "ignar",
+      "name": "Ignar",
+      "title": "Młot Otchłani",
+      "side": "demony",
+      "role": "hero",
+      "model": "models/ignar.glb",
+      "height": 2500,
+      "radius": 460,
+      "hp": 700,
+      "hpPerLevel": 108,
+      "mana": 260,
+      "manaPerLevel": 30,
+      "hpRegen": 24,
+      "manaRegen": 20,
+      "damage": 58,
+      "damagePerLevel": 5,
+      "armor": 36,
+      "armorPerLevel": 6,
+      "range": 950,
+      "speed": 3300,
+      "attackMs": 1400,
+      "hitMs": 400,
+      "shotSpeed": 0,
+      "sight": 9000,
+      "xp": 0,
+      "gold": 0,
+      "icon": "ignar",
+      "texture": "textures/ignar.png",
+      "passive": {
+        "name": "Żar Krwi",
+        "text": "Ataki leczą o 8% zadanych obrażeń.",
+        "icon": "zar-krwi",
+        "texture": "textures/zar-krwi.png",
+        "kind": "lifesteal",
+        "every": 0,
+        "percent": 8,
+        "heal": 0,
+        "healPerLevel": 0
+      },
+      "skills": [
+        {
+          "name": "Uderzenie Młota",
+          "text": "Uderzenie rani i na chwilę ogłusza wrogów przed Ignarem.",
+          "icon": "uderzenie-mlota",
+          "texture": "textures/uderzenie-mlota.png",
+          "kind": "cone",
+          "clip": "attack",
+          "mana": [
+            40,
+            45,
+            50,
+            55
+          ],
+          "cooldownMs": [
+            8000,
+            7500,
+            7000,
+            6500
+          ],
+          "damage": [
+            65,
+            105,
+            145,
+            185
+          ],
+          "powerPercent": 50,
+          "range": 2800,
+          "width": 0,
+          "speed": 0,
+          "castMs": 350,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 500,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Skóra z Magmy",
+          "text": "Magma pochłania obrażenia przez 4 sekundy.",
+          "icon": "skora-z-magmy",
+          "texture": "textures/skora-z-magmy.png",
+          "kind": "shield",
+          "clip": "cast",
+          "mana": [
+            55,
+            60,
+            65,
+            70
+          ],
+          "cooldownMs": [
+            14000,
+            13000,
+            12000,
+            11000
+          ],
+          "damage": [
+            100,
+            155,
+            210,
+            265
+          ],
+          "powerPercent": 60,
+          "range": 0,
+          "width": 0,
+          "speed": 0,
+          "castMs": 0,
+          "delayMs": 0,
+          "durationMs": 4000,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 15,
+          "summon": ""
+        },
+        {
+          "name": "Szarża",
+          "text": "Ignar biegnie przed siebie i rani wrogów na drodze.",
+          "icon": "szarza",
+          "texture": "textures/szarza.png",
+          "kind": "dash",
+          "clip": "run",
+          "mana": [
+            55,
+            55,
+            55,
+            55
+          ],
+          "cooldownMs": [
+            14000,
+            13000,
+            12000,
+            11000
+          ],
+          "damage": [
+            60,
+            95,
+            130,
+            165
+          ],
+          "powerPercent": 45,
+          "range": 4800,
+          "width": 800,
+          "speed": 14000,
+          "castMs": 100,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Trzęsienie Ziemi",
+          "text": "Ziemia pęka wokół Ignara i ogłusza wrogów.",
+          "icon": "trzesienie-ziemi",
+          "texture": "textures/trzesienie-ziemi.png",
+          "kind": "zone",
+          "clip": "ult",
+          "mana": [
+            100,
+            100
+          ],
+          "cooldownMs": [
+            80000,
+            65000
+          ],
+          "damage": [
+            230,
+            370
+          ],
+          "powerPercent": 80,
+          "range": 1500,
+          "width": 4200,
+          "speed": 0,
+          "castMs": 400,
+          "delayMs": 500,
+          "durationMs": 0,
+          "stunMs": 1500,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        }
+      ]
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "title": "Ostrze Zmierzchu",
+      "side": "demony",
+      "role": "hero",
+      "model": "models/vesper.glb",
+      "height": 2200,
+      "radius": 400,
+      "hp": 500,
+      "hpPerLevel": 74,
+      "mana": 300,
+      "manaPerLevel": 36,
+      "hpRegen": 15,
+      "manaRegen": 24,
+      "damage": 62,
+      "damagePerLevel": 5,
+      "armor": 24,
+      "armorPerLevel": 4,
+      "range": 850,
+      "speed": 3700,
+      "attackMs": 1050,
+      "hitMs": 280,
+      "shotSpeed": 0,
+      "sight": 9000,
+      "xp": 0,
+      "gold": 0,
+      "icon": "vesper",
+      "texture": "textures/vesper.png",
+      "passive": {
+        "name": "Słaby Punkt",
+        "text": "Co trzeci atak trafia w słaby punkt: zadaje o połowę więcej obrażeń i trochę leczy.",
+        "icon": "slaby-punkt",
+        "texture": "textures/slaby-punkt.png",
+        "kind": "radiance",
+        "every": 3,
+        "percent": 50,
+        "heal": 8,
+        "healPerLevel": 3
+      },
+      "skills": [
+        {
+          "name": "Rzut Ostrzem",
+          "text": "Zatrute ostrze rani wrogów na linii i spowalnia ich.",
+          "icon": "rzut-ostrzem",
+          "texture": "textures/rzut-ostrzem.png",
+          "kind": "line",
+          "clip": "cast",
+          "mana": [
+            35,
+            40,
+            45,
+            50
+          ],
+          "cooldownMs": [
+            7000,
+            6500,
+            6000,
+            5500
+          ],
+          "damage": [
+            60,
+            100,
+            140,
+            180
+          ],
+          "powerPercent": 55,
+          "range": 7000,
+          "width": 350,
+          "speed": 19000,
+          "castMs": 200,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 30,
+          "slowMs": 1500,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Krok Cienia",
+          "text": "Vesper znika i pojawia się w pobliskim miejscu.",
+          "icon": "krok-cienia",
+          "texture": "textures/krok-cienia.png",
+          "kind": "blink",
+          "clip": "cast",
+          "mana": [
+            50,
+            50,
+            50,
+            50
+          ],
+          "cooldownMs": [
+            13000,
+            12000,
+            11000,
+            10000
+          ],
+          "damage": [],
+          "powerPercent": 0,
+          "range": 4500,
+          "width": 0,
+          "speed": 0,
+          "castMs": 80,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Taniec Ostrzy",
+          "text": "Szybkie cięcia ranią wszystkich wrogów przed Vesperem.",
+          "icon": "taniec-ostrzy",
+          "texture": "textures/taniec-ostrzy.png",
+          "kind": "cone",
+          "clip": "attack",
+          "mana": [
+            40,
+            45,
+            50,
+            55
+          ],
+          "cooldownMs": [
+            7000,
+            6500,
+            6000,
+            5500
+          ],
+          "damage": [
+            70,
+            115,
+            160,
+            205
+          ],
+          "powerPercent": 55,
+          "range": 2500,
+          "width": 0,
+          "speed": 0,
+          "castMs": 200,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Wyrok Zmierzchu",
+          "text": "Długi skok przez wrogów. Zadaje ogromne obrażenia i na chwilę ogłusza.",
+          "icon": "wyrok-zmierzchu",
+          "texture": "textures/wyrok-zmierzchu.png",
+          "kind": "dash",
+          "clip": "run",
+          "mana": [
+            100,
+            100
+          ],
+          "cooldownMs": [
+            75000,
+            60000
+          ],
+          "damage": [
+            230,
+            370
+          ],
+          "powerPercent": 90,
+          "range": 6500,
+          "width": 700,
+          "speed": 22000,
+          "castMs": 150,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 600,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        }
+      ]
+    },
+    {
       "id": "bonebeast",
       "name": "Kościana Bestia",
       "title": "",
@@ -523,6 +1097,178 @@
       "sight": 6500,
       "xp": 32,
       "gold": 15
+    },
+    {
+      "id": "lesny-pelzacz",
+      "name": "Leśny Pełzacz",
+      "title": "",
+      "side": "demony",
+      "role": "melee",
+      "model": "models/pelzacz.glb",
+      "height": 1320,
+      "radius": 420,
+      "hp": 380,
+      "hpPerLevel": 0,
+      "mana": 0,
+      "manaPerLevel": 0,
+      "hpRegen": 0,
+      "manaRegen": 0,
+      "damage": 16,
+      "damagePerLevel": 0,
+      "armor": 0,
+      "armorPerLevel": 0,
+      "range": 450,
+      "speed": 2700,
+      "attackMs": 1100,
+      "hitMs": 350,
+      "shotSpeed": 0,
+      "sight": 6000,
+      "xp": 45,
+      "gold": 25
+    },
+    {
+      "id": "lesny-biegacz",
+      "name": "Leśny Biegacz",
+      "title": "",
+      "side": "demony",
+      "role": "melee",
+      "model": "models/biegacz.glb",
+      "height": 1552,
+      "radius": 368,
+      "hp": 320,
+      "hpPerLevel": 0,
+      "mana": 0,
+      "manaPerLevel": 0,
+      "hpRegen": 0,
+      "manaRegen": 0,
+      "damage": 18,
+      "damagePerLevel": 0,
+      "armor": 0,
+      "armorPerLevel": 0,
+      "range": 450,
+      "speed": 4300,
+      "attackMs": 900,
+      "hitMs": 350,
+      "shotSpeed": 0,
+      "sight": 6000,
+      "xp": 45,
+      "gold": 25
+    },
+    {
+      "id": "lesny-pancerny",
+      "name": "Leśny Pancerny",
+      "title": "",
+      "side": "demony",
+      "role": "melee",
+      "model": "models/pancerny.glb",
+      "height": 1900,
+      "radius": 480,
+      "hp": 950,
+      "hpPerLevel": 0,
+      "mana": 0,
+      "manaPerLevel": 0,
+      "hpRegen": 0,
+      "manaRegen": 0,
+      "damage": 34,
+      "damagePerLevel": 0,
+      "armor": 45,
+      "armorPerLevel": 0,
+      "range": 600,
+      "speed": 2200,
+      "attackMs": 1500,
+      "hitMs": 350,
+      "shotSpeed": 0,
+      "sight": 6000,
+      "xp": 110,
+      "gold": 60
+    },
+    {
+      "id": "lesna-bestia",
+      "name": "Kościana Bestia",
+      "title": "",
+      "side": "demony",
+      "role": "summon",
+      "model": "models/bonebeast.glb",
+      "height": 1700,
+      "radius": 600,
+      "hp": 650,
+      "hpPerLevel": 90,
+      "mana": 0,
+      "manaPerLevel": 0,
+      "hpRegen": 0,
+      "manaRegen": 0,
+      "damage": 30,
+      "damagePerLevel": 0,
+      "armor": 30,
+      "armorPerLevel": 0,
+      "range": 700,
+      "speed": 3900,
+      "attackMs": 1000,
+      "hitMs": 300,
+      "shotSpeed": 0,
+      "sight": 6500,
+      "xp": 90,
+      "gold": 45
+    },
+    {
+      "id": "wodz-dzungli",
+      "name": "Herszt",
+      "title": "",
+      "side": "demony",
+      "role": "boss",
+      "model": "models/herszt.glb",
+      "height": 3400,
+      "radius": 800,
+      "hp": 5200,
+      "hpPerLevel": 0,
+      "mana": 0,
+      "manaPerLevel": 0,
+      "hpRegen": 0,
+      "manaRegen": 0,
+      "damage": 95,
+      "damagePerLevel": 0,
+      "armor": 35,
+      "armorPerLevel": 0,
+      "range": 900,
+      "speed": 2100,
+      "attackMs": 1700,
+      "hitMs": 500,
+      "shotSpeed": 0,
+      "sight": 6000,
+      "xp": 500,
+      "gold": 150,
+      "skills": [
+        {
+          "name": "Cios w ziemię",
+          "text": "Ziemia pęka pod bohaterem.",
+          "kind": "zone",
+          "clip": "attack",
+          "mana": [
+            0
+          ],
+          "cooldownMs": [
+            9000
+          ],
+          "damage": [
+            190
+          ],
+          "powerPercent": 0,
+          "range": 6500,
+          "width": 2300,
+          "speed": 0,
+          "castMs": 300,
+          "delayMs": 1300,
+          "durationMs": 0,
+          "stunMs": 700,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": "",
+          "icon": "",
+          "texture": ""
+        }
+      ]
     }
   ],
   "buildings": [
@@ -949,42 +1695,6 @@
   ],
   "decorations": [
     {
-      "id": "ground",
-      "texture": "textures/ground.png"
-    },
-    {
-      "id": "ground-1",
-      "texture": "textures/ground-1.png"
-    },
-    {
-      "id": "ground-2",
-      "texture": "textures/ground-2.png"
-    },
-    {
-      "id": "ground-3",
-      "texture": "textures/ground-3.png"
-    },
-    {
-      "id": "ground-4",
-      "texture": "textures/ground-4.png"
-    },
-    {
-      "id": "ground-5",
-      "texture": "textures/ground-5.png"
-    },
-    {
-      "id": "ground-6",
-      "texture": "textures/ground-6.png"
-    },
-    {
-      "id": "ground-7",
-      "texture": "textures/ground-7.png"
-    },
-    {
-      "id": "ground-8",
-      "texture": "textures/ground-8.png"
-    },
-    {
       "id": "blask",
       "texture": "textures/blask.png"
     },
@@ -1023,6 +1733,66 @@
     {
       "id": "przyzwanie-bestii",
       "texture": "textures/przyzwanie-bestii.png"
+    },
+    {
+      "id": "laska",
+      "texture": "textures/laska.png"
+    },
+    {
+      "id": "wlocznia-blasku",
+      "texture": "textures/wlocznia-blasku.png"
+    },
+    {
+      "id": "piesn-uzdrowienia",
+      "texture": "textures/piesn-uzdrowienia.png"
+    },
+    {
+      "id": "krag-ciszy",
+      "texture": "textures/krag-ciszy.png"
+    },
+    {
+      "id": "deszcz-gwiazd",
+      "texture": "textures/deszcz-gwiazd.png"
+    },
+    {
+      "id": "zar-krwi",
+      "texture": "textures/zar-krwi.png"
+    },
+    {
+      "id": "uderzenie-mlota",
+      "texture": "textures/uderzenie-mlota.png"
+    },
+    {
+      "id": "skora-z-magmy",
+      "texture": "textures/skora-z-magmy.png"
+    },
+    {
+      "id": "szarza",
+      "texture": "textures/szarza.png"
+    },
+    {
+      "id": "trzesienie-ziemi",
+      "texture": "textures/trzesienie-ziemi.png"
+    },
+    {
+      "id": "slaby-punkt",
+      "texture": "textures/slaby-punkt.png"
+    },
+    {
+      "id": "rzut-ostrzem",
+      "texture": "textures/rzut-ostrzem.png"
+    },
+    {
+      "id": "krok-cienia",
+      "texture": "textures/krok-cienia.png"
+    },
+    {
+      "id": "taniec-ostrzy",
+      "texture": "textures/taniec-ostrzy.png"
+    },
+    {
+      "id": "wyrok-zmierzchu",
+      "texture": "textures/wyrok-zmierzchu.png"
     },
     {
       "id": "item-sztylet",

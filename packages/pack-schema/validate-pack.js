@@ -18,7 +18,7 @@
     "select-builder", "move-builder", "place-tower", "sell", "income",
     "wave", "march", "auto-fight", "bounty", "leak", "lives",
   ];
-  // Only for maps whose towers have upgrades. Clients before 1.2.1 refuse it.
+  // Only for maps whose towers or production buildings have upgrades. Clients before 1.2.1 refuse it.
   const UPGRADE_VERB = "upgrade";
   const RTS_VERBS = ["select", "move", "attack", "gather", "train", "build"];
   const RTS_RACE_NAMES = new Set(["Anioły", "Demony"]);
@@ -47,7 +47,7 @@
   const SCRIPT_FILE = "script.luau";
   // Modes seen from above keep their mode when a script brings the rules. Their table of functions has its own version.
   const MATCH_MODES = ["two-camps", "tower-defense", "rts"];
-  const MATCH_SCRIPT_API = 1;
+  const MATCH_SCRIPT_API = 2;
   const SCRIPT_BYTES = 256 * 1024;
   const SCRIPT_API = 6;
   const ITEM_NUMBERS = ["hp", "mana", "damage", "power", "armor", "speed", "lifesteal", "hpRegen", "manaRegen", "haste"];
@@ -55,7 +55,7 @@
   // The client paints the ground of these by itself, so such a map brings no pictures of it.
   const SCRIPT_THEMES = new Set(["las", "popiol", "snieg", "pustynia"]);
   const SCRIPT_HEROES = ["aurelion", "noctis", "seraphine", "ignar"];
-  // A room of these official maps offers only two heroes.
+  // These official maps had only the first two heroes, and their old packs must stay valid.
   const TWO_HERO_MAPS = new Set(["moba", "moba-2v2", "moba-4v4"]);
   // What stands at the top of the screen: the wave and the nexus, or the score of two teams.
   const SCRIPT_PANELS = new Set(["wave", "score"]);
@@ -301,7 +301,8 @@
         errors.push("catalog." + group + " musi być niepustą listą");
         return;
       }
-      if (items.length > 32) errors.push("catalog." + group + " przekracza limit typów");
+      // Ten towers with a tree of three upgrades each take 41 places.
+      if (items.length > 48) errors.push("catalog." + group + " przekracza limit typów");
       items.forEach((item) => {
         if (!item || typeof item.id !== "string" || !ID_RE.test(item.id)) {
           errors.push("catalog." + group + ": złe id");
@@ -356,7 +357,7 @@
     if (!requireKeys(logic, required, "logic", errors)) return;
     const extra = Object.keys(logic).filter((key) => !required.includes(key) && key !== "modes");
     if (extra.length) errors.push("logic schema 2: nieznane pola " + extra.join(","));
-    const verbs = Array.isArray(logic.verbs) ? logic.verbs : [];
+    const verbs = withoutUpgrades(logic.verbs, byId, errors);
     const unknown = verbs.find((verb) => !TWO_CAMPS_VERBS.includes(verb));
     if (unknown) errors.push("nieznany czasownik " + unknown);
     if (verbs.length !== TWO_CAMPS_VERBS.length || TWO_CAMPS_VERBS.some((verb) => !verbs.includes(verb))) {
@@ -820,16 +821,18 @@
     });
   }
 
-  // A tree of towers: every upgrade has one tower before it, the same size and a price. True when there is any.
+  // A tree of towers, or of buildings that send soldiers: every upgrade has one building before it, the same size and a price. True when there is any.
   function checkUpgrades(byId, errors) {
     const before = new Map();
     Object.values(byId).forEach((item) => {
       (Array.isArray(item.upgrades) ? item.upgrades : []).forEach((one) => {
         const other = Object.hasOwn(byId, one) ? byId[one] : null;
         if (!other) return errors.push(item.id + ": upgrades wskazuje nieznane id " + one);
-        if (item.role !== "tower" || other.role !== "tower") errors.push(item.id + ": ulepszać można tylko wieżę w wieżę");
-        if (before.has(one)) errors.push(one + ": ulepszenie ma więcej niż jedną wieżę przed sobą");
-        if (other.size !== item.size) errors.push(one + ": ulepszenie musi mieć rozmiar wieży");
+        if (!["tower", "production"].includes(item.role) || other.role !== item.role) {
+          errors.push(item.id + ": ulepszać można tylko wieżę w wieżę albo budynek z żołnierzami w taki sam");
+        }
+        if (before.has(one)) errors.push(one + ": ulepszenie ma więcej niż jeden budynek przed sobą");
+        if (other.size !== item.size) errors.push(one + ": ulepszenie musi mieć ten sam rozmiar");
         if (!other.cost) errors.push(one + ": ulepszenie musi kosztować");
         before.set(one, item.id);
       });
@@ -842,16 +845,22 @@
     return before.size > 0;
   }
 
+  // The verbs without the one for upgrades, which a map must have exactly when something can be upgraded.
+  function withoutUpgrades(all, byId, errors) {
+    const verbs = Array.isArray(all) ? all.slice() : [];
+    if (checkUpgrades(byId, errors)) {
+      if (verbs.includes(UPGRADE_VERB)) verbs.splice(verbs.indexOf(UPGRADE_VERB), 1);
+      else errors.push("ulepszenia budynków wymagają czasownika upgrade");
+    }
+    return verbs;
+  }
+
   function checkTowerDefenseLogic(logic, gameMap, ids, byId, errors, scripted) {
     const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march"].concat(scripted ? [] : ["lives", "waves"]);
     if (!requireKeys(logic, required, "logic", errors)) return;
     const extra = Object.keys(logic).filter((key) => !required.includes(key));
     if (extra.length) errors.push("logic schema 2: nieznane pola " + extra.join(","));
-    const verbs = Array.isArray(logic.verbs) ? logic.verbs.slice() : [];
-    if (checkUpgrades(byId, errors)) {
-      if (verbs.includes(UPGRADE_VERB)) verbs.splice(verbs.indexOf(UPGRADE_VERB), 1);
-      else errors.push("ulepszenia wież wymagają czasownika upgrade");
-    }
+    const verbs = withoutUpgrades(logic.verbs, byId, errors);
     const unknown = verbs.find((verb) => !TOWER_DEFENSE_VERBS.includes(verb));
     if (unknown) errors.push("nieznany czasownik " + unknown);
     if (verbs.length !== TOWER_DEFENSE_VERBS.length || TOWER_DEFENSE_VERBS.some((verb) => !verbs.includes(verb))) {
