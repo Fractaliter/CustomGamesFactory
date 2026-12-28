@@ -8,7 +8,7 @@ Wspólna obrona dla 1–4 graczy, w stylu map typu hero siege z Warcrafta 3. Bra
 - 15 fal. Fala 8 to boss Herszt, fala 15 to Kościany Kolos z Hersztem. Atakujący dostają 4% siły więcej z każdą falą.
 - Następna fala rusza po 50 s, a gdy wszyscy wrogowie padną, już po 8 s.
 - Wygrana: ostatnia fala pokonana. Przegrana: nexus zburzony.
-- Bohaterowie: Aurelion, Noctis, Seraphine (leczy drużynę) i Ignar (walczy wręcz i ogłusza). Dwóch graczy może wziąć tego samego.
+- Bohaterowie: Aurelion, Noctis, Seraphine (leczy drużynę), Ignar (walczy wręcz i ogłusza) i Vesper (asasyn: mało życia, szybkie skoki, mocny cios na koniec). Dwóch graczy może wziąć tego samego.
 - Za zabitego wroga bohater dostaje pełne złoto, a reszta drużyny 45%.
 - Gdy gracz wyjdzie, jego bohatera przejmuje komputer i mecz trwa.
 

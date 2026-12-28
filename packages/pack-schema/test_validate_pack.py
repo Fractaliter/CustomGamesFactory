@@ -31,11 +31,16 @@ def old_pack(name):
     folder = copy_pack(ROOT / "packages" / "official-maps" / name)
     (folder / "script.luau").unlink()
     shutil.copytree(ROOT / "packages" / "pack-schema" / "old-rules" / name, folder, dirs_exist_ok=True)
-    # The pictures of items that came later.
+    # The first official MOBA brought its own ground. Now the client paints it, so the old map borrows the one of the siege.
+    if name == "moba":
+        for picture in (ROOT / "packages/official-maps/siege/textures").glob("ground*.png"):
+            shutil.copy(picture, folder / "textures")
+    # Heroes, monsters and items that came later.
     listed = (folder / "catalog.json").read_text(encoding="utf-8")
-    for picture in (folder / "textures").glob("item-*.png"):
-        if picture.name not in listed:
-            picture.unlink()
+    for part in ("textures", "models"):
+        for file in (folder / part).glob("*"):
+            if f"{part}/{file.name}" not in listed:
+                file.unlink()
     return folder
 
 
@@ -87,8 +92,8 @@ class PackContractTests(unittest.TestCase):
             game_map = json.loads((folder / "map.json").read_text(encoding="utf-8"))
             paths = json.loads((folder / "paths.json").read_text(encoding="utf-8"))
             catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
-            self.assertEqual(game_map["width"], 48)
-            self.assertEqual(game_map["height"], 28)
+            self.assertEqual(game_map["width"], 64)
+            self.assertEqual(game_map["height"], 35)
             self.assertEqual([lane["id"] for lane in game_map["lanes"]], ["north", "south"])
             self.assertEqual([path["id"] for path in paths["paths"]], ["north", "south"])
             self.assertEqual(logic["economy"]["baseIncome"], 7.5)
@@ -158,7 +163,7 @@ class PackContractTests(unittest.TestCase):
             self.assertEqual(result["mode"], "script")
             catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
             heroes = [unit for unit in catalog["units"] if unit["role"] == "hero"]
-            self.assertEqual([hero["id"] for hero in heroes], ["aurelion", "noctis"])
+            self.assertEqual([hero["id"] for hero in heroes], ["aurelion", "noctis", "seraphine", "ignar", "vesper"])
             self.assertTrue(all(len(hero["skills"]) == 4 for hero in heroes))
         finally:
             shutil.rmtree(folder)
@@ -257,9 +262,9 @@ class PackContractTests(unittest.TestCase):
             ({}, True, {}, "nieznany czasownik upgrade"),
             ({"straznica": ["nie-ma"]}, True, {}, "nieznane id nie-ma"),
             ({"straznica": ["portal"]}, True, {}, "tylko wieżę w wieżę"),
-            ({"straznica": ["magiczna"], "lucznicza": ["magiczna"]}, True, {}, "więcej niż jedną wieżę"),
+            ({"straznica": ["magiczna"], "lucznicza": ["magiczna"]}, True, {}, "więcej niż jeden budynek"),
             ({"straznica": ["lucznicza"], "lucznicza": ["straznica"]}, True, {}, "za dużo stopni"),
-            (tree, True, {"size": 1}, "musi mieć rozmiar wieży"),
+            (tree, True, {"size": 1}, "musi mieć ten sam rozmiar"),
             (tree, True, {"cost": 0}, "musi kosztować"),
             ({"straznica": ["lucznicza", "magiczna", "lodowa", "ogniowa"]}, True, {}, "złe upgrades"),
         ]
@@ -284,6 +289,35 @@ class PackContractTests(unittest.TestCase):
                 with self.assertRaises(PackError) as caught:
                     validate_folder(folder)
                 self.assertIn(problem, str(caught.exception))
+            finally:
+                shutil.rmtree(folder)
+
+    def test_building_upgrades(self):
+        """In Dwa obozy a building that sends soldiers becomes a better one, never a tower."""
+        cases = [
+            ({}, ["upgrade"], ""),
+            ({}, [], "wymagają czasownika upgrade"),
+            ({"barracks": ["baszta"]}, ["upgrade"], "budynek z żołnierzami w taki sam"),
+            ({"gold-mine": ["barracks-2"]}, ["upgrade"], "budynek z żołnierzami w taki sam"),
+        ]
+        for upgrades, verb, problem in cases:
+            folder = copy_pack(TWO_CAMPS)
+            try:
+                catalog = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))
+                for kind in catalog["buildings"]:
+                    kind["upgrades"] = upgrades.get(kind["id"], kind.get("upgrades"))
+                    if not kind["upgrades"]:
+                        kind.pop("upgrades")
+                (folder / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+                logic = json.loads((folder / "logic.json").read_text(encoding="utf-8"))
+                logic["verbs"] = [one for one in logic["verbs"] if one != "upgrade"] + verb
+                (folder / "logic.json").write_text(json.dumps(logic), encoding="utf-8")
+                reseal(folder)
+                if not problem:
+                    validate_folder(folder)
+                    continue
+                with self.assertRaisesRegex(PackError, problem):
+                    validate_folder(folder)
             finally:
                 shutil.rmtree(folder)
 

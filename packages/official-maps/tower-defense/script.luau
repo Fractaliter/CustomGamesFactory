@@ -1,9 +1,11 @@
--- Tower Defense: fale idą na portal obu drużyn, budowniczy stawia wieże jak labirynt.
--- Ruch, wieże, budowę i złoto za pokonanych liczy silnik. Tu są fale, życia, dochód, komputer i koniec meczu.
+-- Tower Defense: fale idą na portal obu drużyn, budowniczy stawia wieże jak labirynt i ulepsza je.
+-- Ruch, wieże, budowę, ulepszenia i złoto za pokonanych liczy silnik. Tu są fale, życia, dochód, komputer i koniec meczu.
 
 local FIRST_MS, WAVE_MS, GAP_MS = 12000, 22000, 700
 local LIVES, LEAK = 20, 1
 local INCOME, INCOME_MS = 7.5, 10000
+-- Nagroda dla każdego gracza za wytrzymaną falę, żeby było za co ulepszać wieże.
+local PRIZE, PRIZE_GROW = 15, 5
 local STEP = 100
 
 -- hp to procent życia z katalogu. Tyle jednostek przypada na jednego obrońcę.
@@ -18,6 +20,11 @@ local WAVES = {
     {hp = 220, units = {{"biegacz", 10}, {"pelzacz", 8}}},
     {hp = 245, units = {{"pancerny", 6}, {"biegacz", 8}}},
     {hp = 280, units = {{"herszt", 2}, {"pancerny", 8}}},
+    {hp = 310, units = {{"biegacz", 12}, {"pancerny", 6}}},
+    {hp = 350, units = {{"pancerny", 10}, {"pelzacz", 8}}},
+    {hp = 390, units = {{"biegacz", 16}, {"herszt", 1}}},
+    {hp = 440, units = {{"pancerny", 12}, {"herszt", 1}}},
+    {hp = 500, units = {{"herszt", 3}, {"pancerny", 8}}},
 }
 
 local lives = {LIVES, LIVES}
@@ -50,6 +57,11 @@ end
 
 -- Każdy obrońca przyprowadza swoją falę, więc mniejsza drużyna dostaje mniej potworów.
 local function call_wave()
+    if wave > 0 then
+        for player = 1, cgf.players() do
+            if cgf.plays(player) and lives[cgf.team(player)] > 0 then cgf.add_gold(player, PRIZE + PRIZE_GROW * wave) end
+        end
+    end
     wave += 1
     coming = true
     gap = GAP_MS
@@ -115,6 +127,24 @@ local function best_tower(player)
     return best
 end
 
+-- Ulepszenie, które daje najwięcej obrażeń za złoto: wieża, czym się stanie i ile jest warte.
+local function best_upgrade(player)
+    local where, what, value
+    for _, id in cgf.units({player = player, building = true, main = false, ready = true}) do
+        local now = cgf.kind(cgf.unit(id).type)
+        for _, name in cgf.upgrades(id) do
+            local kind = cgf.kind(name)
+            local worth = (kind.damage / kind.attack_ms * kind.range - now.damage / now.attack_ms * now.range) / math.max(1, kind.cost)
+            if not value or worth > value then where, what, value = id, name, worth end
+        end
+    end
+    return where, what
+end
+
+-- Tyle wież stawia komputer przed pierwszym ulepszeniem, a potem ulepsza raz na każdą nową wieżę.
+local START = 8
+local steps = {}
+
 local function lead_computers(now)
     for _, id in cgf.units({bots = true, builder = true}) do
         local worker = cgf.unit(id)
@@ -127,8 +157,16 @@ local function lead_computers(now)
                 cgf.resume(id, site)
             -- Szukanie miejsca trwa długo, więc raz na sekundę, a każdy komputer w innym kroku.
             elseif (now // STEP + 1 + (worker.player - 1) * 3) % 10 == 0 then
-                local tower = best_tower(worker.player)
-                if tower then
+                local player = worker.player
+                steps[player] = steps[player] or 0
+                local owned = #cgf.units({player = player, building = true, main = false})
+                local where, what
+                if owned >= START and steps[player] <= owned - START then where, what = best_upgrade(player) end
+                local tower = not where and best_tower(player)
+                -- Na wybrane ulepszenie komputer oszczędza.
+                if where then
+                    if cgf.upgrade(where, what) then steps[player] += 1 end
+                elseif tower then
                     for _, spot in cgf.tower_spots(id, tower, 40) do
                         if cgf.build(id, tower, spot.x, spot.y) then break end
                     end

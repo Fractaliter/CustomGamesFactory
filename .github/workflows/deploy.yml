@@ -81,7 +81,7 @@ jobs:
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/api/maps"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "previewUrl"
           curl -fsS http://127.0.0.1:8088/map-preview.js | grep -q "CGFMapPreview"
-          curl -fsS http://127.0.0.1:8088/map-preview/two-camps.json | grep -q "\"width\": 48"
+          curl -fsS http://127.0.0.1:8088/map-preview/two-camps.json | grep -q "\"width\": 64"
           curl -fsS http://127.0.0.1:8088/map-preview/two-camps-side-lanes.json | grep -q "side-lanes"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/sprites/two-camps/"
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "tower-defense"

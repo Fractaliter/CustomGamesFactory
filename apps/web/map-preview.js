@@ -8,8 +8,8 @@
     m: "#e0c040",
   };
   const SPRITE = {
-    "town-hall": "/sprites/two-camps/castle.png",
-    barracks: "/sprites/two-camps/barracks.png",
+    "town-hall": "/sprites/two-camps/aniol-ratusz.png",
+    barracks: "/sprites/two-camps/aniol-koszary.png",
     "gold-mine": "/sprites/two-camps/gold-mine.png",
     peasant: "/sprites/two-camps/builder.png",
     tree: "/sprites/two-camps/tree.png",

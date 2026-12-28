@@ -56,10 +56,10 @@
 
   // Channel and modes
   "Anioły i Demony. Zbuduj bazę, wydobywaj złoto i drewno, zburz ratusz przeciwnika.": "Angels and Demons. Build a base, gather gold and wood, destroy the enemy town hall.",
-  "Anioły i Demony. Prowadź bohatera, rzucaj zaklęcia i zburz nexus przeciwnika.": "Angels and Demons. Lead a hero, cast spells and destroy the enemy nexus.",
+  "Anioły i Demony. Jeden z pięciu bohaterów, dwie drogi i dżungla. Zburz nexus przeciwnika.": "Angels and Demons. One of five heroes, two roads and a jungle. Destroy the enemy nexus.",
   "Oblężenie": "Siege", "Od 1 do 4 graczy razem. Brońcie nexusa przed 15 falami demonów z trzech dróg.": "1 to 4 players together. Defend the nexus against 15 waves of demons from three roads.",
-  "Stawiaj wieże i zatrzymaj 10 fal, zanim dojdą do portalu.": "Build towers and stop 10 waves before they reach the portal.", "Dwa obozy": "Two Camps", "Dwa obozy 2v2": "Two Camps 2v2",
-  "Stawiaj budynki, a wojsko samo ruszy na ratusz przeciwnika.": "Build, and your army marches on the enemy town hall by itself.",
+  "Stawiaj wieże, ulepszaj je i zatrzymaj 15 fal, zanim dojdą do portalu.": "Build towers, upgrade them and stop 15 waves before they reach the portal.", "Dwa obozy": "Two Camps", "Dwa obozy 2v2": "Two Camps 2v2",
+  "Stawiaj i ulepszaj budynki, a wojsko samo ruszy na ratusz przeciwnika.": "Build and upgrade, and your army marches on the enemy town hall by itself.",
   "Kanał Custom Games": "Custom Games channel", "Podgląd. Pokoje zakłada i prowadzi CGFClient.": "A view only. Rooms are created and run in CGFClient.", "Otwarte gry": "Open games", "na liście: {}": "on the list: {1}",
   "Brak otwartych gier. Załóż pokój w CGFClient, a pojawi się tutaj.": "No open games. Create a room in CGFClient and it will appear here.", "Wczytuję listę…": "Loading the list…", "Oficjalne mapy": "Official maps",
   "Nie ma jeszcze oficjalnej mapy.": "There is no official map yet.", "Planszówki": "Board games", "z komputerem albo z ludźmi": "with the computer or with people", "zrobione z agentem": "made with the agent",
@@ -189,10 +189,10 @@
   "Zrób własną wersję": "Make your own version", "Podgląd mapy": "Preview of the map", "Brak układu podglądu.": "The map has no preview.", "Nie udało się wczytać układu mapy.": "The layout of the map could not be loaded.", "Nie udało się wczytać {}": "{1} could not be loaded",
 
   // Resources
-  "Przyzwanie Noctisa": "Summoned by Noctis", "Grywalna postać": "Playable character", "Boss HeavenFall": "Boss of HeavenFall", "Jednostka MOBA": "MOBA unit", "Budowla MOBA": "MOBA building", "Bohaterka Oblężenia": "Heroine of Siege", "Bohater Oblężenia": "Hero of Siege",
+  "Przyzwanie Noctisa": "Summoned by Noctis", "Grywalna postać": "Playable character", "Boss HeavenFall": "Boss of HeavenFall", "Jednostka MOBA": "MOBA unit", "Budowla MOBA": "MOBA building", "Bohaterka Oblężenia": "Heroine of Siege", "Bohater Oblężenia": "Hero of Siege", "Bohater MOBA i Oblężenia": "Hero of MOBA and Siege",
   "Boss Oblężenia": "Boss of Siege", "Atakujący w Oblężeniu": "Attacker in Siege", "Seraphine z Oblężenia": "Seraphine from Siege", "Kościana Bestia": "Bone Beast", "Cyklop": "Cyclops", "Nexus Aniołów": "Nexus of Angels", "Nexus Demonów": "Nexus of Demons",
   "{} MOBA": "MOBA {1}", "{} RTS": "RTS {1}", "{} Aniołów": "Angel {1}", "{} Demonów": "Demon {1}", "Chód": "Walk", "Kopanie": "Mining", "Bezczynność": "Idle", "Praca": "Work",
-  "Ratusz": "Town Hall", "Zamek startu": "Starting castle", "Farma": "Farm", "Koszary": "Barracks", "Strzelnica": "Archery Range", "Kopalnia": "Mine", "Krąg Magów": "Mage Circle", "Sanktuarium": "Sanctuary", "Gniazdo": "Nest", "Warsztat": "Workshop", "Baszta": "Tower",
+  "Ratusz": "Town Hall", "Zamek startu": "Starting castle", "Farma": "Farm", "Koszary": "Barracks", "Strzelnica": "Archery Range", "Kopalnia": "Mine", "Krąg Magów": "Mage Circle", "Wieża Magów": "Mage Tower", "Kaplica": "Chapel", "Gniazdo gryfów": "Griffin Nest", "Warsztat oblężniczy": "Siege Workshop", "Sanktuarium": "Sanctuary", "Gniazdo": "Nest", "Warsztat": "Workshop", "Baszta": "Tower",
   "Chłop": "Peasant", "Budowniczy": "Builder", "Piechur": "Footman", "Wojownik": "Warrior", "Łucznik": "Archer", "Strzelec": "Ranged", "Miotacz": "Thrower", "Jednostka": "Unit", "Świetlisty": "Radiant", "Skrzydlak": "Winged One", "Zaklinacz": "Enchanter", "Strażnik": "Guard",
   "Sługa": "Servant", "Dom": "House", "Drzewo": "Tree", "Dekoracja mapy": "Map decoration", "Różdżka": "Wand", "Broń budowniczego": "Weapon of the builder", "Strażnica": "Watchtower", "Łucznicza": "Archer Tower", "Magiczna": "Magic Tower", "Lodowa": "Ice Tower",
   "Ogniowa": "Fire Tower", "Kamienna": "Stone Tower", "Gromowa": "Thunder Tower", "Jadowa": "Poison Tower", "Oblężnicza": "Siege Tower", "Święta": "Holy Tower", "Pełzacz": "Crawler", "Biegacz": "Runner", "Pancerny": "Armoured", "Herszt": "Ringleader", "Potwór fali": "Wave monster",

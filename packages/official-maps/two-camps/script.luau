@@ -1,11 +1,15 @@
 -- Dwa obozy: budynki same przyzywają żołnierzy, a ci idą drogą na wrogi ratusz. Górnicy przy kopalni podnoszą dochód.
--- Ruch, walkę, przyzywanie, budowę i złoto za pokonanych liczy silnik. Tu są dochód, komputer i koniec meczu.
+-- Budynki można ulepszać dwa razy: przyzywają wtedy silniejszych żołnierzy i dają większy dochód.
+-- Ruch, walkę, przyzywanie, budowę, ulepszenia i złoto za pokonanych liczy silnik. Tu są dochód, komputer i koniec meczu.
 
 local INCOME, INCOME_MS = 7.5, 10000
 local MINER = 3.75
 -- Tyle złota zostaje komputerowi po opłaceniu górnika.
 local SPARE = 80
-local PRODUCERS = 3
+-- Tyle budynków stawia komputer przed pierwszym ulepszeniem. Co tyle budynków stawia wieżę.
+local START, TOWER_EVERY = 3, 5
+-- Więcej budynków komputer nie stawia, potem już tylko ulepsza. Bez tego dwa równe komputery zapełniłyby mapę żołnierzami.
+local MOST = 12
 local STEP = 100
 
 local purse = {}
@@ -40,26 +44,59 @@ local function show_income()
     end
 end
 
--- Najpierw trzy budynki, które przyzywają, potem najtańszy, na jaki stać.
-local function choose(player)
-    local gold, wood = cgf.gold(player), cgf.wood(player)
-    local owned = #cgf.units({player = player, building = true, main = false})
-    local producer, cheapest, any
+-- Komputer: na początku kilka budynków, potem na zmianę ulepszenie i nowy budynek, a co kilka budynków wieża.
+-- Raz wybrany cel zostaje, dopóki nie uzbiera na niego złota, więc nie wydaje wszystkiego na najtańsze rzeczy.
+local aims = {}
+
+local function levels(player)
+    local count = 0
+    for _, id in cgf.units({player = player, building = true, main = false}) do
+        local kind = cgf.unit(id).type
+        if string.sub(kind, -2) == "-2" then count += 1 elseif string.sub(kind, -2) == "-3" then count += 2 end
+    end
+    return count
+end
+
+local function producers(player)
+    local list = {}
     for _, name in cgf.builds(player) do
         local kind = cgf.kind(name)
-        local summons = kind.spawns and kind.spawn_ms > 0
-        if gold >= kind.cost and wood >= kind.wood then
-            if summons and (not producer or kind.cost < producer.cost) then producer = kind end
-            if not any or kind.cost < any.cost then any = kind end
-        end
-        if summons and (not cheapest or kind.cost < cheapest.cost) then cheapest = kind end
+        if kind.spawns and kind.spawn_ms > 0 then table.insert(list, kind) end
     end
-    local choice
-    if owned == 0 or not any then choice = producer or cheapest
-    elseif producer and owned < PRODUCERS then choice = producer
-    else choice = any end
-    if choice and gold >= choice.cost and wood >= choice.wood then return choice.id end
+    table.sort(list, function(a, b) return a.cost < b.cost end)
+    return list
+end
+
+local function tower(player)
+    for _, name in cgf.builds(player) do
+        if cgf.kind(name).role == "tower" then return name end
+    end
     return nil
+end
+
+-- Najtańsze ulepszenie, jakie jest: budynek i to, czym się stanie.
+local function next_upgrade(player)
+    local where, what, price
+    for _, id in cgf.units({player = player, building = true, main = false, ready = true}) do
+        for _, name in cgf.upgrades(id) do
+            local cost = cgf.kind(name).cost
+            if not price or cost < price then where, what, price = id, name, cost end
+        end
+    end
+    return where, what
+end
+
+local function aim(player)
+    local owned = #cgf.units({player = player, building = true, main = false})
+    local done = levels(player)
+    if owned >= START and (done < owned - 1 or owned >= MOST) and next_upgrade(player) then return "upgrade" end
+    if owned >= MOST then return nil end
+    if owned % TOWER_EVERY == TOWER_EVERY - 1 and tower(player) then return tower(player) end
+    local list = producers(player)
+    if #list == 0 then return tower(player) end
+    -- Pierwszy jest najtańszy, dalej po kolei, drugi gracz drużyny od innego miejsca.
+    if owned == 0 then return list[1].id end
+    return list[(owned + (player - 1) // 2) % #list + 1].id
 end
 
 local function waiting_site(player)
@@ -80,10 +117,16 @@ local function lead_computers()
             if site then
                 cgf.resume(id, site)
             else
-                local kind = choose(worker.player)
-                if kind then
-                    local x, y = cgf.build_spot(id, kind)
-                    if x then cgf.build(id, kind, x, y) end
+                local player = worker.player
+                aims[player] = aims[player] or aim(player)
+                if aims[player] == "upgrade" then
+                    local where, what = next_upgrade(player)
+                    if not where or cgf.upgrade(where, what) then aims[player] = nil end
+                elseif aims[player] and cgf.gold(player) >= cgf.kind(aims[player]).cost then
+                    local x, y = cgf.build_spot(id, aims[player])
+                    if x then cgf.build(id, aims[player], x, y) end
+                    -- Gdy zabrakło miejsca, komputer ulepsza.
+                    aims[player] = if x then nil else "upgrade"
                 end
             end
         end

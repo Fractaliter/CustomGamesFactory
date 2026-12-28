@@ -13,11 +13,11 @@
   "towerGold": 200,
   "maxLevel": 14,
   "xpFirst": 220,
-  "xpStep": 95,
-  "xpRange": 11000,
+  "xpStep": 60,
+  "xpRange": 12000,
   "respawnMs": 6000,
-  "respawnPerLevelMs": 1700,
-  "recallMs": 6000,
+  "respawnPerLevelMs": 1500,
+  "recallMs": 5000,
   "fountainRange": 3600,
   "items": [
     {
@@ -403,5 +403,5 @@
   "scriptApi": 6,
   "panel": "score",
   "laneRules": true,
-  "shareGoldPercent": 0
+  "shareGoldPercent": 45
 }

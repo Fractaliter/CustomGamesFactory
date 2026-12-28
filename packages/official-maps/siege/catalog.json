@@ -771,6 +771,194 @@
       ]
     },
     {
+      "id": "vesper",
+      "name": "Vesper",
+      "title": "Ostrze Zmierzchu",
+      "side": "demony",
+      "role": "hero",
+      "model": "models/vesper.glb",
+      "height": 2200,
+      "radius": 400,
+      "hp": 500,
+      "hpPerLevel": 74,
+      "mana": 300,
+      "manaPerLevel": 36,
+      "hpRegen": 15,
+      "manaRegen": 24,
+      "damage": 62,
+      "damagePerLevel": 5,
+      "armor": 24,
+      "armorPerLevel": 4,
+      "range": 850,
+      "speed": 3700,
+      "attackMs": 1050,
+      "hitMs": 280,
+      "shotSpeed": 0,
+      "sight": 9000,
+      "xp": 0,
+      "gold": 0,
+      "icon": "vesper",
+      "texture": "textures/vesper.png",
+      "passive": {
+        "name": "Słaby Punkt",
+        "text": "Co trzeci atak trafia w słaby punkt: zadaje o połowę więcej obrażeń i trochę leczy.",
+        "icon": "slaby-punkt",
+        "texture": "textures/slaby-punkt.png",
+        "kind": "radiance",
+        "every": 3,
+        "percent": 50,
+        "heal": 8,
+        "healPerLevel": 3
+      },
+      "skills": [
+        {
+          "name": "Rzut Ostrzem",
+          "text": "Zatrute ostrze rani wrogów na linii i spowalnia ich.",
+          "icon": "rzut-ostrzem",
+          "texture": "textures/rzut-ostrzem.png",
+          "kind": "line",
+          "clip": "cast",
+          "mana": [
+            35,
+            40,
+            45,
+            50
+          ],
+          "cooldownMs": [
+            7000,
+            6500,
+            6000,
+            5500
+          ],
+          "damage": [
+            60,
+            100,
+            140,
+            180
+          ],
+          "powerPercent": 55,
+          "range": 7000,
+          "width": 350,
+          "speed": 19000,
+          "castMs": 200,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 30,
+          "slowMs": 1500,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Krok Cienia",
+          "text": "Vesper znika i pojawia się w pobliskim miejscu.",
+          "icon": "krok-cienia",
+          "texture": "textures/krok-cienia.png",
+          "kind": "blink",
+          "clip": "cast",
+          "mana": [
+            50,
+            50,
+            50,
+            50
+          ],
+          "cooldownMs": [
+            13000,
+            12000,
+            11000,
+            10000
+          ],
+          "damage": [],
+          "powerPercent": 0,
+          "range": 4500,
+          "width": 0,
+          "speed": 0,
+          "castMs": 80,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Taniec Ostrzy",
+          "text": "Szybkie cięcia ranią wszystkich wrogów przed Vesperem.",
+          "icon": "taniec-ostrzy",
+          "texture": "textures/taniec-ostrzy.png",
+          "kind": "cone",
+          "clip": "attack",
+          "mana": [
+            40,
+            45,
+            50,
+            55
+          ],
+          "cooldownMs": [
+            7000,
+            6500,
+            6000,
+            5500
+          ],
+          "damage": [
+            70,
+            115,
+            160,
+            205
+          ],
+          "powerPercent": 55,
+          "range": 2500,
+          "width": 0,
+          "speed": 0,
+          "castMs": 200,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 0,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        },
+        {
+          "name": "Wyrok Zmierzchu",
+          "text": "Długi skok przez wrogów. Zadaje ogromne obrażenia i na chwilę ogłusza.",
+          "icon": "wyrok-zmierzchu",
+          "texture": "textures/wyrok-zmierzchu.png",
+          "kind": "dash",
+          "clip": "run",
+          "mana": [
+            100,
+            100
+          ],
+          "cooldownMs": [
+            75000,
+            60000
+          ],
+          "damage": [
+            230,
+            370
+          ],
+          "powerPercent": 90,
+          "range": 6500,
+          "width": 700,
+          "speed": 22000,
+          "castMs": 150,
+          "delayMs": 0,
+          "durationMs": 0,
+          "stunMs": 600,
+          "rootMs": 0,
+          "slowPercent": 0,
+          "slowMs": 0,
+          "hastePercent": 0,
+          "summon": ""
+        }
+      ]
+    },
+    {
       "id": "bonebeast",
       "name": "Kościana Bestia",
       "title": "",
@@ -1587,6 +1775,26 @@
     {
       "id": "trzesienie-ziemi",
       "texture": "textures/trzesienie-ziemi.png"
+    },
+    {
+      "id": "slaby-punkt",
+      "texture": "textures/slaby-punkt.png"
+    },
+    {
+      "id": "rzut-ostrzem",
+      "texture": "textures/rzut-ostrzem.png"
+    },
+    {
+      "id": "krok-cienia",
+      "texture": "textures/krok-cienia.png"
+    },
+    {
+      "id": "taniec-ostrzy",
+      "texture": "textures/taniec-ostrzy.png"
+    },
+    {
+      "id": "wyrok-zmierzchu",
+      "texture": "textures/wyrok-zmierzchu.png"
     },
     {
       "id": "item-sztylet",
