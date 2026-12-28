@@ -7,7 +7,7 @@
   const STARTS = [
     { id: "td", name: "Tower Defense", text: "Nowe pole, wieże i fale. Najtańsza.", art: "tower-defense", kind: "td" },
     { id: "own", name: "Od zera", text: "Własny teren i własne zasady.", art: "", kind: "script" },
-    { id: "board", name: "Planszówka", text: "Karty, pionki albo plansza, do 4 osób.", art: "board-warcaby", kind: "board" },
+    { id: "board", name: "Planszówka", text: "Karty, pionki albo plansza, do 4 osób.", art: "board-brzegi", kind: "board" },
     { id: "rts", name: "RTS", text: "Bazy, kopalnie i wojsko.", art: "rts", kind: "script", say: "oficjalna gra RTS (rts)" },
     { id: "moba", name: "MOBA", text: "Bohaterowie, drogi i nexusy.", art: "moba", kind: "script", say: "oficjalna gra MOBA (moba)" },
     { id: "siege", name: "Oblężenie", text: "Wspólna obrona przed falami.", art: "siege", kind: "script", say: "oficjalna gra Oblężenie (siege)" },

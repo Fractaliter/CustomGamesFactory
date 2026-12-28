@@ -89,6 +89,22 @@
       more: ["Karty bez koloru", "po nich wybierasz kolor, ale +4 zagrasz tylko wtedy, gdy nie masz kart w kolorze stosu"],
       facts: ["Karty, które możesz zagrać, są podświetlone.", "Gdy komuś zostaje jedna karta, gra sama to ogłasza."],
     },
+    {
+      id: "brzegi",
+      name: "Nowe Brzegi",
+      players: "2–4 graczy, resztę miejsc bierze komputer",
+      text: "Zasiedl wyspę: zbieraj towary, buduj drogi, osady i miasta, i handluj. Wygrywa pierwszy z 10 punktami.",
+      goal: "Zdobądź 10 punktów w swojej turze.",
+      steps: [
+        "Na początku każdy stawia po kolei dwie osady z drogą.",
+        "W swojej turze rzucasz kostkami. Pola z wyrzuconą liczbą dają towar każdemu, kto ma przy nich osadę, a za miasto dwa.",
+        "Za towary budujesz drogi, osady i miasta albo kupujesz kartę. Osady dzielą co najmniej dwie drogi.",
+        "Towary wymieniasz z bankiem, w portach albo z innymi graczami.",
+        "Gdy wypadnie 7, kto ma ponad 7 towarów, oddaje połowę, a ty przesuwasz burzę i zabierasz towar sąsiadowi.",
+      ],
+      more: ["Punkty", "osada 1, miasto 2, najdłuższa droga od 5 odcinków 2, najwięcej strażników od trzech 2"],
+      facts: ["Wyspa jest za każdym razem inna.", "Pole z burzą nic nie daje, dopóki ktoś jej nie przesunie."],
+    },
   ];
   const NOTE = "1–4 graczy, resztę miejsc bierze komputer";
 

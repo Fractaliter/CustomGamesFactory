@@ -1,6 +1,31 @@
 {
   "boards": [
     {
+      "id": "brzegi",
+      "version": 1,
+      "engine": 4,
+      "name": "Nowe Brzegi",
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "files": [
+        {
+          "path": "brzegi/board.json",
+          "sha256": "f111372e2df29f09cf58fc8937daab0c68b8112958e4969496389873cbefefff",
+          "size": 4931
+        },
+        {
+          "path": "brzegi/script.luau",
+          "sha256": "9966962d2ea8f599517597311c762df6f48848f29b52f94cfcf224d4f40949ea",
+          "size": 39587
+        },
+        {
+          "path": "brzegi/en.json",
+          "sha256": "ce4bc52e175421426d23b23c61cf9b862423f7bd933684b1f83cc83f218c689f",
+          "size": 5469
+        }
+      ]
+    },
+    {
       "id": "ostatnia",
       "version": 1,
       "engine": 3,
