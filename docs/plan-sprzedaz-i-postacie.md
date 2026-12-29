@@ -18,7 +18,7 @@ Dwie ścieżki idą obok siebie. Spotykają się w etapie 5, bo dopiero wtedy gr
 | 4 | Sprzedaż dla wszystkich | |
 | 5 | Generowanie modeli i postaci dla graczy, za kredyty | |
 
-Sprzedaż dla wszystkich (4) włączamy razem z generowaniem (5) albo tuż przed nim. Kredyty, których nie ma na co wydać, to tylko zwroty.
+Sprzedaż dla wszystkich (4) włączamy razem z generowaniem (5). Kredyty, których nie ma na co wydać, to tylko zwroty.
 
 ## Sprzedaż
 
@@ -113,9 +113,14 @@ Niższa kwota dotyczy największego pakietu (1000 kredytów za 80 zł), wyższa 
 
 ## Decyzje właściciela
 
-1. Czy sprzedaż ruszy dopiero z generowaniem dla graczy (propozycja), czy wcześniej.
-2. Cena postaci: 150 kredytów (propozycja, potwierdzimy po 5 próbach).
-3. Czy na start wystarczą postacie dwunożne bez broni w ręku (propozycja).
+Ustalone 29 grudnia 2026:
+
+1. Sprzedaż dla wszystkich rusza razem z generowaniem dla graczy, nie wcześniej.
+2. Na start tylko postacie dwunożne, bez broni w ręku.
+
+Do ustalenia:
+
+3. Cena postaci: 150 kredytów to propozycja, potwierdzimy po 5 próbach.
 4. Dzienny limit wydatków w Tripo.
 
 ## Co robi właściciel
