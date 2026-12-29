@@ -95,7 +95,7 @@ test("a started room gives everybody their own place at one table", async () => 
   assert.equal(first.lobby.match.url, one.url);
   const ticket = claims(first.lobby.match);
   assert.ok(ticket.exp > Date.now() / 1000 + 3600);
-  assert.deepEqual({ ...ticket, exp: 0 }, { v: 1, kind: "table", room: room.row().id, game: "poker", seat: 1, seats: 4, names: ["a", "b", "c"], sub: "b", exp: 0 });
+  assert.deepEqual({ ...ticket, exp: 0 }, { v: 1, kind: "table", room: room.row().id, game: "poker", seat: 1, seats: 4, names: ["Gracz-a", "Gracz-b", "Gracz-c"], sub: "b", exp: 0 });
   // Another server opens and somebody leaves: the others keep their server and their places.
   servers({ url: "wss://two/table", open: true });
   await call("b", "POST", room.path + "/leave");
@@ -109,7 +109,7 @@ test("a started room gives everybody their own place at one table", async () => 
 
 test("a person alone in a room plays there with the computer", async () => {
   const room = await started();
-  assert.deepEqual(claims((await call("a", "GET", room.path)).lobby.match).names, ["a"]);
+  assert.deepEqual(claims((await call("a", "GET", room.path)).lobby.match).names, ["Gracz-a"]);
   rows.clear();
 });
 

@@ -572,9 +572,9 @@
   }
 
   function fallbackNickname(user) {
-    const email = user.email || "gracz";
-    const name = email.split("@")[0];
-    return name.slice(0, 16) || "gracz";
+    // The same as defaultName in apps/api/account.js: nothing of the e-mail address.
+    const mark = String(user.sub || "").replace(/[^a-z0-9]/gi, "").slice(0, 4);
+    return mark ? "Gracz-" + mark : "Gracz";
   }
 
   function renderError(message) {

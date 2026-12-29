@@ -60,12 +60,12 @@ const alice = { sub: "alice", email: "alice@example.com" };
 const bob = { sub: "bob", email: "bob@example.com" };
 
 describe("nickname", () => {
-  it("falls back to the email local part until a nick is saved", async () => {
+  it("shows nothing of the e-mail address until a nick is saved", async () => {
     const ddb = memoryDdb();
     const account = await readAccount(ddb, table, alice);
-    assert.equal(account.nickname, "alice");
+    assert.equal(account.nickname, "Gracz-alic");
     assert.equal(account.saved, false);
-    assert.equal(await displayName(ddb, table, alice), "alice");
+    assert.equal(await displayName(ddb, table, alice), "Gracz-alic");
   });
 
   it("reports a free nickname as available and saves it", async () => {
@@ -91,7 +91,7 @@ describe("nickname", () => {
       return true;
     });
     const account = await readAccount(ddb, table, bob);
-    assert.equal(account.nickname, "bob");
+    assert.equal(account.nickname, "Gracz-bob");
     assert.equal(account.saved, false);
   });
 

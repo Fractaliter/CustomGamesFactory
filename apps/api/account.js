@@ -21,9 +21,9 @@ function fail(status, message, extra) {
 }
 
 function defaultName(claims) {
-  const raw = claims.email || claims.username || claims.sub || "gracz";
-  const local = String(raw).includes("@") ? String(raw).split("@")[0] : String(raw);
-  return local.slice(0, NICK_MAX) || "gracz";
+  // Others see this name, so nothing of the e-mail address may be in it. LobbyApp.PlayerName in the client makes the same one.
+  const mark = String(claims.sub || "").replace(/[^a-z0-9]/gi, "").slice(0, 4);
+  return mark ? "Gracz-" + mark : "Gracz";
 }
 
 function nickKey(name) {
