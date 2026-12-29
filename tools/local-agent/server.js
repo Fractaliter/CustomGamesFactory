@@ -361,6 +361,7 @@ async function main() {
     if (url.pathname === "/api/admin/users") return { users: localUsers };
     if (url.pathname === "/api/admin/rooms") return { rooms: [] };
     if (url.pathname === "/api/admin/audit") return { audit: [] };
+    if (url.pathname === "/api/admin/reports") return { reports: [{ id: "r1", kind: "chat", reason: "insult", who: "Zły Gracz", text: "k*** ale z ciebie noob", place: "Kanał", mapId: "", note: "", by: "Ala", at: Date.now() - 3e6, open: true }, { id: "r2", kind: "map", reason: "sex", who: "Autor", text: "", place: "", mapId: "mapa-legion", note: "zła nazwa", by: "Bartek", at: Date.now() - 9e7, open: false }] };
     if (url.pathname === "/api/admin/usage") return { usage: pretendUsage() };
     if (url.pathname === "/api/admin/payments") {
       if (request.method === "POST") await savePaySettings(deps.ddb, "local", body, payDeps);
@@ -424,7 +425,7 @@ async function main() {
         response.writeHead(bytes ? 200 : 404);
         return response.end(bytes);
       }
-      if (/^\/api\/(models$|my-models|credits|admin\/(models|maps|keys|credits|payments|overview|rooms|audit|usage$|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
+      if (/^\/api\/(models$|my-models|credits|admin\/(models|maps|keys|credits|payments|overview|rooms|audit|usage$|reports|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
       if (url.pathname === "/api/resources") return json(response, 200, { resources: [...items.values()].filter((item) => item.pk === "USER#" + claimsOf(request)?.sub && item.sk.startsWith("RES#")) });
       if (/^\/api\/resources\/[^/]+\/file$/.test(url.pathname)) {
         const item = items.get("USER#" + claimsOf(request)?.sub + "\tRES#" + url.pathname.split("/")[3]);

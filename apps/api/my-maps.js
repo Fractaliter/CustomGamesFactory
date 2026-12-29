@@ -6,6 +6,7 @@ const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 const { GetCommand, PutCommand, DeleteCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
 
 const { readSettings } = require("./credits");
+const { isClean } = require("./safety");
 const { MAX_WORKING, TRIPO_COST, checkOrder, modelSk, orderForMap, publicModel } = require("./models");
 
 const MAX_MAPS = 20;
@@ -544,6 +545,7 @@ async function publishMap(ddb, table, sub, id, author, deps) {
   }
   if (!hasHow(item)) fail(400, "Ta wersja nie ma jeszcze instrukcji „Jak grać”. Najpierw niech agent ją napisze.");
   if (state.live && state.live.hash === state.test.hash) fail(400, "Ta wersja jest już opublikowana.");
+  if (!isClean(item.name)) fail(400, "Nazwa mapy zawiera niedozwolone słowo.");
   const day = new Date().toISOString().slice(0, 10);
   const count = await getItem(ddb, table, sub, "PUBLISHED");
   const today = count && count.day === day ? count.count : 0;

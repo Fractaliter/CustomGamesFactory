@@ -6,6 +6,7 @@ const {
 const { releaseMyMaps } = require("./my-maps");
 const { releaseModels } = require("./models");
 const { releaseCredits } = require("./credits");
+const { isClean } = require("./safety");
 
 const NICK_MIN = 3;
 const NICK_MAX = 16;
@@ -37,6 +38,7 @@ function readNickname(raw) {
   }
   if (!NICK_RE.test(nickname)) fail(400, "Nick może mieć litery, cyfry, _ i -.");
   if (RESERVED.has(nickKey(nickname))) fail(400, "Ten nick jest zastrzeżony.");
+  if (!isClean(nickname)) fail(400, "Ten nick zawiera niedozwolone słowo.");
   return nickname;
 }
 
@@ -161,6 +163,27 @@ async function releaseAccount(ddb, table, sub) {
   return { released: true };
 }
 
+async function releaseAll(ddb, table, sub) {
+  await releaseMyMaps(ddb, table, sub);
+  await releaseModels(ddb, table, sub);
+  await releaseCredits(ddb, table, sub);
+  return releaseAccount(ddb, table, sub);
+}
+
+// The game has no right to delete accounts in Cognito by itself, so it asks here. The site has it and calls /release first.
+async function deleteAccount(ddb, table, claims, body, removeUser) {
+  if (body.confirm !== "delete") fail(400, "Usunięcie konta wymaga potwierdzenia.");
+  if (/\badmin\b/.test(String(claims["cognito:groups"] || ""))) fail(400, "Konta administratora nie usuwa się z gry.");
+  await releaseAll(ddb, table, claims.sub);
+  await removeUser(claims["cognito:username"] || claims.sub);
+  return { deleted: true };
+}
+
+async function removeFromCognito(username) {
+  const { AdminDeleteUserCommand, CognitoIdentityProviderClient } = require("@aws-sdk/client-cognito-identity-provider");
+  await new CognitoIdentityProviderClient({}).send(new AdminDeleteUserCommand({ UserPoolId: process.env.USER_POOL_ID || "eu-central-1_NorRzV51K", Username: username }));
+}
+
 async function handleAccount(event, ddb, table, claims, body, reply) {
   const method = event.requestContext?.http?.method || "GET";
   const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
@@ -178,16 +201,17 @@ async function handleAccount(event, ddb, table, claims, body, reply) {
     return reply(200, await saveNickname(ddb, table, claims, body.nickname || body.name || ""));
   }
   if (method === "POST" && path === "/api/account/release") {
-    await releaseMyMaps(ddb, table, claims.sub);
-    await releaseModels(ddb, table, claims.sub);
-    await releaseCredits(ddb, table, claims.sub);
-    return reply(200, await releaseAccount(ddb, table, claims.sub));
+    return reply(200, await releaseAll(ddb, table, claims.sub));
+  }
+  if (method === "POST" && path === "/api/account/delete") {
+    return reply(200, await deleteAccount(ddb, table, claims, body, removeFromCognito));
   }
   fail(400, "Nieznana ścieżka.");
 }
 
 module.exports = {
   defaultName,
+  deleteAccount,
   displayName,
   handleAccount,
   readAccount,

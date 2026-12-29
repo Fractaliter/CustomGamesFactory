@@ -1,0 +1,59 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { clean, closeReport, isClean, listReports, sendReport } = require("./safety");
+
+function memory() {
+  const items = new Map();
+  const at = (key) => key.pk + "\t" + key.sk;
+  return {
+    items,
+    async send({ constructor, input }) {
+      if (constructor.name === "PutCommand") items.set(at(input.Item), input.Item);
+      if (constructor.name === "QueryCommand") return { Items: [...items.values()].filter((item) => item.pk === input.ExpressionAttributeValues[":pk"]).reverse() };
+      if (constructor.name === "UpdateCommand") {
+        const item = items.get(at(input.Key));
+        const values = input.ExpressionAttributeValues;
+        const refused = values[":one"] ? item && item.made >= values[":most"] : !item;
+        if (refused) throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
+        if (values[":one"]) items.set(at(input.Key), { ...input.Key, made: (item ? item.made : 0) + 1 });
+        else item.open = false;
+      }
+      return {};
+    },
+  };
+}
+
+describe("Words of players", () => {
+  it("masks obscene words, also written in a sly way", () => {
+    for (const text of ["kurwa", "KURWAAA", "k.u.r.w.a", "kurw4", "wypierdalaj", "zajebisty", "Chuj", "fucking", "sh1t", "pedał"]) assert.match(clean(text), /^.\*\*\*$/, text);
+    assert.equal(clean("no kurwa, graj"), "no k***, graj");
+  });
+
+  it("leaves other words alone", () => {
+    for (const text of ["Zapraszam na mapę", "gg wp", "suknia", "pedal the bike", "Moby Dick", "Scunthorpe", "ubezpieczenie", "podaj 100 złota", "a.b.c", "pierwsza fala"]) assert.equal(clean(text), text);
+    assert.ok(isClean("Pokój Ali"));
+    assert.ok(!isClean("pokój chuja"));
+  });
+});
+
+describe("Reports", () => {
+  const claims = { sub: "u1" };
+
+  it("reach the admin and can be closed", async () => {
+    const db = memory();
+    await sendReport(db, "t", claims, "Ala", { kind: "chat", reason: "insult", who: "Zły", text: "x".repeat(500), place: "Kanał" });
+    const [one] = await listReports(db, "t");
+    assert.deepEqual([one.who, one.by, one.open, one.text.length, one.bySub], ["Zły", "Ala", true, 200, undefined]);
+    await closeReport(db, "t", one.id);
+    assert.equal((await listReports(db, "t"))[0].open, false);
+    await assert.rejects(closeReport(db, "t", "none"), /Nie ma/);
+  });
+
+  it("refuse nonsense and a flood", async () => {
+    const db = memory();
+    await assert.rejects(sendReport(db, "t", claims, "Ala", { kind: "x", reason: "spam", who: "A" }), /rodzaj/);
+    await assert.rejects(sendReport(db, "t", claims, "Ala", { kind: "map", reason: "spam" }), /czego dotyczy/);
+    for (let i = 0; i < 20; i += 1) await sendReport(db, "t", claims, "Ala", { kind: "map", reason: "spam", mapId: "m" });
+    await assert.rejects(sendReport(db, "t", claims, "Ala", { kind: "map", reason: "spam", mapId: "m" }), /20 zgłoszeń/);
+  });
+});
