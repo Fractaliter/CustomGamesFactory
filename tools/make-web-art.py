@@ -90,7 +90,7 @@ base = [
     ("aniol-budowniczy-walk", (0, 1, 72), 620, 470), ("aniol-budowniczy-walk", (2, 4, 72), 660, 520), ("aniol-budowniczy-mine", (4, 2, 72), 570, 455),
     ("aniol-straznik-walk", (0, 2, 72), 860, 590), ("aniol-straznik-walk", (0, 5, 72), 910, 620), ("aniol-lucznik-walk", (0, 3, 72), 830, 640), ("aniol-lucznik-walk", (0, 6, 72), 880, 670),
     ("demon-ratusz", None, 1500, 780), ("demon-koszary", None, 1660, 700), ("demon-strzelnica", None, 1640, 880),
-    ("demon-wojownik-walk", (0, 2, 72), 1390, 790), ("demon-wojownik-walk", (0, 5, 72), 1350, 830), ("demon-lucznik-walk", (0, 3, 72), 1420, 860),
+    ("demon-wojownik-walk", (0, 2, 96), 1390, 790), ("demon-wojownik-walk", (0, 5, 96), 1350, 830), ("demon-lucznik-walk", (0, 3, 72), 1420, 860),
 ]
 things = [(sprite(RTS, name, frame), x, y) for name, frame, x, y in base]
 tree = sprite(RTS, "tree")
