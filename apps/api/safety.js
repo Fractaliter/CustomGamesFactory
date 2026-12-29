@@ -5,6 +5,7 @@ const { PutCommand, QueryCommand, UpdateCommand } = require("@aws-sdk/lib-dynamo
 const PK = "REPORTS";
 const KEEP_SEC = 365 * 24 * 3600;
 const A_DAY = 20;
+const CLOSED = 100;
 const KINDS = ["chat", "player", "room", "map"];
 const REASONS = ["insult", "sex", "hate", "cheat", "spam", "other"];
 
@@ -68,15 +69,23 @@ async function sendReport(ddb, table, claims, name, body) {
   return { sent: true };
 }
 
+// Every open report, and the newest of the closed ones.
 async function listReports(ddb, table) {
-  const { Items } = await ddb.send(new QueryCommand({
-    TableName: table,
-    KeyConditionExpression: "pk = :pk",
-    ExpressionAttributeValues: { ":pk": PK },
-    ScanIndexForward: false,
-    Limit: 200,
-  }));
-  return (Items || []).map(({ id, kind, reason, who, text, place, mapId, note, by, at, open }) => ({ id, kind, reason, who, text, place, mapId, note, by, at, open: open !== false }));
+  const items = [];
+  let from;
+  do {
+    const page = await ddb.send(new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: "pk = :pk",
+      ExpressionAttributeValues: { ":pk": PK },
+      ScanIndexForward: false,
+      ...(from ? { ExclusiveStartKey: from } : {}),
+    }));
+    items.push(...(page.Items || []));
+    from = page.LastEvaluatedKey;
+  } while (from);
+  let closed = 0;
+  return items.filter((item) => item.open !== false || (closed += 1) <= CLOSED).map(({ id, kind, reason, who, text, place, mapId, note, by, at, open }) => ({ id, kind, reason, who, text, place, mapId, note, by, at, open: open !== false }));
 }
 
 async function closeReport(ddb, table, id) {

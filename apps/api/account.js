@@ -175,7 +175,7 @@ async function deleteAccount(ddb, table, claims, body, removeUser) {
   if (body.confirm !== "delete") fail(400, "Usunięcie konta wymaga potwierdzenia.");
   if (/\badmin\b/.test(String(claims["cognito:groups"] || ""))) fail(400, "Konta administratora nie usuwa się z gry.");
   await releaseAll(ddb, table, claims.sub);
-  await removeUser(claims["cognito:username"] || claims.sub);
+  await removeUser(claims["cognito:username"] || claims.username || claims.sub);
   return { deleted: true };
 }
 

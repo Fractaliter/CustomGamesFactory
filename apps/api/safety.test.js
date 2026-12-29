@@ -49,6 +49,14 @@ describe("Reports", () => {
     await assert.rejects(closeReport(db, "t", "none"), /Nie ma/);
   });
 
+  it("never hides an open report behind newer ones", async () => {
+    const rows = Array.from({ length: 300 }, (_, i) => ({ id: "r" + i, open: i === 299 }));
+    const db = { send: async ({ input }) => (input.ExclusiveStartKey ? { Items: rows.slice(150) } : { Items: rows.slice(0, 150), LastEvaluatedKey: {} }) };
+    const list = await listReports(db, "t");
+    assert.equal(list.length, 101);
+    assert.equal(list.at(-1).id, "r299");
+  });
+
   it("refuse nonsense and a flood", async () => {
     const db = memory();
     await assert.rejects(sendReport(db, "t", claims, "Ala", { kind: "x", reason: "spam", who: "A" }), /rodzaj/);
