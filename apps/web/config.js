@@ -7,6 +7,6 @@ window.CGF_AUTH = {
   apiBase: "/api",
   // Player maps: true for everyone, a Cognito group for tests, false for nobody. The API checks AGENT_GROUPS by itself.
   mapAgent: "admin",
-  // The button "Wejdź przez Google". Turn it on after infra/aws/provision-google.py --live.
-  google: false
+  // The button "Wejdź przez Google". Set up by infra/aws/provision-google.py --live.
+  google: true
 };
