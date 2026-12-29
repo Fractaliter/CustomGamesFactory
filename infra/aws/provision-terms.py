@@ -13,18 +13,22 @@ spec.loader.exec_module(agent)
 aws = agent.aws
 POOL = "eu-central-1_NorRzV51K"
 CLIENTS = {"site": "57849qaieocpv5h984nuh6qc84", "game": "pg5rlljpurihvkqkbsoe6don0"}
-PAGES = {"terms-of-use": "https://customgamesfactory.com/regulamin", "privacy-policy": "https://customgamesfactory.com/prywatnosc"}
+PAGES = {"terms-of-use": "https://customgamesfactory.com/terms", "privacy-policy": "https://customgamesfactory.com/privacy"}
 LOGS = "/aws/lambda/customgamesfactory-lobby"
 
 
 def main():
-    present = set()
+    present = {}
     for item in aws("cognito-idp", "list-terms", "--user-pool-id", POOL)["Terms"]:
         terms = aws("cognito-idp", "describe-terms", "--user-pool-id", POOL, "--terms-id", item["TermsId"])["Terms"]
-        present.add((terms["ClientId"], terms["TermsName"]))
+        present[terms["ClientId"], terms["TermsName"]] = terms
     for name, client in CLIENTS.items():
         for terms, url in PAGES.items():
-            if (client, terms) in present:
+            old = present.get((client, terms))
+            if old:
+                if old["Links"].get("cognito:default") != url:
+                    aws("cognito-idp", "update-terms", "--user-pool-id", POOL, "--terms-id", old["TermsId"], "--terms-name", terms, "--terms-source", "LINK", "--enforcement", "NONE", "--links", f"cognito:default={url}")
+                    print(name, terms, "changed")
                 continue
             aws("cognito-idp", "create-terms", "--user-pool-id", POOL, "--client-id", client, "--terms-name", terms,
                 "--terms-source", "LINK", "--enforcement", "NONE", "--links", f"cognito:default={url}")

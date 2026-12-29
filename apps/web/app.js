@@ -293,7 +293,7 @@
     const home = el("div", "home");
     const hero = el("section", "home-hero");
     const logo = el("img", "logo");
-    logo.src = "/logo-rock.jpg";
+    logo.src = "/logo-name.png";
     logo.alt = "Custom Games Factory";
     const enter = el("div", "panel seam home-enter");
     const launch = el("button", "primary", "Uruchom CGFClient");
@@ -673,8 +673,9 @@
       window.CGFLegal.render(app, path);
       return;
     }
-    if (path === "/terms" || path === "/privacy") {
-      window.location.replace(path === "/terms" ? "/regulamin" : "/prywatnosc");
+    // The addresses from before 29 December 2026. Google, Cognito and old messages may still have them.
+    if (path === "/regulamin" || path === "/prywatnosc") {
+      window.location.replace(path === "/regulamin" ? "/terms" : "/privacy");
       return;
     }
     if (path === "/logowanie") {

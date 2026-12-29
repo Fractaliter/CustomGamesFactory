@@ -100,7 +100,7 @@
     ],
   };
 
-  const PAGES = { "/regulamin": TERMS, "/prywatnosc": PRIVACY };
+  const PAGES = { "/terms": TERMS, "/privacy": PRIVACY };
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -146,7 +146,7 @@
         article.append(list);
       });
     });
-    const other = path === "/regulamin" ? link("Polityka prywatności", "/prywatnosc") : link("Regulamin", "/regulamin");
+    const other = path === "/terms" ? link("Polityka prywatności", "/privacy") : link("Regulamin", "/terms");
     const end = el("p", "muted", VERSION + " ");
     end.append(other);
     article.append(end);
@@ -161,14 +161,14 @@
     box.type = "checkbox";
     label.append(box);
     const text = el("span");
-    text.append("Akceptuję ", link("regulamin", "/regulamin", true), " i chcę dostać kredyty od razu. Wiem, że w ciągu 14 dni mogę odstąpić od umowy i dostać zwrot za niewykorzystane kredyty.");
+    text.append("Akceptuję ", link("regulamin", "/terms", true), " i chcę dostać kredyty od razu. Wiem, że w ciągu 14 dni mogę odstąpić od umowy i dostać zwrot za niewykorzystane kredyty.");
     label.append(text);
     return { label, box };
   }
 
   function footer() {
     const node = el("footer", "site-footer");
-    node.append(el("span", "", "© 2026 Custom Games Factory"), link("Regulamin", "/regulamin"), link("Prywatność", "/prywatnosc"), link("Kontakt i zgłoszenia", "mailto:" + MAIL));
+    node.append(el("span", "", "© 2026 Custom Games Factory"), el("span", "", "provided by ZróbPostęp"), link("Regulamin", "/terms"), link("Prywatność", "/privacy"), link("Kontakt i zgłoszenia", "mailto:" + MAIL));
     document.body.append(node);
   }
 

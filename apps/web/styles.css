@@ -51,7 +51,7 @@ a { color: var(--gold); }
 }
 .language { min-height: 40px; padding: 4px 12px; font-size: 16px; }
 .top .auth { margin-left: auto; }
-.brand { color: var(--cream); font-size: 24px; font-weight: 700; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--cream); font-size: 24px; font-weight: 700; text-decoration: none; }
 .auth { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .auth .muted { margin-right: 8px; overflow-wrap: anywhere; }
 .auth button, .auth .button { min-height: 40px; padding: 4px 14px; font-size: 17px; }
@@ -158,8 +158,6 @@ main > .panel > :is(h1, h2, p, form) { flex-basis: 100%; }
   aspect-ratio: 1;
   max-width: 68vh;
   margin: 0 auto;
-  mask-image: linear-gradient(90deg, transparent, #000 10% 90%, transparent), linear-gradient(transparent, #000 7% 93%, transparent);
-  mask-composite: intersect;
 }
 main > .login { max-width: 560px; }
 .login > button { flex: 1 1 200px; min-height: 60px; font-size: 20px; }
