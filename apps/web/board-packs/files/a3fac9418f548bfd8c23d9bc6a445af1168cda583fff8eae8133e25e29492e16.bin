@@ -1,4 +1,4 @@
--- New shores: an island of 19 fields, roads and houses at their corners, goods from the dice, trade and cards.
+-- New shores: 19 round islands in a sea at night, bridges (road), huts (house) and lighthouses (tower) between them, goods from the dice, trade and cards.
 -- Who has 10 points in their own turn wins.
 
 local TURN = 90000
@@ -6,7 +6,7 @@ local ANSWER = 25000
 local GOAL = 10
 local MOST_TURNS = 400
 local GOODS = {"tree", "brick", "wool", "grain", "rock"}
-local NAME = {tree = "Drewno", brick = "Cegły", wool = "Wełna", grain = "Zboże", rock = "Kamień"}
+local NAME = {tree = "Koral", brick = "Bursztyn", wool = "Perły", grain = "Algi", rock = "Kryształ"}
 local COST = {
     road = {tree = 1, brick = 1},
     house = {tree = 1, brick = 1, wool = 1, grain = 1},
@@ -14,7 +14,7 @@ local COST = {
     card = {wool = 1, grain = 1, rock = 1},
 }
 local HAVE = {road = 15, house = 5, tower = 4}
-local CARD = {guard = "Strażnik", roads = "Budowa dróg", gifts = "Dostawa", fair = "Targ", point = "Punkt"}
+local CARD = {guard = "Strażnik", roads = "Budowa mostów", gifts = "Przypływ", fair = "Targ", point = "Punkt"}
 local COUNT = cgf.players()
 
 -- ---- the island. Places of the board: 19 fields, 19 numbers, 19 places of the storm, 54 corners, 72 sides, 9 harbours
@@ -22,6 +22,7 @@ local COUNT = cgf.players()
 local STORM, CORNER, SIDE = 38, 57, 111
 local EDGE = 98                     -- the side of a field in thousandths of the board
 local HALF = EDGE * 0.8660254
+local ISLET = 160                   -- a round island; the sea shows between them
 -- From the middle of a field to its corners, from the top one with the clock.
 local OUT = {{0, -EDGE}, {HALF, -EDGE / 2}, {HALF, EDGE / 2}, {0, EDGE}, {-HALF, EDGE / 2}, {-HALF, -EDGE / 2}}
 local fields = {}                   -- number -> {x, y, corners, near, good, number}
@@ -125,7 +126,7 @@ end
 local function places()
     local list = {}
     local function put(x, y, size, turn) table.insert(list, {math.floor(x + 0.5), math.floor(y + 0.5), size = size, turn = turn, bare = true}) end
-    for _, field in fields do put(field.x, field.y, EDGE * 2) end
+    for _, field in fields do put(field.x, field.y, ISLET) end
     for _, field in fields do put(field.x, field.y + 34, 58) end
     for _, field in fields do put(field.x, field.y - 30, 70) end
     for _, one in corners do put(one.x, one.y, 58) end
@@ -202,8 +203,8 @@ end
 
 local function tell()
     for player = 1, COUNT do
-        local text = "Punkty: " .. points(player) .. ", towary: " .. count(player) .. ", karty: " .. #cgf.pieces(cards(player)) .. ", strażnicy: " .. guards[player] .. ", droga: " .. lengths[player]
-        if longest == player then text ..= " (najdłuższa)" end
+        local text = "Punkty: " .. points(player) .. ", towary: " .. count(player) .. ", karty: " .. #cgf.pieces(cards(player)) .. ", strażnicy: " .. guards[player] .. ", mosty: " .. lengths[player]
+        if longest == player then text ..= " (najdłuższy szlak)" end
         cgf.label(player, text)
     end
 end
@@ -236,7 +237,7 @@ local function marks()
     end
     if longest and lengths[longest] == top and top > 4 then who, tied = longest, false end
     if tied then who = nil end
-    if who and who ~= longest then cgf.message("{" .. who .. "} ma najdłuższą drogę: 2 punkty") end
+    if who and who ~= longest then cgf.message("{" .. who .. "} ma najdłuższy szlak mostów: 2 punkty") end
     longest = who
     for player = 1, COUNT do
         if guards[player] >= 3 and (strongest == nil or guards[player] > guards[strongest]) then
@@ -342,7 +343,7 @@ end
 local function askStorm()
     phase = "storm"
     cgf.turn(current, TURN)
-    cgf.goal("{" .. current .. "}: wskaż pole, na które idzie burza")
+    cgf.goal("{" .. current .. "}: wskaż wyspę, na którą idzie burza")
     local list = {}
     for number in fields do if number ~= storm then table.insert(list, STORM + number) end end
     cgf.pick(current, "board", list)
@@ -581,12 +582,12 @@ menu = function()
     local player = current
     cgf.pick(player)
     if mode == "road" or free > 0 then
-        cgf.goal("{" .. player .. "}: wskaż miejsce na drogę")
+        cgf.goal("{" .. player .. "}: wskaż miejsce na most")
         cgf.pick(player, "board", shifted(forRoad(player), SIDE))
-        return cgf.buttons(player, {{id = "back", text = free > 0 and "Rezygnuję z drogi" or "Wróć"}})
+        return cgf.buttons(player, {{id = "back", text = free > 0 and "Rezygnuję z mostu" or "Wróć"}})
     end
     if mode == "house" or mode == "tower" then
-        cgf.goal("{" .. player .. "}: wskaż miejsce na " .. (mode == "house" and "osadę" or "miasto"))
+        cgf.goal("{" .. player .. "}: wskaż miejsce na " .. (mode == "house" and "chatę" or "latarnię"))
         cgf.pick(player, "board", shifted(mode == "house" and forHouse(player) or forTower(player), CORNER))
         return cgf.buttons(player, {{id = "back", text = "Wróć"}})
     end
@@ -613,7 +614,7 @@ menu = function()
         local able = playable(player)
         for _, face in {"guard", "roads", "gifts", "fair"} do if able[face] then table.insert(list, {id = face, text = CARD[face]}) end end
     elseif mode == "gifts" or mode == "gifts2" then
-        cgf.goal(mode == "gifts" and "Dostawa: wybierz pierwszy towar" or "Dostawa: wybierz drugi towar")
+        cgf.goal(mode == "gifts" and "Przypływ: wybierz pierwszy towar" or "Przypływ: wybierz drugi towar")
         return cgf.buttons(player, goodsButtons(function(good) return cgf.top("bank-" .. good) ~= nil end))
     elseif mode == "fair" then
         cgf.goal("Targ: który towar oddają ci wszyscy?")
@@ -625,10 +626,10 @@ menu = function()
     end
     cgf.goal("Tura: {" .. player .. "}")
     list = {}
-    if can(player, "road") and #forRoad(player) > 0 then table.insert(list, {id = "road", text = "Droga: drewno, cegły"}) end
-    if can(player, "house") and #forHouse(player) > 0 then table.insert(list, {id = "house", text = "Osada: drewno, cegły, wełna, zboże"}) end
-    if can(player, "tower") and #forTower(player) > 0 then table.insert(list, {id = "tower", text = "Miasto: 3 kamień, 2 zboże"}) end
-    if can(player, "card") and cgf.top("deck") then table.insert(list, {id = "card", text = "Karta: wełna, zboże, kamień"}) end
+    if can(player, "road") and #forRoad(player) > 0 then table.insert(list, {id = "road", text = "Most: koral, bursztyn"}) end
+    if can(player, "house") and #forHouse(player) > 0 then table.insert(list, {id = "house", text = "Chata: koral, bursztyn, perły, algi"}) end
+    if can(player, "tower") and #forTower(player) > 0 then table.insert(list, {id = "tower", text = "Latarnia: 3 × kryształ, 2 × algi"}) end
+    if can(player, "card") and cgf.top("deck") then table.insert(list, {id = "card", text = "Karta: perły, algi, kryształ"}) end
     if count(player) > 0 then table.insert(list, {id = "trade", text = "Wymiana"}) end
     if next(playable(player)) then table.insert(list, {id = "cards", text = "Zagraj kartę"}) end
     table.insert(list, {id = "end", text = "Koniec tury"})
@@ -682,10 +683,10 @@ local function setup()
     phase = "setup"
     cgf.turn(current, TURN)
     if lastHouse then
-        cgf.goal("{" .. current .. "}: wskaż drogę przy nowej osadzie")
+        cgf.goal("{" .. current .. "}: wskaż most przy nowej chacie")
         return cgf.pick(current, "board", shifted(forRoad(current, lastHouse), SIDE))
     end
-    cgf.goal("{" .. current .. "}: wskaż miejsce na " .. (step <= COUNT and "pierwszą" or "drugą") .. " osadę")
+    cgf.goal("{" .. current .. "}: wskaż miejsce na " .. (step <= COUNT and "pierwszą" or "drugą") .. " chatę")
     cgf.pick(current, "board", shifted(forHouse(current, true), CORNER))
 end
 
@@ -729,7 +730,7 @@ cgf.on("pick", function(player, zone, slot)
     payFor(player, mode)
     build(player, mode, slot - CORNER)
     print(mode .. " " .. player .. " " .. slot - CORNER)
-    cgf.message("{" .. player .. "} buduje: " .. (mode == "house" and "osada" or "miasto"))
+    cgf.message("{" .. player .. "} buduje: " .. (mode == "house" and "chata" or "latarnia"))
     main()
 end)
 
@@ -1012,7 +1013,7 @@ end)
 cgf.on("start", function()
     island()
     goods()
-    cgf.zone("board", {spots = places(), color = "2b5f86"})
+    cgf.zone("board", {spots = places(), color = "0f2740"})
     for number, field in fields do
         cgf.piece("f-" .. field.good, "board", number)
         if field.number then cgf.piece("n" .. field.number, "board", 19 + number) end

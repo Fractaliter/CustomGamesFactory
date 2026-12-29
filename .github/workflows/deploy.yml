@@ -212,3 +212,12 @@ jobs:
           npm install --omit=dev
           zip -r function.zip index.js admin.js account.js maps.js lobby-rules.js chat.js wire.js resources.js my-maps.js models.js credits.js payments.js ticket.js boards.js how.js errors.js usage.js safety.js package.json node_modules
           aws lambda update-function-code --function-name customgamesfactory-lobby --zip-file fileb://function.zip
+      - name: The server answers
+        # A function that does not start still counts as sent, and then nobody can play. The old one answers for a moment longer.
+        run: |
+          sleep 20
+          for try in $(seq 1 12); do
+            sleep 5
+            if curl -fsS "https://customgamesfactory.com/api/maps?after=$GITHUB_SHA-$try" | grep -q '"maps"'; then exit 0; fi
+          done
+          exit 1

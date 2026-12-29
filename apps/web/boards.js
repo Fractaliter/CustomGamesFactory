@@ -1,20 +1,7 @@
 (function () {
-  // Board games come with CGFClient. The same names and rules are in its StreamingAssets/Boards.
+  // Board games come with CGFClient. The same names and rules are in its StreamingAssets/Boards. Two more from there are on
+  // the shelf of players: infra/aws/publish-board-games.py.
   const GAMES = [
-    {
-      id: "poker",
-      name: "Texas Hold'em",
-      text: "Zbierz najlepszy układ z dwóch swoich kart i pięciu wspólnych. Wygrywa ostatni gracz z żetonami.",
-      goal: "Zdobądź żetony wszystkich przy stole.",
-      steps: [
-        "Dostajesz dwie własne karty. Na stół trafia pięć wspólnych: najpierw trzy, potem po jednej.",
-        "Po rozdaniu i po każdym odkryciu jest licytacja: pas, czekam, sprawdzam, podbijam albo wszystko.",
-        "Wygrywa najlepszy układ pięciu kart albo ten, kto zostanie sam, gdy inni spasują.",
-        "Ciemne rosną co sześć rozdań. Kto straci żetony, odpada.",
-      ],
-      more: ["Układy od najsłabszego", "wysoka karta, para, dwie pary, trójka, strit, kolor, ful, kareta, poker"],
-      facts: ["Karty innych poznasz dopiero, gdy trzeba je pokazać.", "Żetony istnieją tylko w tej grze. Nie można ich kupić ani wymienić."],
-    },
     {
       id: "rumi",
       name: "Rumi",
@@ -88,22 +75,6 @@
       ],
       more: ["Karty bez koloru", "po nich wybierasz kolor, ale +4 zagrasz tylko wtedy, gdy nie masz kart w kolorze stosu"],
       facts: ["Karty, które możesz zagrać, są podświetlone.", "Gdy komuś zostaje jedna karta, gra sama to ogłasza."],
-    },
-    {
-      id: "brzegi",
-      name: "Nowe Brzegi",
-      players: "2–4 graczy, resztę miejsc bierze komputer",
-      text: "Zasiedl wyspę: zbieraj towary, buduj drogi, osady i miasta, i handluj. Wygrywa pierwszy z 10 punktami.",
-      goal: "Zdobądź 10 punktów w swojej turze.",
-      steps: [
-        "Na początku każdy stawia po kolei dwie osady z drogą.",
-        "W swojej turze rzucasz kostkami. Pola z wyrzuconą liczbą dają towar każdemu, kto ma przy nich osadę, a za miasto dwa.",
-        "Za towary budujesz drogi, osady i miasta albo kupujesz kartę. Osady dzielą co najmniej dwie drogi.",
-        "Towary wymieniasz z bankiem, w portach albo z innymi graczami.",
-        "Gdy wypadnie 7, kto ma ponad 7 towarów, oddaje połowę, a ty przesuwasz burzę i zabierasz towar sąsiadowi.",
-      ],
-      more: ["Punkty", "osada 1, miasto 2, najdłuższa droga od 5 odcinków 2, najwięcej strażników od trzech 2"],
-      facts: ["Wyspa jest za każdym razem inna.", "Pole z burzą nic nie daje, dopóki ktoś jej nie przesunie."],
     },
   ];
   const NOTE = "1–4 graczy, resztę miejsc bierze komputer";
