@@ -2,6 +2,19 @@
 
 Stan na 23 grudnia 2026, ceny z cennika AWS dla Frankfurtu, bez podatku (rachunek dolicza 23%). Miesiąc to 730 godzin.
 
+## Panel „Zużycie AWS”
+
+Strona w `/admin`, kod w `apps/api/usage.js`. Każda część czyta się osobno, więc awaria jednej nie zasłania reszty.
+
+| Część | Skąd | Koszt odczytu |
+|---|---|---|
+| Koszt miesiąca, prognoza, limit | budżet `cgf-monthly-20-usd` (AWS Budgets) | bez opłat |
+| Koszty według usług, 6 miesięcy | Cost Explorer, wynik leży dobę w DynamoDB (`USAGE/costs`) | 0,01 USD za pytanie, najwyżej około 0,30 USD miesięcznie |
+| Procesor maszyny, wywołania i błędy funkcji | CloudWatch | poniżej 0,0001 USD za wejście |
+| Gry, gracze, pamięć, dysk | serwery gier, `GET` pod ich zwykłym adresem z biletem `kind: "stats"` | bez opłat |
+
+Koszty dotyczą całego konta, razem z projektem zrobpostep. Prawa i trasę dodaje `python infra/aws/provision-usage.py`. Po wymianie maszyny z serwerami gier trzeba wpisać jej id w `MACHINE` w `apps/api/usage.js`.
+
 ## Teraz
 
 Listopad 2026 kosztował 8,00 USD z podatkiem, razem z projektem zrobpostep na tym samym koncie. Największe pozycje to publiczny adres IP i dysk serwera zrobpostep. Lambda, DynamoDB i CloudFront mieszczą się w darmowych limitach albo kosztują grosze.

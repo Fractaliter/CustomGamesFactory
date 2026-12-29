@@ -28,6 +28,7 @@ const { handleAdminModels } = require("./models");
 const { adminHow, askHow, readDrafts, saveHow } = require("./how");
 const { saveSentry, sentryStatus, testSentry } = require("./errors");
 const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, savePaySettings } = require("./payments");
+const { readUsage } = require("./usage");
 const { grant, readCredits, readSettings, saveSettings } = require("./credits");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
@@ -444,6 +445,9 @@ async function handleAdmin(event, ddb, claims, body, reply) {
   }
   if (method === "GET" && path === "/api/admin/keys") {
     return reply(200, { keys: await keyStatus(ddb) });
+  }
+  if (method === "GET" && path === "/api/admin/usage") {
+    return reply(200, { usage: await readUsage(ddb, TABLE) });
   }
   if (method === "GET" && path === "/api/admin/audit") {
     return reply(200, { audit: await listAudit(ddb) });

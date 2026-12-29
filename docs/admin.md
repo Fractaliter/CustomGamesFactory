@@ -16,11 +16,11 @@ Zakładka **Admin** w menu strony pojawia się tylko grupie `admin`. To skrót, 
 - **Gracze:** Konta (szukanie, blokada, zdjęcie grupy admin, wymuszenie MFA) i Pokoje.
 - **Treści:** Oficjalne mapy, Instrukcje „Jak grać”, Modele 3D (`docs/modele-3d.md`). Zdjęcie mapy z półki nie kasuje jej plików.
 - **Pieniądze:** Wpłaty i pakiety (`docs/platnosci-stripe.md`), Kredyty graczy.
-- **System:** Klucze i usługi (Stripe, Tripo, agenci AI, Sentry) i Dziennik. Klucz idzie do Secrets Manager i nie wraca do strony, repo, logów ani DynamoDB.
+- **System:** Klucze i usługi (Stripe, Tripo, agenci AI, Sentry), Zużycie AWS (`docs/koszty-aws.md`) i Dziennik. Klucz idzie do Secrets Manager i nie wraca do strony, repo, logów ani DynamoDB.
 
 ## Czego nie ma w tej wersji
 
-Kolejka akceptacji map społeczności, upload gracza, zużycie AWS, osobne hasło admina.
+Kolejka akceptacji map społeczności, upload gracza, osobne hasło admina.
 
 ## Logowanie administratora
 
