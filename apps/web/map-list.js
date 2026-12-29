@@ -57,7 +57,7 @@
   // The card of a map made by a player with the agent.
   function playerCard(map) {
     const kind = map.view === "board" ? "Planszówka" : map.game === "script" ? "Gra z własnymi zasadami" : "Tower Defense";
-    return { id: map.id, name: map.name, text: kind + " · " + size(map) + " · autor: " + (map.author || "gracz"), note: "Praca agenta: " + bill(map), image: map.previewUrl };
+    return { id: map.id, name: map.name, text: kind + " · " + size(map) + " · autor: " + (map.author || "gracz"), note: map.seconds ? "Praca agenta: " + bill(map) : "", image: map.previewUrl };
   }
 
   // "Jak grać" of a map: lines like "Cel: ...", written by the agent. Null when the map has none.

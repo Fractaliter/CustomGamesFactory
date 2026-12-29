@@ -29,8 +29,9 @@ test("every board game is whole and unchanged", () => {
   assert.deepEqual(new Set(fs.readdirSync(path.join(root, "files"))), used);
 });
 
+// Two are on the shelf of players. Older clients still take them from board-packs.
 test("the site has a page for every board game", () => {
   global.window = {};
   require("./boards.js");
-  assert.deepEqual(window.CGFBoards.games.map((game) => game.id).sort(), boards.map((board) => board.id).sort());
+  assert.deepEqual(window.CGFBoards.games.map((game) => game.id).sort(), boards.map((board) => board.id).filter((id) => !["brzegi", "poker"].includes(id)).sort());
 });
