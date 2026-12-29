@@ -17,7 +17,8 @@ ROUTES = {"POST /api/reports": "POST /api/channel", "POST /api/account/delete": 
 
 
 def main():
-    agent.put_policy(agent.LOBBY_ROLE, "delete-account", [agent.allow(["cognito-idp:AdminDeleteUser"], f"arn:aws:cognito-idp:eu-central-1:{agent.ACCOUNT}:userpool/{POOL}")])
+    agent.put_policy(agent.LOBBY_ROLE, "delete-account", [agent.allow(["cognito-idp:AdminDeleteUser"], f"arn:aws:cognito-idp:eu-central-1:{agent.ACCOUNT}:userpool/{POOL}"),
+                                                         agent.allow(["s3:DeleteObject"], f"arn:aws:s3:::customgamesfactory-uploads-{agent.ACCOUNT}/resources/*")])
     print("deleting accounts allowed")
     api = json.loads((Path(__file__).parent / "lobby-state.json").read_text(encoding="utf-8"))["apiId"]
     present = {item["RouteKey"]: item for item in aws("apigatewayv2", "get-routes", "--api-id", api)["Items"]}

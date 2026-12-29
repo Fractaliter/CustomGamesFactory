@@ -6,6 +6,7 @@ const PK = "REPORTS";
 const KEEP_SEC = 365 * 24 * 3600;
 const A_DAY = 20;
 const CLOSED = 100;
+const CHAT_GAP_MS = 700;
 const KINDS = ["chat", "player", "room", "map"];
 const REASONS = ["insult", "sex", "hate", "cheat", "spam", "other"];
 
@@ -39,6 +40,21 @@ function clean(text) {
 }
 
 const isClean = (text) => clean(text) === String(text || "");
+
+// One line of chat at a time. A program that writes without a break would push out what people said.
+async function notTooFast(ddb, table, sub, now = Date.now()) {
+  try {
+    await ddb.send(new PutCommand({
+      TableName: table,
+      Item: { pk: "USER#" + sub, sk: "SAID", said: now, expiresAt: Math.floor(now / 1000) + 3600 },
+      ConditionExpression: "attribute_not_exists(said) OR said < :before",
+      ExpressionAttributeValues: { ":before": now - CHAT_GAP_MS },
+    }));
+  } catch (error) {
+    if (error.name === "ConditionalCheckFailedException") fail(400, "Za szybko. Poczekaj chwilę.");
+    throw error;
+  }
+}
 
 async function sendReport(ddb, table, claims, name, body) {
   const kind = String(body.kind || "");
@@ -104,4 +120,4 @@ async function closeReport(ddb, table, id) {
   }
 }
 
-module.exports = { clean, closeReport, isClean, listReports, sendReport };
+module.exports = { clean, closeReport, isClean, listReports, notTooFast, sendReport };

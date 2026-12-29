@@ -19,6 +19,8 @@ const PORT = Number(process.env.PORT || 8090);
 const PRETEND = process.argv.includes("--pretend");
 const ONLY_MODELS = process.argv.includes("--models");
 const SAVE = path.join(__dirname, PRETEND ? "data-pretend" : "data");
+// The same policy as on the real site, so a page that it would break breaks here first.
+const POLICY = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, "infra/aws/content-security-policy.json"), "utf8"))).map(([name, values]) => name + " " + values.join(" ")).join("; ");
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
   ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".glb": "model/gltf-binary",
@@ -448,7 +450,7 @@ async function main() {
       }
       let file = path.join(WEB, path.normalize(decodeURIComponent(url.pathname)));
       if (!file.startsWith(WEB + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB, "index.html");
-      response.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      response.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store", "content-security-policy": POLICY });
       return response.end(fs.readFileSync(file));
     } catch (error) {
       if (!error.status) console.error(url.pathname + ": " + error.name);

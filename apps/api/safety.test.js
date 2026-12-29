@@ -65,3 +65,18 @@ describe("Reports", () => {
     await assert.rejects(sendReport(db, "t", claims, "Ala", { kind: "map", reason: "spam", mapId: "m" }), /20 zgłoszeń/);
   });
 });
+
+it("chat waits a moment between two lines", async () => {
+  const { notTooFast } = require("./safety");
+  let said = 0;
+  const ddb = {
+    async send({ input }) {
+      if (said && said >= input.ExpressionAttributeValues[":before"]) throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
+      assert.equal(input.Item.pk, "USER#alice");
+      said = input.Item.said;
+    },
+  };
+  await notTooFast(ddb, "t", "alice", 10_000);
+  await assert.rejects(notTooFast(ddb, "t", "alice", 10_300), (error) => error.status === 400 && /Za szybko/.test(error.message));
+  await notTooFast(ddb, "t", "alice", 11_000);
+});

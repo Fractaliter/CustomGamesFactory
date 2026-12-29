@@ -17,7 +17,7 @@
   "Logowanie nie jest jeszcze skonfigurowane.": "Signing in is not set up yet.", "Powrót z logowania jest niekompletny albo obcy.": "The return from signing in is incomplete or not ours.",
   "Nie udało się wymienić kodu na sesję.": "The code could not be exchanged for a session.", "Kończę logowanie…": "Finishing the sign-in…", "Logowanie nie powiodło się.": "Signing in failed.",
   "Brak sesji.": "You are not signed in.", "Nie ma tego albo nie masz dostępu.": "It does not exist or you have no access.", "Serwer odrzucił żądanie ({}).": "The server refused the request ({1}).",
-  "Nie udało się pobrać pliku.": "The file could not be downloaded.", "Usunąć konto i adres e-mail z puli logowania?": "Delete the account and its e-mail address?", "Nie udało się usunąć konta.": "The account could not be deleted.",
+  "Nie udało się pobrać pliku.": "The file could not be downloaded.", "Usunąć konto i adres e-mail z puli logowania?": "Delete the account and its e-mail address?", "Nie udało się usunąć konta.": "The account could not be deleted.", "Za szybko. Poczekaj chwilę.": "Too fast. Wait a moment.", "Błąd serwera. Spróbuj za chwilę.": "Server error. Try again in a moment.",
   "Ta strona jest dla zalogowanego konta.": "This page is for signed-in players.", "Hasło zostaje w Amazon Cognito. Ta strona go nie widzi.": "The password stays in Amazon Cognito. This site never sees it.",
   "Zmiana nicku": "Change of nickname", "Nowy nick": "New nickname", "3–16 znaków": "3–16 characters", "Sprawdź dostępność": "Check availability", "Zapisz nick": "Save nickname", "Usuń konto": "Delete account",
   "Gracz": "Player", "Usunięcie konta": "Deleting the account",

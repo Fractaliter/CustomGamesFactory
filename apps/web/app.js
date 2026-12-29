@@ -222,20 +222,9 @@
     if (!user) return;
     if (!window.confirm("Usunąć konto i adres e-mail z puli logowania?")) return;
     try {
-      await api("/account/release", { method: "POST", body: {} });
-    } catch {
-      // Konto Cognito i tak ma zniknąć, nawet gdy nick nie da się zwolnić.
-    }
-    const response = await fetch("https://cognito-idp." + AUTH.region + ".amazonaws.com/", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-amz-json-1.1",
-        "X-Amz-Target": "AWSCognitoIdentityProviderService.DeleteUser",
-      },
-      body: JSON.stringify({ AccessToken: user.tokens.access_token }),
-    });
-    if (!response.ok) {
-      renderError("Nie udało się usunąć konta.");
+      await api("/account/delete", { method: "POST", body: { confirm: "delete" } });
+    } catch (error) {
+      renderError(error.message || "Nie udało się usunąć konta.");
       return;
     }
     signOut();
