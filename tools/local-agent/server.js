@@ -320,6 +320,29 @@ async function main() {
     return response.end();
   }
 
+  // There is no AWS here, so these numbers are made up. The shape is the one of apps/api/usage.js.
+  function pretendUsage() {
+    const at = Date.now();
+    const month = (move) => { const date = new Date(); return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - move, 1)).toISOString().slice(0, 7); };
+    const costs = (list) => list.map(([name, amount]) => ({ name, amount }));
+    const startedAt = at - 3 * 86400000;
+    return {
+      at,
+      month: { data: { limit: 20, actual: 11.59, forecast: 12.28, updatedAt: at - 5 * 3600000 } },
+      costs: { data: { at: at - 3600000, months: [
+        { month: month(0), total: 11.59, services: costs([["Amazon Virtual Private Cloud", 5.4], ["EC2 - Other", 2.31], ["Tax", 2.17], ["AWS Key Management Service", 1], ["Amazon Route 53", 0.5], ["AWS Secrets Manager", 0.21]]) },
+        { month: month(1), total: 8, services: costs([["Amazon Virtual Private Cloud", 3.6], ["EC2 - Other", 2.4], ["Tax", 1.5], ["Amazon Route 53", 0.5]]) },
+        { month: month(2), total: 7.4, services: [] },
+      ] } },
+      servers: { data: [
+        { kind: "match", host: "local", open: true, on: true, stats: { rooms: 3, max: 200, players: 7, memoryMb: 71, startedAt, desyncs: 0, machine: { memoryMb: 916, memoryFreeMb: 388, diskMb: 8132, diskFreeMb: 5012 } } },
+        { kind: "tables", host: "local", open: true, on: true, stats: { rooms: 2, max: 200, players: 5, memoryMb: 96, startedAt } },
+        { kind: "player-tables", host: "local", open: true, on: false },
+      ] },
+      metrics: { data: { machine: { cpu: 2.4, cpuMax: 31.7, credits: 288, failed: false }, functions: [["lobby", 18432, 0], ["agent", 14, 1], ["models", 3, 0]].map(([name, calls, errors]) => ({ name: "customgamesfactory-" + name, calls, errors })) } },
+    };
+  }
+
   // Here alicja is the admin. In AWS requireAdmin asks Cognito for the group and MFA.
   async function modelsApi(request, url) {
     const claims = claimsOf(request);
@@ -338,6 +361,7 @@ async function main() {
     if (url.pathname === "/api/admin/users") return { users: localUsers };
     if (url.pathname === "/api/admin/rooms") return { rooms: [] };
     if (url.pathname === "/api/admin/audit") return { audit: [] };
+    if (url.pathname === "/api/admin/usage") return { usage: pretendUsage() };
     if (url.pathname === "/api/admin/payments") {
       if (request.method === "POST") await savePaySettings(deps.ddb, "local", body, payDeps);
       return readPayments(deps.ddb, "local", payDeps);
@@ -398,7 +422,7 @@ async function main() {
         response.writeHead(bytes ? 200 : 404);
         return response.end(bytes);
       }
-      if (/^\/api\/(models$|my-models|credits|admin\/(models|maps|keys|credits|payments|overview|rooms|audit|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
+      if (/^\/api\/(models$|my-models|credits|admin\/(models|maps|keys|credits|payments|overview|rooms|audit|usage$|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
       if (url.pathname === "/api/resources") return json(response, 200, { resources: [...items.values()].filter((item) => item.pk === "USER#" + claimsOf(request)?.sub && item.sk.startsWith("RES#")) });
       if (/^\/api\/resources\/[^/]+\/file$/.test(url.pathname)) {
         const item = items.get("USER#" + claimsOf(request)?.sub + "\tRES#" + url.pathname.split("/")[3]);

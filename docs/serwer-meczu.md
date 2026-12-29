@@ -29,6 +29,8 @@ Serwer nie zna zasad gry i nie czyta rozkazów. Układa je w tury po 0,1 s i wys
 
 `base64url(JSON).base64url(HMAC-SHA256)`. Pola: `v` = 1, `room`, `seat` (od 0), `seats` (1–16), `sub`, `name`, `exp` (sekundy). Klucz `MATCH_TICKET_KEY` ma co najmniej 32 znaki i znają go tylko API oraz serwer meczu. Bilet musi być ważny także przy powrocie, więc `exp` powinien obejmować cały mecz.
 
+Panel admina pyta o liczby serwera: `GET /match` z nagłówkiem `Authorization: Bearer <bilet>`, gdzie bilet ma tylko `v`, `kind` = `stats` i `exp`. Bilet gracza ich nie otwiera, a ten nie wpuszcza do meczu. Serwery stołów odpowiadają tak samo pod `/table` i `/player-table`.
+
 ## Protokół
 
 Adres `/match`, wiadomości tekstowe JSON, do 2 KB. Pierwsza wiadomość to `join`, najpóźniej po 5 s.
