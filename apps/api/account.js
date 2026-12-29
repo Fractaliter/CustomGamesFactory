@@ -6,6 +6,7 @@ const {
 const { releaseMyMaps } = require("./my-maps");
 const { releaseModels } = require("./models");
 const { releaseCredits } = require("./credits");
+const { releaseResources } = require("./resources");
 const { isClean } = require("./safety");
 
 const NICK_MIN = 3;
@@ -166,11 +167,12 @@ async function releaseAccount(ddb, table, sub) {
 async function releaseAll(ddb, table, sub) {
   await releaseMyMaps(ddb, table, sub);
   await releaseModels(ddb, table, sub);
+  await releaseResources(ddb, table, sub);
   await releaseCredits(ddb, table, sub);
   return releaseAccount(ddb, table, sub);
 }
 
-// The game has no right to delete accounts in Cognito by itself, so it asks here. The site has it and calls /release first.
+// The data goes first. When that fails, the account is still there and the player can try again.
 async function deleteAccount(ddb, table, claims, body, removeUser) {
   if (body.confirm !== "delete") fail(400, "Usunięcie konta wymaga potwierdzenia.");
   if (/\badmin\b/.test(String(claims["cognito:groups"] || ""))) fail(400, "Konta administratora nie usuwa się z gry.");
@@ -200,6 +202,7 @@ async function handleAccount(event, ddb, table, claims, body, reply) {
   if (method === "POST" && path === "/api/account/nickname") {
     return reply(200, await saveNickname(ddb, table, claims, body.nickname || body.name || ""));
   }
+  // Pages opened before the site began to ask for /delete still call this one.
   if (method === "POST" && path === "/api/account/release") {
     return reply(200, await releaseAll(ddb, table, claims.sub));
   }
@@ -218,4 +221,5 @@ module.exports = {
   checkNickname,
   saveNickname,
   releaseAccount,
+  releaseAll,
 };

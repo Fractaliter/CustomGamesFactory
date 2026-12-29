@@ -18,7 +18,7 @@ const { handleWebhook, readWallet, startCheckout } = require("./payments");
 const { handleMyModels, handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
 const { handleReport, report } = require("./errors");
-const { clean, isClean, sendReport } = require("./safety");
+const { clean, isClean, notTooFast, sendReport } = require("./safety");
 const { boardOf, findBoard, isBoardRoom, pickTableServer } = require("./boards");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
@@ -145,7 +145,8 @@ exports.handler = async (event) => {
     if (!error.status) await report(ddb, TABLE, "api", { type: error.name, message: error.message, stack: error.stack, place: routeOf(event) });
     // CloudFront answers 403 and 404 with the home page and 200, also for /api. The caller would take it for a success.
     const status = error.status === 403 || error.status === 404 ? 400 : error.status || 500;
-    return reply(status, { error: error.message || "Błąd serwera.", ...(error.extra || {}) });
+    // The words of our own mistake may name a table or a file, so they go only to the reports.
+    return reply(status, { error: (error.status && error.message) || "Błąd serwera. Spróbuj za chwilę.", ...(error.extra || {}) });
   }
 };
 
@@ -323,6 +324,7 @@ async function channelChat() {
 async function sayChannel(user, body, quiet) {
   const text = String(body.text || "").trim().slice(0, 120);
   if (!text) fail(400, "Pusta wiadomość.");
+  await notTooFast(ddb, TABLE, user.sub);
   const item = (await getItem("CHANNEL", "META")) || { pk: "CHANNEL", sk: "META", chat: [] };
   item.chat = appendChat(item.chat, user.name, clean(text));
   await ddb.send(new PutCommand({ TableName: TABLE, Item: item }));
@@ -519,6 +521,8 @@ function refuseKicked(lobby, user) {
 async function sayRoom(id, user, body) {
   const text = String(body.text || "").trim().slice(0, 120);
   if (!text) fail(400, "Pusta wiadomość.");
+  // The game itself talks this way too, and it must not wait.
+  if (!isWireLine(text)) await notTooFast(ddb, TABLE, user.sub);
   return publicLobby(await mutate(id, async (lobby) => {
     seated(lobby, user);
     const wire = isWireLine(text);

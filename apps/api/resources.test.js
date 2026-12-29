@@ -162,3 +162,30 @@ describe("private resource uploads", () => {
     assert.equal(done.payload.resource.kind, "3d");
   });
 });
+
+describe("limits of an upload and the end of an account", () => {
+  it("signs the size and the kind of the file", async () => {
+    process.env.UPLOADS_BUCKET = "uploads-test";
+    const { S3Client } = require("@aws-sdk/client-s3");
+    const s3 = new S3Client({ region: "eu-central-1", credentials: { accessKeyId: "a", secretAccessKey: "b" }, requestChecksumCalculation: "WHEN_REQUIRED" });
+    const made = await handleResources({ requestContext: { http: { method: "POST" } }, rawPath: "/api/resources" }, memoryDdb(), "test", alice,
+      { kind: "2d", fileName: "hero.png", bytes: 9 }, reply, { s3 });
+    assert.equal(new URL(made.payload.uploadUrl).searchParams.get("X-Amz-SignedHeaders"), "content-length;content-type;host");
+  });
+
+  it("removes files and records of one player only", async () => {
+    process.env.UPLOADS_BUCKET = "uploads-test";
+    const rows = [["alice", "1"], ["alice", "2"], ["bob", "3"]].map(([sub, id]) => ({ pk: "USER#" + sub, sk: "RES#" + id, s3Key: "resources/" + sub + "/" + id }));
+    const files = [];
+    const ddb = {
+      async send({ constructor, input }) {
+        if (constructor.name === "QueryCommand") return { Items: rows.filter((row) => row.pk === input.ExpressionAttributeValues[":pk"]) };
+        rows.splice(rows.findIndex((row) => row.pk === input.Key.pk && row.sk === input.Key.sk), 1);
+        return {};
+      },
+    };
+    await require("./resources").releaseResources(ddb, "test", "alice", { send: async ({ input }) => files.push(input.Key) });
+    assert.deepEqual(files, ["resources/alice/1", "resources/alice/2"]);
+    assert.deepEqual(rows.map((row) => row.s3Key), ["resources/bob/3"]);
+  });
+});
