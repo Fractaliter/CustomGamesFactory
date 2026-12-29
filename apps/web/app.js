@@ -307,6 +307,29 @@
     return [...window.CGFClient.androidLines.map((line) => el("p", "muted", line)), actions];
   }
 
+  // Google and new players read here what this place is for. The same words without scripts are in index.html.
+  function about() {
+    const part = el("section", "home-about panel");
+    const links = el("p", "muted");
+    const privacy = el("a", "", "Polityka prywatności");
+    privacy.href = "/privacy";
+    const terms = el("a", "", "Regulamin");
+    terms.href = "/terms";
+    links.append(privacy, " · ", terms);
+    const columns = el("div", "home-about-parts");
+    [
+      ["Gry", "Custom Games Factory to darmowa platforma z grami dla wielu graczy: strategie, MOBA, obrona wież i planszówki. Grasz z komputerem albo z ludźmi w programie CGFClient na Windows i Androidzie."],
+      ["Własne mapy", "W Studiu tworzysz mapy, planszówki i modele 3D do gier. Pomaga w tym sztuczna inteligencja, która pracuje na opisie tekstowym. Nie przerabia zdjęć i nie służy do tworzenia wizerunków prawdziwych osób. Treści seksualne są zabronione."],
+      ["Konto i dane", "Konto zapisuje Twój nick, mapy i wyniki. Jeśli wchodzisz przez Google, dostajemy tylko adres e-mail, informację, że jest potwierdzony, i numer konta Google. Używamy ich wyłącznie do logowania i nie przekazujemy ich sztucznej inteligencji."],
+    ].forEach(([title, text]) => {
+      const column = el("div");
+      column.append(el("h3", "", title), el("p", "", text));
+      columns.append(column);
+    });
+    part.append(el("h2", "", "Czym jest Custom Games Factory"), columns, links);
+    return part;
+  }
+
   function renderHome() {
     const android = Boolean(window.CGFClient && window.CGFClient.isAndroid());
     const user = currentUser();
@@ -353,6 +376,8 @@
     ((window.CGFLobby && window.CGFLobby.modes) || []).forEach((mode) => modes.append(window.CGFLobby.modeCard(mode)));
     home.append(hero, modes);
     if (window.CGFBoards) home.append(window.CGFBoards.section("home-boards"));
+    const what = about();
+    home.append(what);
     app.replaceChildren(home);
     if (window.CGFMapList) window.CGFMapList.loadPlayerMaps().then((maps) => {
       if (!maps.length) return;
@@ -361,7 +386,7 @@
       const title = el("h2", "home-made", "Mapy graczy");
       title.id = "home-player-maps";
       made.append(title, ...maps.slice(0, 6).map((map) => window.CGFLobby.modeCard(window.CGFMapList.playerCard(map))));
-      home.append(made);
+      what.before(made);
     }).catch(() => {});
     fetch(apiBase() + "/lobbies").then((response) => (response.ok ? response.json() : Promise.reject())).then((data) => {
       const games = data.lobbies || [];

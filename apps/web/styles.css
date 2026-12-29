@@ -192,6 +192,11 @@ main > .login { max-width: 560px; }
 .mode-name { font-size: 24px; font-weight: 700; }
 .mode:hover .mode-name { color: var(--gold); }
 .mode-note, .resources-map-bill { color: var(--gold); }
+.home-about h2 { margin: 0 0 14px; }
+.home-about h3 { margin: 0 0 6px; }
+.home-about p { margin: 0; }
+.home-about .muted { margin-top: 18px; }
+.home-about-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
 .home-made { grid-column: 1 / -1; margin: 12px 0 0; }
 .map-versions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
 
