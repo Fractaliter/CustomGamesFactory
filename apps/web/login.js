@@ -42,8 +42,18 @@
     return box;
   }
 
-  // open(path) leads to the page of Cognito. fresh: the player wants a new account.
-  function render(app, { open, fresh }) {
+  // The look that Google asks for: its own sign on white.
+  function withGoogle(open) {
+    const node = button("", "google", () => open("/oauth2/authorize", "Google"));
+    const sign = el("img");
+    sign.src = "/google.svg";
+    sign.alt = "";
+    node.append(sign, el("span", "", "Wejdź przez Google"));
+    return node;
+  }
+
+  // open(path, provider) leads to the page of Cognito, or through it straight to the provider. fresh: the player wants a new account.
+  function render(app, { open, fresh, google }) {
     const panel = el("section", "panel seam login");
     const login = button("Wejdź e-mailem", fresh ? "" : "primary", () => open("/oauth2/authorize"));
     const signup = button("Załóż konto e-mailem", fresh ? "primary" : "", () => open("/signup"));
@@ -52,6 +62,7 @@
     panel.append(
       el("h1", "", fresh ? "Załóż konto" : "Zaloguj się"),
       el("p", "muted", "Jedno konto na stronę i do CGFClient."),
+      ...(google ? [withGoogle(open), el("p", "login-or", "albo")] : []),
       ...(fresh ? [signup, login] : [login, signup]),
       ...(helped ? [el("p", "muted", "E-mail i hasło wpiszesz na bezpiecznym ekranie Amazon Cognito. Jest po angielsku, więc tu masz podpowiedź:"), help(HELP.login), help(HELP.signup)] : []),
     );

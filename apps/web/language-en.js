@@ -31,8 +31,20 @@
   "Edytor map nie wstał.": "The map editor did not start.", "Panel admina nie wstał.": "The admin panel did not start.",
   "Regulamin": "Terms", "Prywatność": "Privacy", "Kontakt i zgłoszenia": "Contact and reports",
 
+  // What this place is, on the home page
+  "Czym jest Custom Games Factory": "What Custom Games Factory is",
+  "Polityka prywatności": "Privacy policy", "Gry": "Games",
+  "Custom Games Factory to darmowa platforma z grami dla wielu graczy: strategie, MOBA, obrona wież i planszówki. Grasz z komputerem albo z ludźmi w programie CGFClient na Windows i Androidzie.": "Custom Games Factory is a free platform with multiplayer games: strategy, MOBA, tower defence and board games. You play against the computer or other people in the CGFClient app for Windows and Android.",
+  "Własne mapy": "Your own maps",
+  "W Studiu tworzysz mapy, planszówki i modele 3D do gier. Pomaga w tym sztuczna inteligencja, która pracuje na opisie tekstowym. Nie przerabia zdjęć i nie służy do tworzenia wizerunków prawdziwych osób. Treści seksualne są zabronione.": "In the Studio you make maps, board games and 3D models for games. AI helps with it and works from a text description. It does not edit photos and is not meant for making images of real people. Sexual content is forbidden.",
+  "Konto i dane": "Account and data",
+  "Konto zapisuje Twój nick, mapy i wyniki. Jeśli wchodzisz przez Google, dostajemy tylko adres e-mail, informację, że jest potwierdzony, i numer konta Google. Używamy ich wyłącznie do logowania i nie przekazujemy ich sztucznej inteligencji.": "The account keeps your nickname, maps and results. If you sign in with Google, we get only your e-mail address, whether it is confirmed, and your Google account number. We use them only for signing in and never pass them to AI.",
+
   // Signing in
-  "Zaloguj się": "Sign in", "Załóż konto": "Create an account", "Wejdź e-mailem": "Sign in with e-mail", "Załóż konto e-mailem": "Sign up with e-mail", "Jedno konto na stronę i do CGFClient.": "One account for the site and CGFClient.",
+  "Zaloguj się": "Sign in", "Załóż konto": "Create an account", "Wejdź e-mailem": "Sign in with e-mail", "Wejdź przez Google": "Continue with Google", "albo": "or",
+  "Połączyliśmy Google z Twoim kontem. Wejdź jeszcze raz.": "Google is now connected to your account. Sign in once more.", "To konto wchodzi tylko e-mailem i hasłem.": "This account signs in only with e-mail and password.",
+  "To konto jest zablokowane.": "This account is blocked.", "Google nie potwierdza tego adresu e-mail. Wejdź e-mailem.": "Google does not confirm this e-mail address. Sign in with e-mail.",
+  "Załóż konto e-mailem": "Sign up with e-mail", "Jedno konto na stronę i do CGFClient.": "One account for the site and CGFClient.",
   "Zakładając konto, akceptujesz": "By creating an account you accept the", "regulamin": "terms (in Polish)", ". Co robimy z danymi, opisuje": ". What we do with data is in the", "polityka prywatności": "privacy policy (in Polish)",
 
   // Launching the game

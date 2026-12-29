@@ -61,6 +61,18 @@ Powrót do dawnego wyglądu: `aws cognito-idp update-managed-login-branding --us
 - Dopisanie Google do polityki prywatności w tej samej zmianie.
 - Potwierdzenie marki w Google, żeby gracz widział naszą nazwę i logo.
 
+**Stan 29 grudnia 2026:** kod gotowy, prawdziwa pula bez zmian. Funkcja łącząca konta (`apps/api/signup.js`) sprawdzona na testowej puli `customgamesfactory-login-trial`. Przycisk na stronie jest wyłączony (`google: false` w `apps/web/config.js`).
+
+Próba:
+
+1. W Google dodać adres powrotu `https://cgf-login-trial.auth.eu-central-1.amazoncognito.com/oauth2/idpresponse`.
+2. `python infra/aws/provision-google.py --trial --key`, potem wskazać plik JSON z Google. Klucz trafia prosto do Cognito, skrypt go nie wypisuje ani nie zapisuje.
+3. Lokalna strona z testową pulą: `CGF_LOGIN=infra/aws/.tmp-login/trial.json PORT=8096 node tools/local-agent/server.js --pretend`, adres `http://localhost:8096/logowanie`.
+4. Sprawdzić: nowe konto, konto z hasłem na ten sam e-mail, ponowne wejście, odzyskanie hasła po połączeniu, usunięcie konta.
+5. Po próbach `python infra/aws/provision-google.py --trial --delete`.
+
+Włączenie dla graczy: merge z wyłączonym przyciskiem, potem `--live --key`, potem `google: true` i drugi merge. Po `--live` ekran Cognito sam pokazuje Google, także w obecnej wersji gry. Gra nie ponawia jednak wejścia po połączeniu kont, więc za pierwszym razem gracz musi kliknąć jeszcze raz.
+
 ### 3. Nowa wersja gry
 
 - Gra używa nowego adresu, a przycisk w menu otwiera ten sam wybór: Google, Apple, e-mail.

@@ -96,6 +96,9 @@ async function requireAdmin(claims) {
     fail(401, "Admin wymaga MFA.", { mfaRequired: true });
   }
   if (record.Enabled === false) fail(401, "Konto jest zablokowane.");
+  // Cognito asks nobody from Google for the code from the phone. apps/api/signup.js never joins an admin, and this is the second lock.
+  const joined = (record.UserAttributes || []).find((item) => item.Name === "identities");
+  if (joined && joined.Value && joined.Value !== "[]") fail(401, "Konto admina nie może być połączone z Google.");
   const email = (record.UserAttributes || []).find((item) => item.Name === "email");
   return {
     sub: claims.sub,

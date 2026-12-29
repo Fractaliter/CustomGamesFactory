@@ -5,6 +5,15 @@
     state: "cgf.pkce.state",
     tokens: "cgf.tokens",
     afterAuth: "cgf.afterAuth",
+    joined: "cgf.joined",
+  };
+
+  // The answers of apps/api/signup.js.
+  const REFUSED = {
+    CGF_LINKED: "Połączyliśmy Google z Twoim kontem. Wejdź jeszcze raz.",
+    CGF_ADMIN: "To konto wchodzi tylko e-mailem i hasłem.",
+    CGF_BLOCKED: "To konto jest zablokowane.",
+    CGF_UNVERIFIED: "Google nie potwierdza tego adresu e-mail. Wejdź e-mailem.",
   };
 
   const app = document.getElementById("app");
@@ -88,7 +97,7 @@
     window.location.assign("/logowanie" + (path === "/signup" ? "?konto=nowe" : ""));
   }
 
-  async function openCognito(path) {
+  async function openCognito(path, provider) {
     if (!ready()) {
       renderError("Logowanie nie jest jeszcze skonfigurowane.");
       return;
@@ -106,6 +115,7 @@
       code_challenge: await challenge(verifier),
       code_challenge_method: "S256",
     });
+    if (provider) params.set("identity_provider", provider);
     window.location.assign(AUTH.domain + path + "?" + params.toString());
   }
 
@@ -113,7 +123,16 @@
     const params = new URLSearchParams(window.location.search);
     const error = params.get("error");
     if (error) {
-      renderError(params.get("error_description") || error);
+      const text = params.get("error_description") || error;
+      // The first entry with Google has just joined an account with a password. Now it opens, so the player does not have to click again.
+      const ours = params.get("state") && params.get("state") === sessionStorage.getItem(STORE.state);
+      if (/CGF_LINKED/.test(text) && ours && !sessionStorage.getItem(STORE.joined)) {
+        sessionStorage.setItem(STORE.joined, "1");
+        await openCognito("/oauth2/authorize", "Google");
+        return;
+      }
+      const known = Object.keys(REFUSED).find((word) => text.includes(word));
+      renderError(known ? REFUSED[known] : text);
       return;
     }
     const code = params.get("code");
@@ -144,6 +163,7 @@
     writeTokens(tokens);
     sessionStorage.removeItem(STORE.verifier);
     sessionStorage.removeItem(STORE.state);
+    sessionStorage.removeItem(STORE.joined);
     const next = sessionStorage.getItem(STORE.afterAuth);
     sessionStorage.removeItem(STORE.afterAuth);
     const allowed = /^\/(admin|editor|resources|my-maps|studio|credits|account)(\/|$)/.test(next || "");
@@ -287,6 +307,29 @@
     return [...window.CGFClient.androidLines.map((line) => el("p", "muted", line)), actions];
   }
 
+  // Google and new players read here what this place is for. The same words without scripts are in index.html.
+  function about() {
+    const part = el("section", "home-about panel");
+    const links = el("p", "muted");
+    const privacy = el("a", "", "Polityka prywatności");
+    privacy.href = "/privacy";
+    const terms = el("a", "", "Regulamin");
+    terms.href = "/terms";
+    links.append(privacy, " · ", terms);
+    const columns = el("div", "home-about-parts");
+    [
+      ["Gry", "Custom Games Factory to darmowa platforma z grami dla wielu graczy: strategie, MOBA, obrona wież i planszówki. Grasz z komputerem albo z ludźmi w programie CGFClient na Windows i Androidzie."],
+      ["Własne mapy", "W Studiu tworzysz mapy, planszówki i modele 3D do gier. Pomaga w tym sztuczna inteligencja, która pracuje na opisie tekstowym. Nie przerabia zdjęć i nie służy do tworzenia wizerunków prawdziwych osób. Treści seksualne są zabronione."],
+      ["Konto i dane", "Konto zapisuje Twój nick, mapy i wyniki. Jeśli wchodzisz przez Google, dostajemy tylko adres e-mail, informację, że jest potwierdzony, i numer konta Google. Używamy ich wyłącznie do logowania i nie przekazujemy ich sztucznej inteligencji."],
+    ].forEach(([title, text]) => {
+      const column = el("div");
+      column.append(el("h3", "", title), el("p", "", text));
+      columns.append(column);
+    });
+    part.append(el("h2", "", "Czym jest Custom Games Factory"), columns, links);
+    return part;
+  }
+
   function renderHome() {
     const android = Boolean(window.CGFClient && window.CGFClient.isAndroid());
     const user = currentUser();
@@ -333,6 +376,8 @@
     ((window.CGFLobby && window.CGFLobby.modes) || []).forEach((mode) => modes.append(window.CGFLobby.modeCard(mode)));
     home.append(hero, modes);
     if (window.CGFBoards) home.append(window.CGFBoards.section("home-boards"));
+    const what = about();
+    home.append(what);
     app.replaceChildren(home);
     if (window.CGFMapList) window.CGFMapList.loadPlayerMaps().then((maps) => {
       if (!maps.length) return;
@@ -341,7 +386,7 @@
       const title = el("h2", "home-made", "Mapy graczy");
       title.id = "home-player-maps";
       made.append(title, ...maps.slice(0, 6).map((map) => window.CGFLobby.modeCard(window.CGFMapList.playerCard(map))));
-      home.append(made);
+      what.before(made);
     }).catch(() => {});
     fetch(apiBase() + "/lobbies").then((response) => (response.ok ? response.json() : Promise.reject())).then((data) => {
       const games = data.lobbies || [];
@@ -680,7 +725,7 @@
     }
     if (path === "/logowanie") {
       if (currentUser()) window.location.replace("/lobby");
-      else window.CGFLogin.render(app, { open: openCognito, fresh: new URLSearchParams(window.location.search).get("konto") === "nowe" });
+      else window.CGFLogin.render(app, { open: openCognito, google: AUTH.google === true, fresh: new URLSearchParams(window.location.search).get("konto") === "nowe" });
       return;
     }
     if (path === "/callback") {

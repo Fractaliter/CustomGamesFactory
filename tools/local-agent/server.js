@@ -401,8 +401,10 @@ async function main() {
       if (request.headers.host !== "localhost:" + PORT) return json(response, 403, { error: "Otwórz http://localhost:" + PORT });
       if (url.pathname === "/config.js") {
         response.writeHead(200, { "content-type": TYPES[".js"], "cache-control": "no-store" });
+        // CGF_LOGIN: the file of infra/aws/provision-google.py --trial. Then the sign-in is real, with the trial accounts.
+        if (process.env.CGF_LOGIN) return response.end("window.CGF_AUTH = " + fs.readFileSync(process.env.CGF_LOGIN, "utf8") + ";");
         return response.end("window.CGF_AUTH = " + JSON.stringify({
-          region: "local", clientId: "local", domain: "http://localhost:" + PORT, scopes: "openid", apiBase: "/api", mapAgent: true,
+          region: "local", clientId: "local", domain: "http://localhost:" + PORT, scopes: "openid", apiBase: "/api", mapAgent: true, google: true,
         }) + ";");
       }
       if (url.pathname === "/oauth2/authorize" || url.pathname === "/signup") return login(url, response);
