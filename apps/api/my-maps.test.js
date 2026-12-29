@@ -1,11 +1,13 @@
-const { describe, it, beforeEach } = require("node:test");
+const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
+const http = require("http");
 const path = require("path");
 const { fakeDdb, fakeKms, fakeS3 } = require("../../tools/local-agent/fakes");
 const { handleMyMaps, markPlayed, releaseMyMaps, STEP_MS } = require("./my-maps");
 const { mapIsPlayable, isTestMapId } = require("./maps");
 const { handleJob, runSim } = require("../agent/worker");
+const { handleJob: handleModelJob } = require("../models/worker");
 
 const KEY = "sk-ant-api03-ThisIsOnlyATestKey-0123456789wxyz";
 const PACK = {
@@ -15,7 +17,8 @@ const PACK = {
     starts: [{ x: 1, y: 1 }], waveSpawns: [{ x: 3, y: 2 }], paths: [{ tiles: [{ x: 3, y: 2 }, { x: 1, y: 1 }] }],
   },
   "catalog.json": {
-    displayName: "Bagno", buildings: [{ id: "portal", role: "portal" }, { id: "jadowa", role: "tower", label: "Jad", cost: 5 }],
+    displayName: "Bagno", buildings: [{ id: "portal", role: "portal" }, { id: "jadowa-2a", role: "tower", label: "Mocny jad", cost: 9 }, { id: "zwykla", role: "tower", label: "Zwykła", cost: 4 },
+      { id: "jadowa", role: "tower", label: "Jad", cost: 5, upgrades: ["jadowa-2a"] }],
     units: [{ id: "peasant", role: "worker" }, { id: "biegacz", role: "wave", label: "Pająk", hp: 9 }],
   },
   "logic.json": { lives: { start: 20 }, economy: { startingGold: 100 }, waves: { list: [{ hpScale: 1, units: [] }] } },
@@ -35,6 +38,14 @@ const GAME = {
   "script.luau": "cgf.win()",
 };
 
+const HOW = "Każdy ma pięć kart i co rundę tajnie wybiera jedną.";
+const BOARD = {
+  "manifest.json": { displayName: "Pięć Lew", hash: "ef".repeat(32), view: "board", kind: "board", minPlayers: 1, players: 4, bytes: 100 },
+  "board.json": { name: "Pięć Lew", about: "Bierz lewy.", how: HOW, minPlayers: 1, maxPlayers: 4 },
+  "script.luau": "cgf.draw()",
+  "preview.png": "obraz",
+};
+
 describe("player maps", () => {
   let world;
 
@@ -51,7 +62,7 @@ describe("player maps", () => {
         const pack = path.join(folder, "versions", String(next.version));
         fs.mkdirSync(pack, { recursive: true });
         for (const [name, value] of Object.entries(next.pack || PACK)) fs.writeFileSync(path.join(pack, name), JSON.stringify(value));
-        talk.name = "Bagno";
+        talk.name = (next.pack || PACK)["manifest.json"].displayName;
         talk.version = next.version;
         talk.log.push({ who: "map", text: "Wersja", version: next.version, usd: 0.1, seconds: 42 });
       }
@@ -149,7 +160,8 @@ describe("player maps", () => {
     assert.equal(ready.raw.includes("secret prompt"), false);
     const preview = await call("alice", "GET", "/my-maps/" + map.id + "/preview");
     assert.deepEqual(preview.field, { rows: ["abc", "def"], portal: { x: 0, y: 0 }, spawn: { x: 2, y: 1 }, path: [{ x: 2, y: 1 }, { x: 0, y: 0 }] });
-    assert.deepEqual([preview.towers.length, preview.monsters.length], [1, 1]);
+    assert.deepEqual(preview.towers.map((tower) => [tower.id, tower.stage]), [["zwykla", 0], ["jadowa", 0], ["jadowa-2a", 1]], "an upgrade stands right after its tower");
+    assert.equal(preview.monsters.length, 1);
 
     plan({ status: "ready", version: 2 });
     assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Trudniej" })).status, 200);
@@ -270,6 +282,7 @@ describe("player maps", () => {
     };
     try {
       assert.deepEqual((await args("script")).slice(0, 5), ["game", folder, "--packs", "packs", "--step"]);
+      assert.deepEqual((await args("board")).slice(0, 3), ["boardgame", folder, "--step"]);
       assert.deepEqual((await args(undefined)).slice(0, 5), ["talk", folder, "--template", path.join("packs", "tower-defense"), "--step"]);
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
@@ -361,6 +374,274 @@ describe("player maps", () => {
     assert.equal((await call("alice", "POST", "/my-maps/" + map.id + "/delete")).status, 200);
     assert.equal(world.s3.objects.size, 0);
     assert.equal((await call("alice", "GET", "/my-maps/" + map.id)).status, 404);
+  });
+
+  it("gives the agent copies of the chosen models, made once", async () => {
+    const admin = async (body) => {
+      const event = { requestContext: { http: { method: "POST" } }, rawPath: "/api/my-maps" };
+      const claims = { sub: "alice", "cognito:groups": "[admin]" };
+      return handleMyMaps(event, world.ddb, "test", claims, body, (status, payload) => ({ status, ...payload }), "Ala", { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k" })
+        .catch((error) => ({ status: error.status, error: error.message }));
+    };
+    const put = (sub, sk, value) => world.ddb.items.set("USER#" + sub + "\t" + sk, { pk: "USER#" + sub, sk, ...value });
+    const models = path.join(__dirname, "../web/models");
+    put("alice", "MODEL#t-1", { name: "Moja\nbaszta", kind: "tower", status: "ready", file: "models/alice/t-1/model.glb" });
+    put("alice", "MODEL#t-2", { name: "Rycerz", kind: "unit", status: "ready", file: "models/alice/t-2/model.glb" });
+    put("alice", "MODEL#t-3", { name: "Zamek", kind: "building", status: "working" });
+    put("alice", "RES#r-1", { name: "Postać z pliku", kind: "3d", status: "ready", s3Key: "resources/alice/r-1" });
+    put("alice", "RES#r-2", { name: "Obraz", kind: "2d", status: "ready", s3Key: "resources/alice/r-2" });
+    put("bob", "MODEL#t-9", { name: "Cudzy", kind: "tower", status: "ready", file: "models/bob/t-9/model.glb" });
+    world.s3.objects.set("models/alice/t-1/model.glb", fs.readFileSync(path.join(models, "moba/aniol-wieza.glb")));
+    world.s3.objects.set("resources/alice/r-1", fs.readFileSync(path.join(models, "noctis.glb")));
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    const script = (looks) => ({ text: "Obrona", kind: "script", looks });
+    for (const [looks, reason] of [[{ official: false }, /choć jeden/], [{ own: ["t-9"] }, /Nie ma gotowego/], [{ own: ["t-3"] }, /Nie ma gotowego/], [{ own: ["r-2"] }, /Nie ma gotowego/], [{ own: ["t-2"] }, /to postać/]]) {
+      const answer = await admin(script(looks));
+      assert.ok(answer.status === 400 && reason.test(answer.error), JSON.stringify(answer));
+    }
+
+    const seen = [];
+    plan({ status: "ready", asks: true }, { status: "ready", version: 1, pack: GAME });
+    const talk = world.run;
+    world.run = async (folder, ...rest) => {
+      const own = path.join(folder, "own");
+      seen.push({ list: JSON.parse(fs.readFileSync(path.join(own, "models.json"), "utf8")), files: fs.readdirSync(own).sort() });
+      return talk(folder, ...rest);
+    };
+    const { map } = await admin(script({ official: false, own: ["t-1", "r-1", "t-1"] }));
+    assert.deepEqual(map.looks, { official: false, own: ["Moja baszta", "Postać z pliku"], fresh: 0 });
+    await work();
+    // The originals may go, the map keeps its copies.
+    world.s3.objects.delete("models/alice/t-1/model.glb");
+    await call("alice", "POST", "/my-maps/" + map.id + "/messages", { text: "Tak" });
+    await work();
+    assert.equal((await call("alice", "GET", "/my-maps/" + map.id)).map.version, 1, world.logs.join());
+    assert.deepEqual(seen[0], seen[1]);
+    assert.deepEqual(seen[0].files, ["models.json", "moj-1.glb"]);
+    const [tower, figure] = seen[0].list.models;
+    assert.deepEqual([seen[0].list.official, tower.id, tower.name, tower.kind, tower.error], [false, "moj-1", "Moja baszta", "tower", undefined]);
+    assert.ok(tower.wide > 0.6 && tower.wide < 0.7 && /szkielet/.test(figure.error));
+    await call("alice", "POST", "/my-maps/" + map.id + "/delete");
+    assert.equal([...world.s3.objects.keys()].some((key) => key.startsWith("drafts/")), false);
+    assert.equal((await admin({ text: "Zwykła", kind: "script" })).map.looks, null);
+  });
+
+  // New models: how many, whether the credits are enough, and what happens when they are ready.
+  describe("new models", () => {
+    const ORDERS = ["Twierdza", "Wieża", "Brama", "Mur"].map((name, index) => ({ id: "nowy-" + (index + 1), name, kind: index ? "tower" : "building", prompt: "A " + name + " of ice" }));
+    const settings = (access, price) => world.ddb.items.set("SETTINGS\tMODELS", { pk: "SETTINGS", sk: "MODELS", access, price });
+    const credits = (balance) => world.ddb.items.set("USER#alice\tCREDITS", { pk: "USER#alice", sk: "CREDITS", balance });
+    const balance = () => item("alice", "CREDITS").balance;
+    const models = () => [...world.ddb.items.values()].filter((one) => one.sk.startsWith("MODEL#"));
+    let modelJobs;
+
+    async function ask(route, body, groups) {
+      const event = { requestContext: { http: { method: body ? "POST" : "GET" } }, rawPath: "/api/my-maps" + route };
+      const deps = { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k", models: { s3: world.s3, queue: async (job) => { modelJobs.push(job); } } };
+      return handleMyMaps(event, world.ddb, "test", { sub: "alice", "cognito:groups": groups === undefined ? "[admin]" : groups }, body || {}, (status, payload) => ({ status, ...payload }), "Ala", deps)
+        .catch((error) => { if (!error.status) throw error; return { status: error.status, error: error.message }; });
+    }
+
+    // Claude has asked, and the player sees `count` proposed models.
+    async function asked(count) {
+      world.ddb.items.set("USER#alice\tTRIPOCHECK", { pk: "USER#alice", sk: "TRIPOCHECK", at: Date.now(), ok: true, balance: 1000 });
+      await call("alice", "POST", "/agent/key", { key: KEY });
+      world.seen = [];
+      const steps = [{ asks: true, orders: ORDERS.slice(0, count) }, { version: 1 }];
+      world.run = async (folder, map) => {
+        const file = path.join(folder, "talk.json");
+        const talk = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { version: 0, name: "", log: [], attempts: 5, attempt: 1, usage: { usd: 0, seconds: 0 } };
+        world.seen.push({ dressing: Boolean(map.dressing), models: JSON.parse(fs.readFileSync(path.join(folder, "own/models.json"), "utf8")), files: fs.readdirSync(path.join(folder, "own")).sort() });
+        const next = map.dressing ? { version: talk.version + 1 } : steps.shift() || {};
+        if (map.pending) talk.log.push({ who: "player", text: map.pending });
+        talk.log.push({ who: "agent", text: "Tekst", orders: next.orders });
+        if (next.version) {
+          const pack = path.join(folder, "versions", String(next.version));
+          fs.mkdirSync(pack, { recursive: true });
+          for (const [name, value] of Object.entries(GAME)) fs.writeFileSync(path.join(pack, name), JSON.stringify(value));
+          talk.version = next.version;
+        }
+        Object.assign(talk, { status: "ready", error: "", waiting: next.asks ? [{}] : [] });
+        fs.writeFileSync(file, JSON.stringify(talk));
+        return { code: 0, problem: "" };
+      };
+      const { map, ...rest } = await ask("", { text: "Lodowa kraina", kind: "script", looks: { fresh: count } });
+      assert.equal(rest.status, 200, rest.error);
+      await work();
+      return map.id;
+    }
+
+    // One look of the worker at every waiting model.
+    async function tripo() {
+      const now = modelJobs.splice(0);
+      for (const job of now) {
+        await handleModelJob(job, {
+          ddb: world.ddb, table: "test", bucket: "drafts", s3: world.s3, url: world.url, allowHttp: true, key: async () => "tsk", log: (text) => world.logs.push(text),
+          queue: async (next) => { modelJobs.push(next); }, dress: async (next) => { world.jobs.push(next); },
+        });
+      }
+    }
+
+    beforeEach(() => {
+      modelJobs = [];
+      world.tasks = new Map();
+      world.http = http.createServer(async (request, response) => {
+        const parts = [];
+        for await (const part of request) parts.push(part);
+        const send = (data) => response.end(JSON.stringify({ code: 0, data }));
+        if (request.url === "/model.glb") return response.end(fs.readFileSync(path.join(__dirname, "../web/models/moba/demon-wieza.glb")));
+        if (request.method === "POST") {
+          const name = JSON.parse(Buffer.concat(parts)).prompt.match(/A (\S+) of ice/)[1];
+          world.tasks.set(name, "running");
+          return send({ task_id: encodeURIComponent(name) });
+        }
+        const status = world.tasks.get(decodeURIComponent(decodeURIComponent(request.url.split("/").pop())));
+        return send({ status, progress: 50, credits_consumed: 40, output: { model_url: world.url + "/model.glb" } });
+      });
+      return new Promise((resolve) => world.http.listen(0, "127.0.0.1", () => {
+        world.url = "http://127.0.0.1:" + world.http.address().port;
+        resolve();
+      }));
+    });
+    afterEach(() => world.http.close());
+
+    it("checks before the start whether the credits are enough", async () => {
+      await call("alice", "POST", "/agent/key", { key: KEY });
+      const start = (fresh, groups) => ask("", { text: "Mapa", kind: "script", looks: { fresh } }, groups);
+      assert.equal((await start(1.5)).status, 400);
+      assert.match((await start(2)).error, /Nie znam jeszcze stanu konta Tripo/);
+      const check = (value) => world.ddb.items.set("USER#alice\tTRIPOCHECK", { pk: "USER#alice", sk: "TRIPOCHECK", at: Date.now(), ok: true, balance: 100, ...value });
+      check({ at: Date.now() - 3600000 });
+      assert.equal((await start(2)).status, 409, "an old balance says nothing");
+      check({});
+      const poor = await start(3);
+      assert.ok(poor.status === 402 && /jest za mało kredytów: 100/.test(poor.error) && /Starczy na 2 z 3/.test(poor.error), poor.error);
+      check({ balance: 100000 });
+      assert.match((await start(101)).error, /jest miejsce na 100/);
+      assert.equal(models().length, 0);
+      const fine = await start(2);
+      assert.deepEqual(fine.map.looks, { official: true, own: [], fresh: 2 });
+    });
+
+    it("takes all credits with the agreement, once, and only for proposed models", async () => {
+      const { checkOrder } = require("./models");
+      settings("off", 50);
+      await assert.rejects(checkOrder(world.ddb, "test", "alice", 1, false), /wyłączone/);
+      settings("all", 50);
+      const id = await asked(4);
+      const agree = (order, price, groups) => ask("/" + id + "/messages", { text: "Zgoda", order, price }, groups);
+      const all = ORDERS.map((order) => order.id);
+      credits(120);
+      const poor = await agree(all, 200, "");
+      assert.ok(poor.status === 402 && /Starczy na 2 z 4/.test(poor.error), poor.error);
+      credits(230);
+      assert.equal((await agree(all, 100, "")).status, 409, "another price than on the screen");
+      assert.equal((await agree(["nowy-9"], 50, "")).status, 409);
+      assert.deepEqual([balance(), models().length, modelJobs.length], [230, 0, 0]);
+      const answers = await Promise.all([agree(all, 200, ""), agree(all, 200, "")]);
+      assert.deepEqual(answers.map((answer) => answer.status).sort(), [200, 409], JSON.stringify(answers));
+      assert.deepEqual([balance(), models().length], [30, 4]);
+      assert.equal(item("alice", "MYMAP#" + id).orders.length, 4);
+      assert.equal((await agree(all, 200, "")).status, 409);
+      assert.equal(balance(), 30);
+    });
+
+    it("makes the map at once and puts the models in when the last one is ready", async () => {
+      settings("all", 50);
+      credits(200);
+      const id = await asked(4);
+      assert.equal((await ask("/" + id + "/messages", { text: "Zgoda", order: ORDERS.map((order) => order.id), price: 200 }, "")).status, 200);
+      await work();
+      let shown = await ask("/" + id, null, "");
+      assert.deepEqual([shown.map.version, shown.map.looks.price, shown.map.orders.map((order) => order.status).join()], [1, 50, "working,working,working,working"]);
+      assert.ok(world.seen[1].models.models.every((model) => model.waiting) && world.seen[1].models.new === 4);
+
+      await tripo();
+      assert.deepEqual([...world.tasks.keys()], ["Twierdza", "Wieża", "Brama"], "three at once");
+      world.tasks.set("Twierdza", "success");
+      world.tasks.set("Wieża", "failed");
+      await tripo();
+      await work();
+      assert.equal(balance(), 50, "a failed model gives the credits back");
+      assert.equal((await ask("/" + id, null, "")).map.version, 1, "the others are still being made");
+      world.tasks.set("Brama", "success");
+      await tripo();
+      assert.ok(world.tasks.has("Mur"), "the fourth starts after the first");
+      world.tasks.set("Mur", "success");
+      while (modelJobs.length) await tripo();
+      await work();
+
+      shown = await ask("/" + id, null, "");
+      assert.deepEqual([shown.map.version, shown.map.status, shown.map.how !== "", shown.map.orders.map((order) => order.status).join()], [2, "ready", true, "ready,error,ready,ready"], world.logs.join());
+      assert.equal(world.howRuns.length, 1, "the same rules need no new instruction");
+      const last = world.seen.at(-1);
+      assert.deepEqual([last.dressing, last.files, world.seen.length], [true, ["models.json", "nowy-1.glb", "nowy-3.glb", "nowy-4.glb"], 3]);
+      assert.match(last.models.models[1].error, /nie zrobiło tego modelu/);
+      assert.equal(item("alice", "AGENTLOCK"), undefined);
+    });
+  });
+
+  it("lets the player choose from any number of own models", async () => {
+    await call("alice", "POST", "/agent/key", { key: KEY });
+    const own = Array.from({ length: 40 }, (_, index) => "t-" + index);
+    own.forEach((id) => world.ddb.items.set("USER#alice\tMODEL#" + id, { pk: "USER#alice", sk: "MODEL#" + id, name: id, kind: "tower", status: "ready", file: "models/alice/" + id + "/model.glb" }));
+    const event = { requestContext: { http: { method: "POST" } }, rawPath: "/api/my-maps" };
+    const { map } = await handleMyMaps(event, world.ddb, "test", { sub: "alice", "cognito:groups": "[admin]" }, { text: "Dużo wież", kind: "script", looks: { own } }, (status, payload) => payload, "Ala", { ...world, queue: async () => {}, kmsKey: "k" });
+    assert.deepEqual(map.looks.own, own);
+  });
+
+  it("makes a board game of an admin with pictures, and the trial needs no room", async () => {
+    process.env.PACKS_BUCKET = "packs";
+    const admin = (method, route, body) => {
+      const reply = (status, payload) => ({ status, ...payload });
+      return handleMyMaps({ requestContext: { http: { method } }, rawPath: "/api" + route }, world.ddb, "test", { sub: "alice", "cognito:groups": "[admin]" }, body || {}, reply, "Ala", { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k" });
+    };
+    const sharp = require("../agent/model/node_modules/sharp");
+    const photo = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: "#804020" } }).jpeg().toBuffer();
+    const put = (id, kind, bytes) => {
+      world.ddb.items.set("USER#alice\tRES#" + id, { pk: "USER#alice", sk: "RES#" + id, id, name: "Smok  czerwony", kind, status: "ready", s3Key: "resources/alice/" + id });
+      world.s3.objects.set("resources/alice/" + id, bytes);
+    };
+    put("a", "2d", photo);
+    put("b", "2d", Buffer.from("to nie obraz"));
+    put("c", "3d", photo);
+    await admin("POST", "/agent/key", { key: KEY });
+    assert.equal((await call("alice", "POST", "/my-maps", { text: "Karty", kind: "board" })).status, 403);
+    for (const pictures of [["c"], ["nic"], Array.from({ length: 31 }, (_, i) => "x" + i)]) await assert.rejects(admin("POST", "/my-maps", { text: "Karty", kind: "board", pictures }), { status: 400 });
+
+    plan({ status: "ready", asks: true }, { version: 1, status: "ready", pack: BOARD });
+    const seen = [];
+    const run = world.run;
+    world.run = async (folder, item, key) => {
+      const list = JSON.parse(fs.readFileSync(path.join(folder, "own/pictures.json"), "utf8")).pictures;
+      seen.push([list, await sharp(path.join(folder, "own/obraz-1.png")).metadata().then(({ format, width }) => [format, width])]);
+      return run(folder, item, key);
+    };
+    const { map } = await admin("POST", "/my-maps", { text: "Karty", kind: "board", pictures: ["a", "b", "a"] });
+    assert.deepEqual(map.pictures, ["Smok czerwony", "Smok czerwony"]);
+    await work();
+    assert.equal((await admin("GET", "/my-maps")).maps[0].asking, true);
+    // The copies are made once, and a file deleted by the player stays in the game.
+    world.s3.objects.delete("resources/alice/a");
+    await admin("POST", "/my-maps/" + map.id + "/messages", { text: "Tak" });
+    await work();
+    const wanted = [[{ id: "obraz-1", name: "Smok czerwony", wide: 1024, high: 512 }], ["png", 1024]];
+    assert.deepEqual(seen, [wanted, wanted]);
+    assert.equal(world.howRuns.length, 0);
+    const [made] = (await admin("GET", "/my-maps")).maps;
+    assert.deepEqual([made.status, made.version, made.how, made.name], ["ready", 1, HOW, "Pięć Lew"]);
+    const shown = await admin("GET", "/my-maps/" + map.id + "/preview");
+    assert.equal(shown.kind, "board");
+    assert.match(shown.picture, /^data:image\/png;base64,/);
+
+    await assert.rejects(admin("POST", "/my-maps/" + map.id + "/publish"), { status: 400 });
+    const test = (await admin("POST", "/my-maps/" + map.id + "/test")).map;
+    assert.deepEqual([test.view, test.minPlayers, test.players], ["board", 1, 4]);
+    assert.equal((await admin("POST", "/my-maps/" + map.id + "/played", { hash: "00" })).map.played, 0);
+    assert.equal((await admin("POST", "/my-maps/" + map.id + "/played", { hash: test.hash })).map.played, 1);
+    assert.equal((await admin("POST", "/my-maps/" + map.id + "/publish")).map.published, 1);
+    const record = world.ddb.items.get("MAP#" + map.id + "\tMETA");
+    assert.deepEqual([record.view, record.kind, record.game, record.minPlayers, record.listed], ["board", "board", "board", 1, true]);
   });
 
   it("a player tests a version, publishes it and takes it down", async () => {

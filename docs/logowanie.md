@@ -21,7 +21,7 @@ Inne usługi AWS są do czego innego:
 
 ## Co widzi gracz
 
-Na landingu są „Zaloguj” i „Zarejestruj”. Logowanie otwiera `/oauth2/authorize`, rejestracja otwiera `/signup`. Obie ścieżki to managed login Cognito, nie formularz hasła w naszym HTML. Cognito pyta o e-mail i hasło, potwierdza adres, daje odzyskanie hasła. Po sukcesie wraca na `https://customgamesfactory.com/callback`. Strona pokazuje adres e-mail, nick gracza, „Wyloguj” i „Usuń konto”. Nick zapisuje API w tabeli lobby. Zajęty nick dostaje odmowę. `www` przekierowuje na apex, żeby sesja miała jeden host.
+Na landingu są „Zaloguj” i „Zarejestruj”. Oba prowadzą na polską stronę `/logowanie`, a z niej do Cognito. Logowanie otwiera `/oauth2/authorize`, rejestracja otwiera `/signup`. Obie ścieżki to managed login Cognito, nie formularz hasła w naszym HTML. Cognito pyta o e-mail i hasło, potwierdza adres, daje odzyskanie hasła. Po sukcesie wraca na `https://customgamesfactory.com/callback`. Strona pokazuje adres e-mail, nick gracza, „Wyloguj” i „Usuń konto”. Nick zapisuje API w tabeli lobby. Zajęty nick dostaje odmowę. `www` przekierowuje na apex, żeby sesja miała jeden host.
 
 Hasło nie przechodzi przez `index.html`. Nasz JavaScript nie ma client secret. To jest klient publiczny: przeglądarka nie umie sekretu schować.
 
@@ -86,7 +86,7 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 - Hasło: polityka Cognito, nie własny regulator.
 - MFA: włączone jako opcja (aplikacja TOTP), nie jako obowiązek dla każdego gracza. Grupa `admin` wymaga MFA.
 - Grupy: gracze nie dostają grupy przy rejestracji. `admin` otwiera `/admin`. `author` jest na później.
-- Google albo Apple: później, jako dostawca w tej samej puli. Nie jako osobny system kont.
+- Google: włączone 29 grudnia 2026. Apple później. Oba jako dostawca w tej samej puli, nie jako osobny system kont.
 - Ochrona adaptacyjna Cognito (nietypowe logowania): warta włączenia, gdy pojawią się prawdziwi użytkownicy. Nie blokuje postawienia przycisku.
 
 ## Czego strona nie robi
@@ -109,5 +109,7 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 
 1. Identity Pool przy uploadzie pliku prosto do S3.
 2. Panel `/admin` jest opisany w `docs/admin.md`.
-3. Logowanie przez Google i Apple, na stronie i w grze, w tej samej puli Cognito. Do rozstrzygnięcia: co z osobą, która ma już konto na ten sam e-mail. Trzeba też dopisać obu dostawców do polityki prywatności (`apps/web/legal.js`).
+3. Logowanie przez Google i Apple, na stronie i w grze, w tej samej puli Cognito. Google działa na stronie, Apple czeka na członkostwo. Konta na ten sam e-mail łączy `apps/api/signup.js`.
 4. Wygląd ekranu logowania i rejestracji. Dziś to domyślny, jasny ekran Cognito po angielsku. Ma pasować do strony i być po polsku, o ile Cognito na to pozwala.
+
+Plan punktów 3 i 4: `docs/plan-logowania.md`.

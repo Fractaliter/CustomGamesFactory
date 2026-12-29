@@ -29,6 +29,8 @@ Serwer nie zna zasad gry i nie czyta rozkazów. Układa je w tury po 0,1 s i wys
 
 `base64url(JSON).base64url(HMAC-SHA256)`. Pola: `v` = 1, `room`, `seat` (od 0), `seats` (1–16), `sub`, `name`, `exp` (sekundy). Klucz `MATCH_TICKET_KEY` ma co najmniej 32 znaki i znają go tylko API oraz serwer meczu. Bilet musi być ważny także przy powrocie, więc `exp` powinien obejmować cały mecz.
 
+Panel admina pyta o liczby serwera: `GET /match` z nagłówkiem `Authorization: Bearer <bilet>`, gdzie bilet ma tylko `v`, `kind` = `stats` i `exp`. Bilet gracza ich nie otwiera, a ten nie wpuszcza do meczu. Serwery stołów odpowiadają tak samo pod `/table` i `/player-table`.
+
 ## Protokół
 
 Adres `/match`, wiadomości tekstowe JSON, do 2 KB. Pierwsza wiadomość to `join`, najpóźniej po 5 s.
@@ -90,7 +92,7 @@ python infra/aws/provision-match.py --connect  API zaczyna dawać graczom bilety
 python infra/aws/provision-match.py --off      API przestaje, mecze wracają na lobby.wire
 ```
 
-Na tej samej maszynie działa serwer stołów do planszówek (`/table`, usługa `cgf-tables`, `infra/aws/provision-tables.py`). Jego opis jest w `docs/gry-planszowe.md` klienta. Nie zwiększa kosztu maszyny.
+Na tej samej maszynie działa serwer stołów do planszówek (`/table`, usługa `cgf-tables`, `infra/aws/provision-tables.py`). Gry graczy liczy druga, osobna usługa z tym samym kodem (`/player-table`, `cgf-player-tables`, opcje `--connect-players` i `--off-players`). Opis obu jest w `docs/gry-planszowe.md` klienta. Nie zwiększa kosztu maszyny.
 
 ```text
 CGF_CLIENT=<repozytorium klienta> python infra/aws/provision-tables.py --connect  nowy kod, API daje bilety do stołów

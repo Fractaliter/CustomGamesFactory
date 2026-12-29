@@ -29,6 +29,8 @@ const { adminHow, askHow, readDrafts, saveHow } = require("./how");
 const { saveSentry, sentryStatus, testSentry } = require("./errors");
 const { MAIL_SECRETS, checkMailKey } = require("./mail");
 const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, resendConfirmation, savePaySettings } = require("./payments");
+const { readUsage } = require("./usage");
+const { closeReport, listReports } = require("./safety");
 const { grant, readCredits, readSettings, saveSettings } = require("./credits");
 
 const USER_POOL = process.env.USER_POOL_ID || "eu-central-1_NorRzV51K";
@@ -97,6 +99,9 @@ async function requireAdmin(claims) {
     fail(401, "Admin wymaga MFA.", { mfaRequired: true });
   }
   if (record.Enabled === false) fail(401, "Konto jest zablokowane.");
+  // Cognito asks nobody from Google for the code from the phone. apps/api/signup.js never joins an admin, and this is the second lock.
+  const joined = (record.UserAttributes || []).find((item) => item.Name === "identities");
+  if (joined && joined.Value && joined.Value !== "[]") fail(401, "Konto admina nie może być połączone z Google.");
   const email = (record.UserAttributes || []).find((item) => item.Name === "email");
   return {
     sub: claims.sub,
@@ -346,8 +351,10 @@ function moneyOf({ settings, payments, mode }) {
 }
 
 // What waits for the admin. `view` is the page of the panel where it is done.
-function todoOf({ users, maps, keys, pay, models }) {
+function todoOf({ users, maps, keys, pay, models, reports = [] }) {
   const todo = [];
+  const told = reports.filter((item) => item.open).length;
+  if (told) todo.push({ view: "reports", bad: true, text: "Zgłoszenia graczy: " + told + "." });
   const disputed = pay.payments.filter((item) => item.disputed).length;
   const odd = pay.payments.filter((item) => item.status === "check").length;
   if (disputed) todo.push({ view: "payments", bad: true, text: "Reklamacje wpłat w banku: " + disputed + ". Odpowiedz na nie w Stripe." });
@@ -369,7 +376,7 @@ function todoOf({ users, maps, keys, pay, models }) {
 }
 
 async function overview(ddb) {
-  const [users, maps, rooms, keys, audit, pay, models] = await Promise.all([
+  const [users, maps, rooms, keys, audit, pay, models, reports] = await Promise.all([
     listUsers(),
     listAdminMaps(ddb),
     listAdminRooms(ddb),
@@ -377,6 +384,7 @@ async function overview(ddb) {
     listAudit(ddb),
     readPayments(ddb, TABLE),
     readSettings(ddb, TABLE),
+    listReports(ddb, TABLE),
   ]);
   return {
     users: users.length,
@@ -386,7 +394,7 @@ async function overview(ddb) {
     keys,
     money: moneyOf(pay),
     models: models.access,
-    todo: todoOf({ users, maps, keys, pay, models }),
+    todo: todoOf({ users, maps, keys, pay, models, reports }),
     recent: audit.slice(0, 8),
   };
 }
@@ -452,8 +460,21 @@ async function handleAdmin(event, ddb, claims, body, reply) {
   if (method === "GET" && path === "/api/admin/rooms") {
     return reply(200, { rooms: await listAdminRooms(ddb) });
   }
+  if (method === "GET" && path === "/api/admin/reports") {
+    return reply(200, { reports: await listReports(ddb, TABLE) });
+  }
+  const reportMatch = path.match(/^\/api\/admin\/reports\/([^/]+)\/close$/);
+  if (method === "POST" && reportMatch) {
+    const id = decodeURIComponent(reportMatch[1]);
+    await closeReport(ddb, TABLE, id);
+    await writeAudit(ddb, actor, "report.close", id);
+    return reply(200, { reports: await listReports(ddb, TABLE) });
+  }
   if (method === "GET" && path === "/api/admin/keys") {
     return reply(200, { keys: await keyStatus(ddb) });
+  }
+  if (method === "GET" && path === "/api/admin/usage") {
+    return reply(200, { usage: await readUsage(ddb, TABLE) });
   }
   if (method === "GET" && path === "/api/admin/audit") {
     return reply(200, { audit: await listAudit(ddb) });

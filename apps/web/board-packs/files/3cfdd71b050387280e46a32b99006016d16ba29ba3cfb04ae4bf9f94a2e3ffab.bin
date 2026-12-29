@@ -1,0 +1,20 @@
+{
+  "id": "warcaby",
+  "version": 1,
+  "engine": 3,
+  "name": "Warcaby",
+  "note": "2 graczy, plansza",
+  "about": "Zbij wszystkie pionki przeciwnika albo zablokuj mu ruch. Bicie jest obowiązkowe.",
+  "how": "Pionek idzie o jedno pole po skosie do przodu, a bije w każdą stronę. Gdy możesz bić, musisz, i wybierasz drogę z największą liczbą bić. Zbite pionki znikają po całym ruchu. Pionek, który kończy ruch w ostatnim rzędzie, zostaje damką: chodzi i bije po skosie na dowolną odległość. Remis: trzy razy ta sama pozycja albo po 15 ruchów każdej strony samymi damkami, bez bicia. Zielone pola pokazują, czym możesz ruszyć.",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "pieces": "own",
+  "pace": 1300,
+  "signs": ["white", "queen-white", "black"],
+  "looks": [
+    { "id": "white", "shape": "disc", "color": "f3e6c8" },
+    { "id": "black", "shape": "disc", "color": "4a2418" },
+    { "id": "queen-white", "shape": "disc", "color": "f3e6c8", "sign": "star", "ink": "b3701a" },
+    { "id": "queen-black", "shape": "disc", "color": "4a2418", "sign": "star", "ink": "f0c27a" }
+  ]
+}

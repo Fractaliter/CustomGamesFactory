@@ -19,6 +19,8 @@ const PORT = Number(process.env.PORT || 8090);
 const PRETEND = process.argv.includes("--pretend");
 const ONLY_MODELS = process.argv.includes("--models");
 const SAVE = path.join(__dirname, PRETEND ? "data-pretend" : "data");
+// The same policy as on the real site, so a page that it would break breaks here first.
+const POLICY = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, "infra/aws/content-security-policy.json"), "utf8"))).map(([name, values]) => name + " " + values.join(" ")).join("; ");
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
   ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".glb": "model/gltf-binary",
@@ -91,15 +93,57 @@ function pretendGame(client, messages) {
   const call = (name, input) => ({ type: "tool_use", id: "toolu_" + name + "_" + messages.length, name, input });
   const done = messages.filter((message) => message.role === "assistant").flatMap((message) => message.content).filter((part) => part.type === "tool_use").map((part) => part.name);
   if (!done.includes("open_skill")) return [call("open_skill", { name: "plan-gry" }), call("list_resources", { kind: "units" })];
+  // The models of the player that fit: the first goes on the nexus, the last on the towers.
+  const mine = [...String(messages[0].content).matchAll(/^- (moj-\d+): (?!.*NIE NADAJE)/gm)].map((found) => found[1]);
+  const may = Number((String(messages[0].content).match(/nowe modele, najwyżej (\d+)/) || [])[1] || 0);
+  const orders = [{ id: "nowy-1", name: "Lodowa twierdza", kind: "building", prompt: "A fortress made of blue ice with white towers." }, { id: "nowy-2", name: "Lodowa wieża", kind: "tower", prompt: "A tall narrow tower made of blue ice." }].slice(0, may);
+  const pool = [...orders.map((order) => order.id), ...mine];
+  const rows = pool.length ? [{ what: "Nexus", model: pool[0] }, { what: "Wieże", model: orders.length ? orders.at(-1).id : pool.at(-1) }] : [];
   if (!done.includes("ask_player")) {
+    return [call("ask_player", {
+      about: "resources", plan: "Bronicie nexusa przed falami. Złoto wydajecie na wojowników. Przegrywacie, gdy padnie nexus.", missing: "", looks: rows, new_models: orders,
+      question: "Proponuję: tłum to Pełzacze i Biegacze, wojownicy to Słudzy i Zaklinacze, wódz to Herszt. Których użyć?", options: ["Użyj tej propozycji", "Wybierz sam"],
+    })];
+  }
+  if (!done.includes("write_map")) {
+    const answer = JSON.stringify(messages);
+    const said = (row) => [...answer.matchAll(new RegExp(row.what + ": ([a-z0-9-]+) \\(", "g"))].map((found) => found[1]).pop() || row.model;
     return [call("write_map", {
       name: "Straż Świtu", players: 4, nexus: true, roads: ["polnoc", "srodek", "poludnie"], points: [{ id: "oboz", x: 30, y: 23 }],
       towers: [{ x: 27, y: 7.6 }, { x: 28.4, y: 26.6 }, { x: 27, y: 38.4 }, { x: 20, y: 18 }, { x: 20, y: 28 }],
-    }), call("ask_player", { about: "resources", question: "Proponuję: tłum to Pełzacze i Biegacze, wojownicy to Słudzy i Zaklinacze, wódz to Herszt. Których użyć?", options: ["Użyj tej propozycji", "Wybierz sam"] })];
+      ...(rows.length ? { looks: { nexus: said(rows[0]), towers: said(rows[1]) } } : {}),
+    })];
   }
   if (!done.includes("write_units")) return [call("write_units", { units: ["pelzacz", "biegacz", "sluga", "zaklinacz", "pancerny", "herszt", "kolos"].map((id) => ({ id, from: id, name: id[0].toUpperCase() + id.slice(1) })) })];
   if (!done.includes("write_script")) return [call("write_script", { script: fs.readFileSync(path.join(client, "tools/maps/legion.luau"), "utf8") })];
   return [{ type: "text", text: "Stawiacie wojowników przy drogach, a co falę bronią oni nexusa." }, call("try_map", { difficulty: "easy" })];
+}
+
+// A board game: finds the rules, asks about the plan, then gives draughts with the first picture of the player on the light pieces.
+function pretendBoard(client, messages) {
+  const call = (name, input) => ({ type: "tool_use", id: "toolu_" + name + "_" + messages.length, name, input });
+  const done = messages.filter((message) => message.role === "assistant").flatMap((message) => message.content).filter((part) => part.type === "tool_use").map((part) => part.name);
+  const said = messages.filter((message) => message.role === "user" && typeof message.content === "string").at(-1).content.split("Gracz pisze:\n").at(-1);
+  if (!done.includes("ask_player")) {
+    return [
+      { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: { query: "zasady gry warcaby" } },
+      { type: "web_search_tool_result", tool_use_id: "srvtoolu_1", content: [{ type: "web_search_result", url: "https://example.com/zasady", title: "Zasady", encrypted_content: "abc", page_age: null }] },
+      call("ask_player", {
+        about: "plan", plan: "Gra dla dwóch osób na planszy 8 na 8. Każdy ma dwanaście pionków. Pionek idzie po skosie, a bicie jest obowiązkowe. Wygrywa ten, kto zbije wszystkie pionki przeciwnika albo zablokuje mu ruch.",
+        missing: "Bez zegara.", question: "Czy tak ma działać ta gra?", options: ["Tak, zrób taką", "Zmień zasady"],
+      }),
+    ];
+  }
+  if (done.includes("try_board") && said.includes("?")) return [{ type: "text", text: "Gdy możesz bić, musisz. Damka bije na dowolną odległość." }];
+  const folder = path.join(client, "Assets/StreamingAssets/Boards/warcaby");
+  const { name, note, about, how, minPlayers, maxPlayers, pieces, pace, signs, looks } = JSON.parse(fs.readFileSync(path.join(folder, "board.json"), "utf8"));
+  const picture = (JSON.stringify(messages).match(/- (obraz-\d+): /) || [])[1];
+  const dressed = looks.map((look) => (picture && look.id === "white" ? { ...look, picture } : look));
+  return [
+    { type: "text", text: "Plansza 8 na 8, po dwanaście pionków, bicie obowiązkowe." },
+    call("write_board", { name: done.includes("try_board") ? name + " " + done.length : name, note, about, how, minPlayers, maxPlayers, pieces, pace, signs, looks: dressed }),
+    call("write_script", { script: fs.readFileSync(path.join(folder, "script.luau"), "utf8") }), call("try_board", {}),
+  ];
 }
 
 // Answers like the Claude API: first a map that is too easy, then harder ones until the bot is pleased. A remark with "?" gets text, "trudn" a harder map.
@@ -120,8 +164,8 @@ function pretendModel(client) {
       return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content: [{ type: "tool_use", id: "toolu_how", name: "write_how", input }], usage: { input_tokens: 3000, output_tokens: 500 } }), 1500);
     }
     if (tools.some((tool) => tool.name === "write_script")) {
-      const content = pretendGame(client, messages);
-      return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content, usage: { input_tokens: 1500, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }), 500);
+      const content = tools.some((tool) => tool.name === "write_board") ? pretendBoard(client, messages) : pretendGame(client, messages);
+      return setTimeout(() => json(response, 200, { stop_reason: "tool_use", content, usage: { input_tokens: 1500, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: content.filter((part) => part.type === "server_tool_use").length } } }), 500);
     }
     const spoken = messages.filter((message) => message.role === "user" && typeof message.content === "string");
     const tries = messages.length - 1 - messages.lastIndexOf(spoken.at(-1));
@@ -148,12 +192,14 @@ function pretendTripo() {
   const tasks = new Map();
   const server = http.createServer(async (request, response) => {
     const here = "http://127.0.0.1:" + server.address().port;
-    if (request.url === "/model.glb") return response.end(fs.readFileSync(path.join(WEB, "models/bonebeast.glb")));
+    const model = request.url.match(/^\/model-([a-z/-]+)\.glb$/);
+    if (model) return response.end(fs.readFileSync(path.join(WEB, "models", model[1] + ".glb")));
     if (request.url === "/preview.png") return response.end(fs.readFileSync(path.join(WEB, "sprites/tower-defense/kamienna.png")));
     if (request.url === "/account/balance") return json(response, 200, { code: 0, data: { balance: 600, frozen: 0 } });
     if (request.method === "POST") {
       const id = "task-" + (tasks.size + 1);
-      tasks.set(id, { looks: 0, bad: /zepsuj/i.test(JSON.parse(await readBody(request)).prompt) });
+      const { prompt } = JSON.parse(await readBody(request));
+      tasks.set(id, { looks: 0, bad: /zepsuj/i.test(prompt), model: /game tower/.test(prompt) ? "moba/demon-wieza" : /game building/.test(prompt) ? "moba/demon-nexus" : "bonebeast" });
       return json(response, 200, { code: 0, data: { task_id: id } });
     }
     const task = tasks.get(request.url.split("/").pop());
@@ -161,9 +207,19 @@ function pretendTripo() {
     task.looks += 1;
     if (task.looks < 4) return json(response, 200, { code: 0, data: { status: "running", progress: task.looks * 25 } });
     if (task.bad) return json(response, 200, { code: 0, data: { status: "failed", error_code: 1 } });
-    return json(response, 200, { code: 0, data: { status: "success", progress: 100, credits_consumed: 40, output: { model_url: here + "/model.glb", rendered_image_url: here + "/preview.png" } } });
+    return json(response, 200, { code: 0, data: { status: "success", progress: 100, credits_consumed: 40, output: { model_url: here + "/model-" + task.model + ".glb", rendered_image_url: here + "/preview.png" } } });
   });
   return server;
+}
+
+// Two uploaded pictures of alicja, for board games.
+function pretendPictures(items, objects) {
+  ["board-warcaby", "board-poker"].forEach((name, index) => {
+    const id = "obrazek-" + (index + 1);
+    const s3Key = "resources/alicja/" + id;
+    objects.set(s3Key, fs.readFileSync(path.join(WEB, "art", name + ".jpg")));
+    items.set("USER#alicja\tRES#" + id, { pk: "USER#alicja", sk: "RES#" + id, id, name: index ? "Karty" : "Znak na pionek", kind: "2d", status: "ready", contentType: "image/jpeg", s3Key });
+  });
 }
 
 // Two pretend accounts, so it is easy to check that one does not see the maps of the other.
@@ -202,12 +258,13 @@ async function main() {
 
   const { items, objects } = load();
   const official = officialMaps(items);
+  if (PRETEND) pretendPictures(items, objects);
   const command = ["dotnet", path.join(bin, "bin/cgf-sim.dll")];
   const packs = path.join(client, "Assets/StreamingAssets/Packs");
   const deps = {
     ddb: fakeDdb(items), table: "local", bucket: "local", s3: fakeS3(objects), kms: fakeKms(), kmsKey: "local",
-    queue: async (job) => {
-      setImmediate(() => handleJob(job, deps).then(() => save(items, objects), (error) => console.error("worker: " + error.name)));
+    queue: async (job, seconds) => {
+      setTimeout(() => handleJob(job, deps).then(() => save(items, objects), (error) => console.error("worker: " + error.name)), PRETEND && seconds ? 1000 : (seconds || 0) * 1000);
     },
     run: (folder, item, key) => runSim(command, packs, folder, item, key, extraEnv),
     how: (folder, item, key) => runHow(command, folder, item, key, extraEnv),
@@ -233,6 +290,8 @@ async function main() {
       setTimeout(() => handleModelJob(job, modelDeps).then(() => save(items, objects), (error) => console.error("models: " + error.name)), (PRETEND ? 1 : seconds || 0) * 1000);
     },
   };
+  modelDeps.dress = (job) => deps.queue(job);
+  deps.models = modelDeps;
   if (PRETEND) {
     const tripo = pretendTripo();
     await new Promise((resolve) => tripo.listen(0, "127.0.0.1", resolve));
@@ -263,6 +322,29 @@ async function main() {
     return response.end();
   }
 
+  // There is no AWS here, so these numbers are made up. The shape is the one of apps/api/usage.js.
+  function pretendUsage() {
+    const at = Date.now();
+    const month = (move) => { const date = new Date(); return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - move, 1)).toISOString().slice(0, 7); };
+    const costs = (list) => list.map(([name, amount]) => ({ name, amount }));
+    const startedAt = at - 3 * 86400000;
+    return {
+      at,
+      month: { data: { limit: 20, actual: 11.59, forecast: 12.28, updatedAt: at - 5 * 3600000 } },
+      costs: { data: { at: at - 3600000, months: [
+        { month: month(0), total: 11.59, services: costs([["Amazon Virtual Private Cloud", 5.4], ["EC2 - Other", 2.31], ["Tax", 2.17], ["AWS Key Management Service", 1], ["Amazon Route 53", 0.5], ["AWS Secrets Manager", 0.21]]) },
+        { month: month(1), total: 8, services: costs([["Amazon Virtual Private Cloud", 3.6], ["EC2 - Other", 2.4], ["Tax", 1.5], ["Amazon Route 53", 0.5]]) },
+        { month: month(2), total: 7.4, services: [] },
+      ] } },
+      servers: { data: [
+        { kind: "match", host: "local", open: true, on: true, stats: { rooms: 3, max: 200, players: 7, memoryMb: 71, startedAt, desyncs: 0, machine: { memoryMb: 916, memoryFreeMb: 388, diskMb: 8132, diskFreeMb: 5012 } } },
+        { kind: "tables", host: "local", open: true, on: true, stats: { rooms: 2, max: 200, players: 5, memoryMb: 96, startedAt } },
+        { kind: "player-tables", host: "local", open: true, on: false },
+      ] },
+      metrics: { data: { machine: { cpu: 2.4, cpuMax: 31.7, credits: 288, failed: false }, functions: [["lobby", 18432, 0], ["agent", 14, 1], ["models", 3, 0]].map(([name, calls, errors]) => ({ name: "customgamesfactory-" + name, calls, errors })) } },
+    };
+  }
+
   // Here alicja is the admin. In AWS requireAdmin asks Cognito for the group and MFA.
   async function modelsApi(request, url) {
     const claims = claimsOf(request);
@@ -281,6 +363,8 @@ async function main() {
     if (url.pathname === "/api/admin/users") return { users: localUsers };
     if (url.pathname === "/api/admin/rooms") return { rooms: [] };
     if (url.pathname === "/api/admin/audit") return { audit: [] };
+    if (url.pathname === "/api/admin/reports") return { reports: [{ id: "r1", kind: "chat", reason: "insult", who: "Zły Gracz", text: "k*** ale z ciebie noob", place: "Kanał", mapId: "", note: "", by: "Ala", at: Date.now() - 3e6, open: true }, { id: "r2", kind: "map", reason: "sex", who: "Autor", text: "", place: "", mapId: "mapa-legion", note: "zła nazwa", by: "Bartek", at: Date.now() - 9e7, open: false }] };
+    if (url.pathname === "/api/admin/usage") return { usage: pretendUsage() };
     if (url.pathname === "/api/admin/payments") {
       if (request.method === "POST" && body.resend) await resendConfirmation(deps.ddb, "local", body.resend, payDeps);
       else if (request.method === "POST") await savePaySettings(deps.ddb, "local", body, payDeps);
@@ -321,8 +405,10 @@ async function main() {
       if (request.headers.host !== "localhost:" + PORT) return json(response, 403, { error: "Otwórz http://localhost:" + PORT });
       if (url.pathname === "/config.js") {
         response.writeHead(200, { "content-type": TYPES[".js"], "cache-control": "no-store" });
+        // CGF_LOGIN: the file of infra/aws/provision-google.py --trial. Then the sign-in is real, with the trial accounts.
+        if (process.env.CGF_LOGIN) return response.end("window.CGF_AUTH = " + fs.readFileSync(process.env.CGF_LOGIN, "utf8") + ";");
         return response.end("window.CGF_AUTH = " + JSON.stringify({
-          region: "local", clientId: "local", domain: "http://localhost:" + PORT, scopes: "openid", apiBase: "/api", mapAgent: true,
+          region: "local", clientId: "local", domain: "http://localhost:" + PORT, scopes: "openid", apiBase: "/api", mapAgent: true, google: true,
         }) + ";");
       }
       if (url.pathname === "/oauth2/authorize" || url.pathname === "/signup") return login(url, response);
@@ -342,8 +428,13 @@ async function main() {
         response.writeHead(bytes ? 200 : 404);
         return response.end(bytes);
       }
-      if (/^\/api\/(models$|my-models|credits|admin\/(models|maps|keys|credits|payments|overview|rooms|audit|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
-      if (url.pathname === "/api/resources") return json(response, 200, { resources: [] });
+      if (/^\/api\/(models$|my-models|credits|admin\/(models|maps|keys|credits|payments|overview|rooms|audit|usage$|reports|users$))/.test(url.pathname)) return json(response, 200, await modelsApi(request, url));
+      if (url.pathname === "/api/resources") return json(response, 200, { resources: [...items.values()].filter((item) => item.pk === "USER#" + claimsOf(request)?.sub && item.sk.startsWith("RES#")) });
+      if (/^\/api\/resources\/[^/]+\/file$/.test(url.pathname)) {
+        const item = items.get("USER#" + claimsOf(request)?.sub + "\tRES#" + url.pathname.split("/")[3]);
+        response.writeHead(item ? 200 : 404, { "content-type": item?.contentType || "text/plain" });
+        return response.end(item && objects.get(item.s3Key));
+      }
       if (url.pathname === "/api/maps") return json(response, 200, { maps: url.search ? [] : [...items.values()].filter((item) => item.pk.startsWith("MAP#") && item.official) });
       if (url.pathname.startsWith("/api/maps/")) {
         const map = items.get("MAP#" + url.pathname.split("/").pop() + "\tMETA");
@@ -360,7 +451,7 @@ async function main() {
       }
       let file = path.join(WEB, path.normalize(decodeURIComponent(url.pathname)));
       if (!file.startsWith(WEB + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB, "index.html");
-      response.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      response.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store", "content-security-policy": POLICY });
       return response.end(fs.readFileSync(file));
     } catch (error) {
       if (!error.status) console.error(url.pathname + ": " + error.name);

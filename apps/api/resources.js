@@ -1,7 +1,7 @@
 const crypto = require("crypto");
-const { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
-const { GetCommand, PutCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
+const { DeleteCommand, GetCommand, PutCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_ITEMS = 30;
@@ -160,7 +160,9 @@ async function createUpload(ddb, table, claims, body, s3, sign) {
     Bucket: bucketName(),
     Key: item.s3Key,
     ContentType: item.contentType,
-  }), { expiresIn: UPLOAD_TTL_SEC });
+    ContentLength: item.bytes,
+    // Signed together with the address, so it takes only a file of this size and kind.
+  }), { expiresIn: UPLOAD_TTL_SEC, signableHeaders: new Set(["host", "content-length", "content-type"]) });
   return {
     resource: publicResource(item),
     uploadUrl,
@@ -206,6 +208,24 @@ async function readFile(ddb, table, claims, id, s3) {
   };
 }
 
+// The end of an account: also files that were announced and maybe never came.
+async function releaseResources(ddb, table, sub, s3) {
+  let from;
+  do {
+    const page = await ddb.send(new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: "pk = :pk AND begins_with(sk, :sk)",
+      ExpressionAttributeValues: { ":pk": "USER#" + sub, ":sk": "RES#" },
+      ExclusiveStartKey: from,
+    }));
+    for (const item of page.Items || []) {
+      await (s3 || defaultS3).send(new DeleteObjectCommand({ Bucket: bucketName(), Key: item.s3Key }));
+      await ddb.send(new DeleteCommand({ TableName: table, Key: { pk: item.pk, sk: item.sk } }));
+    }
+    from = page.LastEvaluatedKey;
+  } while (from);
+}
+
 async function handleResources(event, ddb, table, claims, body, reply, deps) {
   const method = event.requestContext?.http?.method || "GET";
   const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
@@ -246,4 +266,5 @@ module.exports = {
   looksLike,
   publicResource,
   readKind,
+  releaseResources,
 };

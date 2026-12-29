@@ -4,15 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Custom Games Factory</title>
-  <link rel="icon" href="/logo-rock.jpg">
+  <meta name="description" content="Darmowa platforma z grami dla wielu graczy: strategie, MOBA, obrona wież i planszówki na Windows i Androida. Free multiplayer games for Windows and Android, with a studio for making your own maps.">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/logo-180.png">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/">Custom Games Factory</a>
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="38" height="38">Custom Games Factory</a>
     <nav class="auth" id="auth-nav" aria-live="polite"></nav>
   </header>
   <main id="app"></main>
+  <noscript>
+    <div class="panel">
+      <section lang="en">
+        <h1>What Custom Games Factory is</h1>
+        <h2>Games</h2>
+        <p>Custom Games Factory is a free platform with multiplayer games: strategy, MOBA, tower defence and board games. You play against the computer or other people in the CGFClient app for Windows and Android.</p>
+        <h2>Your own maps</h2>
+        <p>In the Studio you make maps, board games and 3D models for games. AI helps with it and works from a text description. It does not edit photos and is not meant for making images of real people. Sexual content is forbidden.</p>
+        <h2>Account and data</h2>
+        <p>The account keeps your nickname, maps and results. If you sign in with Google, we get only your e-mail address, whether it is confirmed, and your Google account number. We use them only for signing in and never pass them to AI.</p>
+        <p><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a></p>
+      </section>
+      <section lang="pl">
+        <h1>Czym jest Custom Games Factory</h1>
+        <h2>Gry</h2>
+        <p>Custom Games Factory to darmowa platforma z grami dla wielu graczy: strategie, MOBA, obrona wież i planszówki. Grasz z komputerem albo z ludźmi w programie CGFClient na Windows i Androidzie.</p>
+        <h2>Własne mapy</h2>
+        <p>W Studiu tworzysz mapy, planszówki i modele 3D do gier. Pomaga w tym sztuczna inteligencja, która pracuje na opisie tekstowym. Nie przerabia zdjęć i nie służy do tworzenia wizerunków prawdziwych osób. Treści seksualne są zabronione.</p>
+        <h2>Konto i dane</h2>
+        <p>Konto zapisuje Twój nick, mapy i wyniki. Jeśli wchodzisz przez Google, dostajemy tylko adres e-mail, informację, że jest potwierdzony, i numer konta Google. Używamy ich wyłącznie do logowania i nie przekazujemy ich sztucznej inteligencji.</p>
+        <p><a href="/privacy">Polityka prywatności</a> · <a href="/terms">Regulamin</a></p>
+      </section>
+    </div>
+  </noscript>
   <script type="importmap">
     {
       "imports": {
@@ -21,6 +47,8 @@
     }
   </script>
   <script src="/errors.js"></script>
+  <script src="/language-en.js"></script>
+  <script src="/language.js"></script>
   <script src="/config.js"></script>
   <script src="/client.js"></script>
   <script src="/map-preview.js"></script>
@@ -30,6 +58,7 @@
   <script src="/models-ui.js"></script>
   <script src="/vendor/qrcode/qrcode.js"></script>
   <script src="/legal.js"></script>
+  <script src="/login.js"></script>
   <script src="/studio.js"></script>
   <script src="/admin.js"></script>
   <script src="/resources.js"></script>

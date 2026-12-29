@@ -15,7 +15,7 @@ const client = new SecretsManagerClient({});
 const zloty = (amount) => (amount / 100).toFixed(2).replace(".", ",") + " zł";
 
 function termsText() {
-  const { title, parts } = PAGES["/regulamin"];
+  const { title, parts } = PAGES["/terms"];
   const line = (part) => (Array.isArray(part) ? part.map((item) => "- " + item).join("\n") : part);
   return [title + ". " + VERSION, ...parts.map(([name, ...texts]) => [name, ...texts.map(line)].join("\n\n"))].join("\n\n");
 }

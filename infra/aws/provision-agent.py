@@ -35,7 +35,7 @@ ROUTES = [
     "GET /api/agent/key", "POST /api/agent/key", "POST /api/agent/key/delete",
     "GET /api/my-maps", "POST /api/my-maps", "GET /api/my-maps/{id}",
     "GET /api/my-maps/{id}/preview", "POST /api/my-maps/{id}/messages", "POST /api/my-maps/{id}/delete",
-    "POST /api/my-maps/{id}/test", "POST /api/my-maps/{id}/publish", "POST /api/my-maps/{id}/unpublish",
+    "POST /api/my-maps/{id}/test", "POST /api/my-maps/{id}/played", "POST /api/my-maps/{id}/publish", "POST /api/my-maps/{id}/unpublish",
 ]
 
 
@@ -105,6 +105,10 @@ def ensure_agent_role(key_arn):
         allow(["kms:Decrypt"], key_arn),
         allow(["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:SendMessage"], QUEUE_ARN),
         *drafts(["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]),
+        # The player's own models for buildings and towers, only to read. The record of the map says which ones.
+        allow(["s3:GetObject"], [f"arn:aws:s3:::{UPLOADS}/models/*", f"arn:aws:s3:::{UPLOADS}/resources/*"]),
+        # Without this S3 answers "access denied" about a file that is gone.
+        allow(["s3:ListBucket"], f"arn:aws:s3:::{UPLOADS}", {"StringLike": {"s3:prefix": ["models/*", "resources/*"]}}),
     ])
     return f"arn:aws:iam::{ACCOUNT}:role/{NAME}"
 
@@ -127,14 +131,22 @@ def build(work):
     shutil.copy(ROOT / "apps/api/package.json", work)
     shutil.copy(ROOT / "apps/api/package-lock.json", work)
     subprocess.run(["npm.cmd" if os.name == "nt" else "npm", "ci", "--omit=dev", "--silent"], cwd=work, check=True)
-    files = {"index.js": ROOT / "apps/agent/index.js", "worker.js": ROOT / "apps/agent/worker.js", "api/my-maps.js": ROOT / "apps/api/my-maps.js"}
+    # sharp has its own build for every system, and the function runs on Linux.
+    looks = work / "model"
+    looks.mkdir()
+    for name in ("package.json", "package-lock.json", "index.js"):
+        shutil.copy(ROOT / "apps/agent/model" / name, looks)
+    subprocess.run(["npm.cmd" if os.name == "nt" else "npm", "ci", "--omit=dev", "--silent", "--os=linux", "--cpu=x64", "--libc=glibc"], cwd=looks, check=True)
+    files = {"index.js": ROOT / "apps/agent/index.js", "worker.js": ROOT / "apps/agent/worker.js", "api/my-maps.js": ROOT / "apps/api/my-maps.js",
+             "api/models.js": ROOT / "apps/api/models.js", "api/credits.js": ROOT / "apps/api/credits.js"}
     packs = client / "Assets/StreamingAssets/Packs"
     # The engine of map scripts lies next to the program.
     files["libcgf_luau.so"] = client / "Assets/Plugins/CgfLuau/Linux/libcgf_luau.so"
     for folder, target in ((packs / "tower-defense", "packs/tower-defense"), (packs / "siege", "packs/siege"),
-                           *((packs / name, f"packs/{name}") for name in ("rts", "castle-fight", *(f"{mode}-{size}" for mode in ("rts", "tower-defense", "two-camps") for size in ("2v2", "4v4")))), (work / "node_modules", "node_modules")):
+                           *((packs / name, f"packs/{name}") for name in ("rts", "castle-fight", *(f"{mode}-{size}" for mode in ("rts", "tower-defense", "two-camps") for size in ("2v2", "4v4")))), (work / "node_modules", "node_modules"), (looks, "model")):
         for path in folder.rglob("*"):
-            if path.is_file() and path.suffix != ".meta":
+            # npm also brings the build of sharp for another kind of Linux.
+            if path.is_file() and path.suffix != ".meta" and "linuxmusl" not in path.as_posix():
                 files[f"{target}/{path.relative_to(folder).as_posix()}"] = path
     # Of the MOBA only the models that the siege does not have.
     files["packs/moba/catalog.json"] = packs / "moba/catalog.json"
@@ -146,7 +158,7 @@ def build(work):
         for name, path in files.items():
             data = path.read_bytes()
             if name == "worker.js":
-                data = data.replace(b'"../api/my-maps"', b'"./api/my-maps"')
+                data = data.replace(b'"../api/', b'"./api/')
             archive.writestr(name, data)
         program = zipfile.ZipInfo("cgf-sim", (2026, 1, 1, 0, 0, 0))
         program.create_system = 3

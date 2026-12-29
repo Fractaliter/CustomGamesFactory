@@ -26,6 +26,7 @@ async function send(command) {
     return {};
   }
   const old = rows.get(keyOf(input.Item));
+  if (old?.said >= input.ExpressionAttributeValues?.[":before"]) throw Object.assign(new Error("fast"), { name: "ConditionalCheckFailedException" });
   const wanted = input.ExpressionAttributeValues?.[":version"];
   if (wanted !== undefined && old?.version !== wanted) {
     throw Object.assign(new Error("conflict"), { name: "ConditionalCheckFailedException" });
@@ -58,6 +59,8 @@ async function call(sub, method, rawPath, body) {
 
 // A room of two players whose countdown has just ended, so the next read has to save the start.
 function counting(id) {
+  // The tests run faster than people write.
+  for (const key of [...rows.keys()]) if (key.endsWith("|SAID")) rows.delete(key);
   const player = (sub) => ({ sub, name: sub, ready: true, race: "Losowa", team: 1 });
   const row = {
     pk: "LOBBY#" + id, sk: "META", id, name: id, mapId: "rts", hostSub: "a", hostName: "a", slots: 2,
@@ -162,9 +165,42 @@ test("the host says which free places stay empty, and people may still take them
   assert.deepEqual((await set("a", 2, true)).lobby.nobody, [2, 3]);
   await set("a", 2, true);
   assert.deepEqual((await set("a", 2, false)).lobby.nobody, [3]);
+  const all = (sub, nobody) => call(sub, "POST", room.path + "/place", { all: true, nobody });
+  assert.equal((await all("b", true)).error, "Miejsca ustawia tylko gospodarz.");
+  assert.deepEqual((await all("a", true)).lobby.nobody, [0, 1, 2, 3]);
+  assert.deepEqual((await all("a", false)).lobby.nobody, []);
+  await set("a", 3, true);
   assert.equal((await call("c", "POST", room.path + "/join")).status, 200);
   assert.equal((await call("d", "POST", room.path + "/join")).status, 200);
   room.row().status = "counting";
   room.row().countdownEndsAt = Date.now() + 60000;
   assert.equal((await set("a", 3, false)).status, 400);
+});
+
+test("a second line of chat at once is refused, and a line of the game is not", async () => {
+  const room = counting("fast");
+  room.row().status = "open";
+  assert.equal((await call("b", "POST", room.path + "/chat", { text: "raz" })).status, 200);
+  assert.equal((await call("b", "POST", room.path + "/chat", { text: "dwa" })).status, 400);
+  assert.equal((await call("b", "POST", room.path + "/chat", { text: "~m~go" })).status, 200);
+});
+
+test("a mistake of ours does not tell the caller what is inside", async () => {
+  const get = rows.get.bind(rows);
+  rows.get = () => { throw new TypeError("table customgamesfactory-secret"); };
+  try {
+    const answer = await call("a", "GET", "/api/lobbies/none");
+    assert.equal(answer.status, 500);
+    assert.equal(answer.error, "Błąd serwera. Spróbuj za chwilę.");
+  } finally {
+    rows.get = get;
+  }
+});
+
+test("a room can be closed right after a line of chat", async () => {
+  const room = counting("closing");
+  room.row().status = "open";
+  assert.equal((await call("a", "POST", room.path + "/chat", { text: "koniec" })).status, 200);
+  assert.equal((await call("a", "POST", room.path + "/leave")).status, 200);
+  assert.equal(room.row(), undefined);
 });

@@ -35,7 +35,7 @@ describe("board games on the site", () => {
   it("links every card to the page of its game", () => {
     const boards = load(false);
     const links = all(boards.section("x")).filter((item) => item.tag === "a").map((item) => item.href);
-    assert.deepEqual([...links], ["/boards/poker", "/boards/rumi", "/boards/slowolejka"]);
+    assert.deepEqual([...links], ["/boards/rumi", "/boards/slowolejka", "/boards/warcaby", "/boards/wyscig", "/boards/ostatnia"]);
   });
 
   it("draws rules on the page of a game and the list for an unknown one", () => {
@@ -51,7 +51,7 @@ describe("board games on the site", () => {
       });
       ["", "nie-ma"].forEach((id) => {
         boards.render(root, id);
-        assert.equal(all(root).filter((item) => item.tag === "a").length, 3);
+        assert.equal(all(root).filter((item) => item.tag === "a").length, 5);
       });
     });
   });

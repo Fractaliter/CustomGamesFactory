@@ -15,6 +15,7 @@
     { id: "moba-demon-nexus", name: "Nexus Demonów", note: "Budowla MOBA", file: "moba/demon-nexus.glb" },
     { id: "siege-seraphine", name: "Seraphine z Oblężenia", note: "Bohaterka Oblężenia", file: "siege/seraphine.glb" },
     { id: "siege-ignar", name: "Ignar", note: "Bohater Oblężenia", file: "siege/ignar.glb" },
+    { id: "siege-vesper", name: "Vesper", note: "Bohater MOBA i Oblężenia", file: "siege/vesper.glb" },
     { id: "siege-herszt", name: "Herszt", note: "Boss Oblężenia", file: "siege/herszt.glb" },
     { id: "siege-pancerny", name: "Pancerny", note: "Atakujący w Oblężeniu", file: "siege/pancerny.glb" },
     { id: "siege-biegacz", name: "Biegacz", note: "Atakujący w Oblężeniu", file: "siege/biegacz.glb" },
@@ -38,7 +39,11 @@
     { id: "farm", name: "Farma", note: "Budynek", file: "farm.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "barracks", name: "Koszary", note: "Budynek", file: "barracks.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "archery-range", name: "Strzelnica", note: "Budynek", file: "archery-range.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "gold-mine", name: "Kopalnia", note: "Budynek", file: "gold-mine.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "gold-mine", name: "Kopalnia", note: "Budynek", file: "gold-mine.png", previewClip: "idle", clips: BUILDING_CLIPS, wide: true },
+    { id: "dwor-krag", name: "Wieża Magów", note: "Budynek", file: "dwor-krag.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "dwor-sanktuarium", name: "Kaplica", note: "Budynek", file: "dwor-sanktuarium.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "dwor-gniazdo", name: "Gniazdo gryfów", note: "Budynek", file: "dwor-gniazdo.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
+    { id: "dwor-warsztat", name: "Warsztat oblężniczy", note: "Budynek", file: "dwor-warsztat.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "krag-magow", name: "Krąg Magów", note: "Budynek", file: "krag-magow.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "sanktuarium", name: "Sanktuarium", note: "Budynek", file: "sanktuarium.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "gniazdo", name: "Gniazdo", note: "Budynek", file: "gniazdo.png", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
@@ -81,20 +86,20 @@
     { id: "demon-koszary", name: "Koszary Demonów", note: "Budynek", file: "demon-koszary.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-strzelnica", name: "Strzelnica Aniołów", note: "Budynek", file: "aniol-strzelnica.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-strzelnica", name: "Strzelnica Demonów", note: "Budynek", file: "demon-strzelnica.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "aniol-miotacz", name: "Miotacz Aniołów", note: "Jednostka", file: "aniol-miotacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
-    { id: "aniol-swietlisty", name: "Świetlisty Aniołów", note: "Jednostka", file: "aniol-swietlisty.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
-    { id: "aniol-skrzydlak", name: "Skrzydlak Aniołów", note: "Jednostka", file: "aniol-skrzydlak.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
-    { id: "aniol-zaklinacz", name: "Zaklinacz Aniołów", note: "Jednostka", file: "aniol-zaklinacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "aniol-miotacz", name: "Miotacz Aniołów", note: "Jednostka", file: "aniol-miotacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
+    { id: "aniol-swietlisty", name: "Świetlisty Aniołów", note: "Jednostka", file: "aniol-swietlisty.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
+    { id: "aniol-skrzydlak", name: "Skrzydlak Aniołów", note: "Jednostka", file: "aniol-skrzydlak.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
+    { id: "aniol-zaklinacz", name: "Zaklinacz Aniołów", note: "Jednostka", file: "aniol-zaklinacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
     { id: "aniol-farm", name: "Farma Aniołów", note: "Budynek", file: "aniol-farm.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-krag-magow", name: "Krąg Magów Aniołów", note: "Budynek", file: "aniol-krag-magow.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-sanktuarium", name: "Sanktuarium Aniołów", note: "Budynek", file: "aniol-sanktuarium.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-gniazdo", name: "Gniazdo Aniołów", note: "Budynek", file: "aniol-gniazdo.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-warsztat", name: "Warsztat Aniołów", note: "Budynek", file: "aniol-warsztat.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "aniol-baszta", name: "Wieża Aniołów", note: "Wieża", file: "aniol-baszta.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
-    { id: "demon-miotacz", name: "Miotacz Demonów", note: "Jednostka", file: "demon-miotacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
-    { id: "demon-swietlisty", name: "Świetlisty Demonów", note: "Jednostka", file: "demon-swietlisty.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
-    { id: "demon-skrzydlak", name: "Skrzydlak Demonów", note: "Jednostka", file: "demon-skrzydlak.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
-    { id: "demon-zaklinacz", name: "Zaklinacz Demonów", note: "Jednostka", file: "demon-zaklinacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS },
+    { id: "demon-miotacz", name: "Miotacz Demonów", note: "Jednostka", file: "demon-miotacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
+    { id: "demon-swietlisty", name: "Świetlisty Demonów", note: "Jednostka", file: "demon-swietlisty.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
+    { id: "demon-skrzydlak", name: "Skrzydlak Demonów", note: "Jednostka", file: "demon-skrzydlak.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
+    { id: "demon-zaklinacz", name: "Zaklinacz Demonów", note: "Jednostka", file: "demon-zaklinacz.png", folder: "rts", map: "RTS", previewClip: "walk", clips: UNIT_CLIPS, square: true },
     { id: "demon-farm", name: "Farma Demonów", note: "Budynek", file: "demon-farm.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-krag-magow", name: "Krąg Magów Demonów", note: "Budynek", file: "demon-krag-magow.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
     { id: "demon-sanktuarium", name: "Sanktuarium Demonów", note: "Budynek", file: "demon-sanktuarium.png", folder: "rts", map: "RTS", previewClip: "idle", clips: BUILDING_CLIPS, square: true },
@@ -486,7 +491,9 @@
       if (filters.type !== "all" && item.type !== filters.type) return false;
       if (filters.kind && filters.kind !== "all" && item.kind !== filters.kind) return false;
       if (!needle) return true;
-      return fold(item.search + " " + item.name + " " + item.note).includes(needle);
+      const names = item.name + " " + item.note;
+      const english = window.CGFLanguage ? window.CGFLanguage.translate(item.name) + " " + window.CGFLanguage.translate(item.note) : "";
+      return fold(item.search + " " + names + " " + english).includes(needle);
     });
   }
 

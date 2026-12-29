@@ -9,7 +9,7 @@ const {
 const { handleAdmin } = require("./admin");
 const { displayName, handleAccount } = require("./account");
 const { isInactiveMapId, isPlayerMapId, isTestMapId, mapIsOffered, mapIsPlayable, lobbyMapIsOffered } = require("./maps");
-const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom, setPlace, tableSeats } = require("./lobby-rules");
+const { allowedSlots, raceAllowed, normalizeLobbyName, openLobbyNameTaken, nextTeam, teamHasRoom, setPlace, setAllPlaces, tableSeats } = require("./lobby-rules");
 const { appendChat, applyCountdownTicks, chatLine } = require("./chat");
 const { appendWire, isWireLine, publicWire } = require("./wire");
 const { handleResources } = require("./resources");
@@ -18,7 +18,8 @@ const { handleWebhook, readWallet, startCheckout } = require("./payments");
 const { handleMyModels, handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
 const { handleReport, report } = require("./errors");
-const { boardOf, findBoard, pickTableServer } = require("./boards");
+const { clean, isClean, notTooFast, sendReport } = require("./safety");
+const { boardOf, findBoard, isBoardRoom, pickTableServer } = require("./boards");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
 const MAX_KICKED = 100;
@@ -30,8 +31,8 @@ const COUNTDOWN_MS = 5000;
 const SAVE_ATTEMPTS = 4;
 const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
 const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/download/client.json";
-const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "1.2.0";
-const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-1.2.0.exe";
+const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "1.4.0";
+const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-1.4.0.exe";
 const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
@@ -49,7 +50,7 @@ exports.handler = async (event) => {
     const claims = event.requestContext?.authorizer?.jwt?.claims || null;
     const body = parseBody(event);
 
-    if (method === "GET" && path === "/api/maps") return reply(200, { maps: event.queryStringParameters?.source === "players" ? await listPlayerMaps() : await listMaps() });
+    if (method === "GET" && path === "/api/maps") return reply(200, { maps: event.queryStringParameters?.source === "players" ? await listPlayerMaps(event.queryStringParameters.boards === "1") : await listMaps() });
     const mapMatch = path.match(/^\/api\/maps\/([^/]+)$/);
     if (method === "GET" && mapMatch) return reply(200, { map: await readMap(decodeURIComponent(mapMatch[1])) });
     if (method === "GET" && path === "/api/lobbies") return reply(200, { lobbies: await listLobbies() });
@@ -90,6 +91,7 @@ exports.handler = async (event) => {
     const user = await identity(claims);
 
     if (method === "POST" && path === "/api/maps") fail(400, "Gracz jeszcze nie wgrywa map. Na półce są dwie oficjalne.");
+    if (method === "POST" && path === "/api/reports") return reply(200, await sendReport(ddb, TABLE, claims, user.name, body));
     if (method === "POST" && path === "/api/channel") return reply(200, await sayChannel(user, body));
     if (method === "POST" && path === "/api/lobbies") {
       await requireCurrentGameClient(event, claims);
@@ -143,7 +145,8 @@ exports.handler = async (event) => {
     if (!error.status) await report(ddb, TABLE, "api", { type: error.name, message: error.message, stack: error.stack, place: routeOf(event) });
     // CloudFront answers 403 and 404 with the home page and 200, also for /api. The caller would take it for a success.
     const status = error.status === 403 || error.status === 404 ? 400 : error.status || 500;
-    return reply(status, { error: error.message || "Błąd serwera.", ...(error.extra || {}) });
+    // The words of our own mistake may name a table or a file, so they go only to the reports.
+    return reply(status, { error: (error.status && error.message) || "Błąd serwera. Spróbuj za chwilę.", ...(error.extra || {}) });
   }
 };
 
@@ -268,7 +271,8 @@ async function listMaps() {
     .sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
-async function listPlayerMaps() {
+// Clients before 1.4 cannot open board games of players, so only those who ask for them get them.
+async function listPlayerMaps(boards) {
   const result = await ddb.send(new QueryCommand({
     TableName: TABLE,
     IndexName: "gsi1",
@@ -277,7 +281,7 @@ async function listPlayerMaps() {
     ScanIndexForward: false,
     Limit: 100,
   }));
-  return (result.Items || []).filter((item) => mapIsPlayable(item)).map(publicMap);
+  return (result.Items || []).filter((item) => mapIsPlayable(item) && (boards || item.view !== "board")).map(publicMap);
 }
 
 async function readMap(id) {
@@ -320,8 +324,10 @@ async function channelChat() {
 async function sayChannel(user, body, quiet) {
   const text = String(body.text || "").trim().slice(0, 120);
   if (!text) fail(400, "Pusta wiadomość.");
+  // Quiet: the line that a room has been opened or closed, not something a person wrote.
+  if (!quiet) await notTooFast(ddb, TABLE, user.sub);
   const item = (await getItem("CHANNEL", "META")) || { pk: "CHANNEL", sk: "META", chat: [] };
-  item.chat = appendChat(item.chat, user.name, text);
+  item.chat = appendChat(item.chat, user.name, clean(text));
   await ddb.send(new PutCommand({ TableName: TABLE, Item: item }));
   if (quiet) return { chat: item.chat };
   return { chat: item.chat };
@@ -332,11 +338,15 @@ async function createLobby(user, body) {
   const mapId = String(body.mapId || "");
   const slots = Number(body.slots);
   if (!name) fail(400, "Podaj nazwę gry.");
-  if (!boardOf(mapId) && !allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
+  if (!isClean(name)) fail(400, "Ta nazwa zawiera niedozwolone słowo.");
+  if (!isPlayerMapId(mapId) && !boardOf(mapId) && !allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
   const map = await requireOfferedMap(mapId, user);
-  if (boardOf(mapId)) {
-    if (!Number.isInteger(slots) || slots < Math.max(2, map.minPlayers) || slots > map.maxPlayers) fail(400, "Przy tym stole siada od " + Math.max(2, map.minPlayers) + " do " + map.maxPlayers + " graczy.");
-    if (!(await pickTableServer(ddb, TABLE))) fail(400, TABLES_CLOSED);
+  const table = map.view === "board";
+  const least = Math.max(2, map.minPlayers || 0);
+  if (table) {
+    if (Number(map.players) < 2) fail(400, "To gra dla jednej osoby. Zagraj w nią bez pokoju.");
+    if (!Number.isInteger(slots) || slots < least || slots > map.players) fail(400, "Przy tym stole siada od " + least + " do " + map.players + " graczy.");
+    if (!(await pickTableServer(ddb, TABLE, mapId))) fail(400, TABLES_CLOSED);
   } else if (slots !== Number(map.players)) fail(400, "Ta mapa ma " + map.players + " miejsca.");
 
   const open = await listLobbies();
@@ -364,7 +374,7 @@ async function createLobby(user, body) {
     hostSub: user.sub,
     hostName: user.name,
     slots,
-    minPlayers: boardOf(mapId) ? Math.max(2, map.minPlayers) : 1,
+    minPlayers: table ? least : 1,
     nobody: [],
     players: [seat(user, [])],
     chat: [chatLine("Gra", user.name + " utworzył grę. Ustaw gotowość.")],
@@ -446,7 +456,7 @@ async function setReady(id, user, body, net) {
 async function setRace(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
-    if (boardOf(lobby.mapId)) fail(400, "W planszówkach nie ma ras.");
+    if (isBoardRoom(lobby)) fail(400, "W planszówkach nie ma ras.");
     const race = String(body.race || "");
     if (!raceAllowed(lobby.mapId, race)) fail(400, "Nieznana rasa.");
     const player = seated(lobby, user);
@@ -460,7 +470,7 @@ async function setRace(id, user, body) {
 async function setTeam(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
-    if (boardOf(lobby.mapId)) fail(400, "W planszówkach nie ma drużyn.");
+    if (isBoardRoom(lobby)) fail(400, "W planszówkach nie ma drużyn.");
     const team = Number(body.team);
     const player = seated(lobby, user);
     if (player.team === team) return lobby;
@@ -497,8 +507,8 @@ async function choosePlace(id, user, body) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.hostSub !== user.sub) fail(403, "Miejsca ustawia tylko gospodarz.");
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
-    if (!Number.isInteger(place) || place < 0 || place >= lobby.slots) fail(400, "Nie ma takiego miejsca.");
-    lobby.nobody = setPlace(lobby.nobody, place, empty);
+    if (body.all !== true && (!Number.isInteger(place) || place < 0 || place >= lobby.slots)) fail(400, "Nie ma takiego miejsca.");
+    lobby.nobody = body.all === true ? setAllPlaces(lobby.slots, empty) : setPlace(lobby.nobody, place, empty);
     lobby.expiresAt = freshExpiry();
     return lobby;
   }), user);
@@ -512,10 +522,13 @@ function refuseKicked(lobby, user) {
 async function sayRoom(id, user, body) {
   const text = String(body.text || "").trim().slice(0, 120);
   if (!text) fail(400, "Pusta wiadomość.");
+  // The game itself talks this way too, and it must not wait.
+  if (!isWireLine(text)) await notTooFast(ddb, TABLE, user.sub);
   return publicLobby(await mutate(id, async (lobby) => {
     seated(lobby, user);
-    if (isWireLine(text)) appendWire(lobby, user.name, text);
-    pushChat(lobby, user.name, text);
+    const wire = isWireLine(text);
+    if (wire) appendWire(lobby, user.name, text);
+    pushChat(lobby, user.name, wire ? text : clean(text));
     lobby.expiresAt = freshExpiry();
     return lobby;
   }), user);
@@ -531,8 +544,8 @@ async function startLobby(id, user) {
       lobby.expiresAt = freshExpiry();
       return lobby;
     }
-    if (boardOf(lobby.mapId)) {
-      lobby.server = await pickTableServer(ddb, TABLE);
+    if (isBoardRoom(lobby)) {
+      lobby.server = await pickTableServer(ddb, TABLE, lobby.mapId);
       if (!lobby.server) fail(400, TABLES_CLOSED);
     }
     if (isTestMapId(lobby.mapId)) await markPlayed(ddb, TABLE, user.sub, lobby.mapId, lobby.mapHash);
@@ -568,7 +581,7 @@ function settleCountdown(lobby) {
   if (isInactiveMapId(lobby.mapId) && !isPlayerMapId(lobby.mapId) && !boardOf(lobby.mapId)) return ticksChanged;
   lobby.status = "started";
   // Somebody may leave the room later, and the places at the table must not move then: a place shows its cards.
-  if (boardOf(lobby.mapId)) {
+  if (isBoardRoom(lobby)) {
     lobby.seats = lobby.players.map(({ sub, name }) => ({ sub, name }));
     lobby.tableSeats = tableSeats(lobby);
   }
@@ -649,6 +662,7 @@ function publicMap(item) {
     official: Boolean(item.official),
     view: item.view || "",
     kind: item.kind || "",
+    ...(item.view === "board" ? { minPlayers: item.minPlayers } : {}),
     players: Number(item.players) || 0,
     hash: item.hash || "",
     bytes: item.bytes || 0,
@@ -666,6 +680,7 @@ function publicLobbySummary(item) {
     mapId: item.mapId,
     mapName: item.mapName,
     mapHash: item.mapHash || "",
+    mapView: item.mapView || "",
     hostName: item.hostName,
     hostSub: item.hostSub,
     slots: item.slots,

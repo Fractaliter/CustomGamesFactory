@@ -25,6 +25,9 @@ const deps = {
   queue: (job, seconds) => sqs.send(new SendMessageCommand({
     QueueUrl: process.env.MODELS_QUEUE_URL, MessageBody: JSON.stringify(job), DelaySeconds: seconds,
   })),
+  dress: async (job) => {
+    if (process.env.AGENT_QUEUE_URL) await sqs.send(new SendMessageCommand({ QueueUrl: process.env.AGENT_QUEUE_URL, MessageBody: JSON.stringify(job) }));
+  },
   log: (text) => console.log(text),
 };
 

@@ -26,7 +26,7 @@
         "Mapę możesz cofnąć z publikacji albo usunąć w Studiu."],
       ["7. Agent i sztuczna inteligencja", "Mapy i modele w Studiu tworzy sztuczna inteligencja na podstawie Twojego opisu. Wynik może zawierać błędy albo przypominać istniejące prace, więc sprawdź go przed publikacją.",
         "Agent map działa na Twoim własnym kluczu API Claude. Koszty użycia klucza rozlicza z Tobą firma Anthropic na swoich zasadach. Agent pokazuje szacowany koszt, ale ostateczna jest kwota u dostawcy. Klucz możesz usunąć w każdej chwili."],
-      ["8. Zgłaszanie treści i nasze decyzje", "Jeśli widzisz treść niezgodną z prawem albo z regulaminem, napisz na " + MAIL + ". Podaj, gdzie ona jest (adres strony, nazwa mapy albo nick), dlaczego ją zgłaszasz oraz swoje imię i e-mail. Przy treściach dotyczących krzywdzenia dzieci nie musisz podawać swoich danych.",
+      ["8. Zgłaszanie treści i nasze decyzje", "Jeśli widzisz treść niezgodną z prawem albo z regulaminem, napisz na " + MAIL + " albo użyj przycisku „Zgłoś” w grze. W e-mailu podaj, gdzie ona jest (adres strony, nazwa mapy albo nick), dlaczego ją zgłaszasz oraz swoje imię i e-mail. Przy treściach dotyczących krzywdzenia dzieci nie musisz podawać swoich danych.",
         "Potwierdzimy zgłoszenie i bez zbędnej zwłoki damy znać, co postanowiliśmy. Zgłoszenia i decyzje rozpatruje człowiek.",
         "Gdy treść albo zachowanie łamie prawo lub regulamin, możemy ukryć albo usunąć treść, wyprosić gracza z pokoju, a przy poważnych lub powtarzających się naruszeniach zablokować konto. Podamy Ci powód i podstawę decyzji. Możesz odwołać się e-mailem w ciągu 6 miesięcy, a niezależnie od tego iść do sądu albo złożyć skargę do Prezesa Urzędu Komunikacji Elektronicznej.",
         "Organy państw i Komisja Europejska kontaktują się z nami pod tym samym adresem, po polsku albo po angielsku."],
@@ -55,8 +55,10 @@
       ["1. Administrator", "Administratorem Twoich danych jest " + OWNER + ". W sprawach danych pisz na " + MAIL + "."],
       ["2. Jakie dane mamy", [
         "Konto: adres e-mail, nick, numer konta i daty. Hasło trzyma usługa logowania Amazon Cognito, w postaci, której nie da się odczytać. My go nie widzimy.",
+        "Wejście przez Google, jeśli je wybierzesz: Google podaje nam adres e-mail, informację, czy jest potwierdzony, i stały numer Twojego konta Google. Niczego więcej z Google nie zapisujemy.",
         "Gra: pokoje, w których jesteś, Twój wybór w pokoju i przebieg meczu potrzebny do jego rozegrania.",
-        "Czat: treść wiadomości i nick.",
+        "Czat: treść wiadomości i nick. Wulgarne słowa zasłaniamy automatycznie.",
+        "Zgłoszenia z gry: czego dotyczą, powód, treść i nick osoby, która zgłasza. Trzymamy je najwyżej 12 miesięcy.",
         "Studio: opisy i rozmowy z agentem, mapy, modele i ich historia.",
         "Klucz API Claude, jeśli go podasz: zapisany w postaci zaszyfrowanej. Używa go tylko agent, gdy pracuje na Twoje polecenie.",
         "Kredyty i wpłaty: saldo, historia, kwota, data i stan płatności. Danych karty nie widzimy, podajesz je firmie Stripe. Adres e-mail, który wpiszesz przy płatności, bierzemy od Stripe tylko po to, żeby wysłać potwierdzenie zakupu. Nie zapisujemy go.",
@@ -71,6 +73,7 @@
       ["4. Co widzą inni", "Inni gracze widzą Twój nick, wiadomości na czacie, pokoje, do których wchodzisz, i mapy, które publikujesz, razem z nickiem autora. Adresu e-mail nie pokazujemy."],
       ["5. Komu przekazujemy dane", [
         "Amazon Web Services: serwery, logowanie, baza i pliki. Dane trzymamy w regionie Frankfurt w Niemczech.",
+        "Google: gdy wchodzisz przez Google, dowiaduje się, że logujesz się w Serwisie. Za te dane odpowiada jako osobny administrator.",
         "Anthropic: opis mapy i rozmowa z agentem, gdy używasz agenta na swoim kluczu.",
         "Tripo: opis modelu 3D, gdy zlecasz jego wykonanie. Nie przekazujemy e-maila ani nicku.",
         "Stripe: płatności. Od nas dostaje numer zamówienia i kwotę, a resztę podajesz na jego stronie. Stripe odpowiada też za część danych jako osobny administrator.",
@@ -90,7 +93,7 @@
       ["8. Twoje prawa", "Możesz poprosić o dostęp do danych i ich kopię, poprawienie, usunięcie, ograniczenie przetwarzania i przeniesienie, a także sprzeciwić się przetwarzaniu opartemu na uzasadnionym interesie. Nick zmienisz, a konto usuniesz w Studiu. W pozostałych sprawach napisz na " + MAIL + ". Odpowiemy w ciągu miesiąca.",
         "Masz też prawo do skargi do Prezesa Urzędu Ochrony Danych Osobowych (uodo.gov.pl)."],
       ["9. Pliki cookie i pamięć urządzenia", "Nie używamy ciasteczek reklamowych ani analitycznych, dlatego nie pytamy o zgodę. Zapisujemy tylko to, co jest niezbędne:", [
-        "strona trzyma dane logowania w pamięci karty, do jej zamknięcia,",
+        "strona trzyma dane logowania w pamięci karty, do jej zamknięcia, a wybrany język w pamięci przeglądarki,",
         "strona logowania Amazon Cognito używa własnych ciasteczek, żeby Cię zalogować,",
         "strona płatności Stripe używa ciasteczek na swoich zasadach,",
         "CGFClient zapisuje na urządzeniu sesję logowania, ustawienia i pobrane mapy.",
@@ -101,7 +104,22 @@
     ],
   };
 
-  const PAGES = { "/regulamin": TERMS, "/prywatnosc": PRIVACY };
+  // Google Play and the App Store show this address next to the game, so it has to work without signing in and speak English too.
+  const DELETE = {
+    title: "Usuwanie konta",
+    lead: "Jak usunąć konto Custom Games Factory (gra CGFClient) i jego dane. / How to delete a Custom Games Factory account and its data.",
+    parts: [
+      ["W grze", "Opcje → Konto → Usuń konto. Konto znika od razu."],
+      ["Na stronie", "Zaloguj się na customgamesfactory.com, wejdź w Studio → Konto i kliknij „Usuń konto”."],
+      ["E-mailem", "Nie możesz się zalogować? Napisz na " + MAIL + " z adresu, na który założono konto. Usuniemy je w ciągu 30 dni."],
+      ["Co usuwamy", ["adres e-mail i dane logowania,", "nick,", "mapy, modele i niewykorzystane kredyty."],
+        "Zostają dane o płatnościach, których wymagają przepisy podatkowe, oraz zgłoszenia naruszeń, przechowywane najwyżej 12 miesięcy."],
+      ["In English", "In the game: Options → Account → Delete account. On the site: sign in, open Studio → Account and choose “Delete account”. If you cannot sign in, write to " + MAIL + " from the address of the account and we will delete it within 30 days.",
+        "We delete your e-mail address and sign-in data, nickname, maps, models and unused credits. We keep payment records required by tax law and reports of abuse for up to 12 months."],
+    ],
+  };
+
+  const PAGES = { "/terms": TERMS, "/privacy": PRIVACY, "/delete-account": DELETE };
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -130,7 +148,14 @@
   function render(root, path) {
     const page = PAGES[path];
     const article = el("article", "legal");
+    article.translate = false;
     article.append(el("h1", "", page.title), el("p", "legal-lead", page.lead));
+    if (path !== "/delete-account" && window.CGFLanguage && window.CGFLanguage.now === "en") {
+      const note = el("p", "muted", "This page is available only in Polish. Questions in English are welcome: ");
+      note.lang = "en";
+      note.append(link(MAIL, "mailto:" + MAIL));
+      article.prepend(note);
+    }
     page.parts.forEach(([title, ...parts]) => {
       article.append(el("h2", "", title));
       parts.forEach((part) => {
@@ -140,7 +165,7 @@
         article.append(list);
       });
     });
-    const other = path === "/regulamin" ? link("Polityka prywatności", "/prywatnosc") : link("Regulamin", "/regulamin");
+    const other = path === "/terms" ? link("Polityka prywatności", "/privacy") : link("Regulamin", "/terms");
     const end = el("p", "muted", VERSION + " ");
     end.append(other);
     article.append(end);
@@ -155,14 +180,14 @@
     box.type = "checkbox";
     label.append(box);
     const text = el("span");
-    text.append("Akceptuję ", link("regulamin", "/regulamin", true), " i chcę dostać kredyty od razu. Wiem, że w ciągu 14 dni mogę odstąpić od umowy i dostać zwrot za niewykorzystane kredyty.");
+    text.append("Akceptuję ", link("regulamin", "/terms", true), " i chcę dostać kredyty od razu. Wiem, że w ciągu 14 dni mogę odstąpić od umowy i dostać zwrot za niewykorzystane kredyty.");
     label.append(text);
     return { label, box };
   }
 
   function footer() {
     const node = el("footer", "site-footer");
-    node.append(el("span", "", "© 2026 Custom Games Factory"), link("Regulamin", "/regulamin"), link("Prywatność", "/prywatnosc"), link("Kontakt i zgłoszenia", "mailto:" + MAIL));
+    node.append(el("span", "", "© 2026 Custom Games Factory"), el("span", "", "provided by ZróbPostęp"), link("Regulamin", "/terms"), link("Prywatność", "/privacy"), link("Kontakt i zgłoszenia", "mailto:" + MAIL));
     document.body.append(node);
   }
 

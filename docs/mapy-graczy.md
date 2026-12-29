@@ -36,6 +36,43 @@ Administrator wybiera na `/my-maps` rodzaj „Gra z własnymi zasadami”. Droga
 
 Skrypt: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.md`.
 
+## Własne modele budynków i wież
+
+W grach składanych z części (Od zera, MOBA, Oblężenie) formularz pyta, których modeli może użyć agent: oficjalnych, własnych albo obu. Własne to gotowe modele z generatora i pliki GLB wgrane w zasobach, bez limitu liczby. Granicą jest tylko waga gotowej mapy (32 MB): gdy użyte modele się nie mieszczą, agent dostaje o tym wiadomość i bierze ich mniej. Postaci nie można dodać.
+
+- `POST /api/my-maps` przyjmuje `looks: { official, own: [id] }`. Rekord mapy trzyma listę `moj-1`, `moj-2`….
+- Worker raz robi z każdego modelu kopię dla gry (`apps/agent/model`): jedna siatka, jedna tekstura do 1024 px, najwyżej 15 000 trójkątów, stopy na zerze. Kopie leżą w `drafts/{konto}/{mapa}/own/`, więc usunięcie modelu z zasobów nie psuje mapy.
+- Model, którego nie da się użyć (szkielet, kilka tekstur, uszkodzony plik), nie przerywa pracy. Agent dostaje powód i mówi o nim graczowi.
+- Agent pokazuje w pytaniu o plan, który budynek dostanie który model. Gracz zmienia to w wierszach pod pytaniem.
+- Zmienia się tylko wygląd. Życie, zasięg i promień zostają, więc wynik meczu botów jest ten sam. Szeroki model jest niższy, żeby nie zasłaniał drogi.
+
+### Nowe modele
+
+Przy „Nowe” gracz podaje, ile modeli zrobić. Widzi koszt i to, czy starczy kredytów. Administrator płaci kredytami Tripo, gracz swoimi, a pole widzi tylko przy włączonym generatorze.
+
+1. Serwer sprawdza kredyty przed startem agenta i drugi raz przy zgodzie na plan.
+2. Agent opisuje nowe modele w pytaniu o plan (`new_models`). Zamówione zostają tylko te, które po zmianach gracza stoją w jakimś wierszu.
+3. Zgoda (`POST /my-maps/{id}/messages` z `order` i `price`) pobiera całą kwotę i zleca modele. Podwójne kliknięcie nie płaci dwa razy.
+4. Mapa powstaje od razu na modelach oficjalnych. Gdy wszystkie zlecenia się skończą, funkcja modeli wysyła zadanie `dress` do kolejki agenta, a `cgf-sim game --dress` zapisuje nową wersję bez pytania Claude.
+5. Za nieudany model gracz dostaje kredyty z powrotem, a w mapie zostaje zwykły budynek.
+
+Po zmianie trzeba wgrać obie funkcje: `provision-agent.py` i `provision-models.py --connect`.
+
+Plan dalszych etapów: `docs/plan-modele-agenta.md`.
+
+## Planszówki
+
+Rodzaj `board`, na razie tylko dla administratora. W Studiu to kafelek „Nowa planszówka” i punkt wyjścia „Planszówka” w edytorze.
+
+- Autor podaje opis, liczbę osób (1–4) i do 30 swoich obrazków 2D z zasobów. Worker zamienia je na PNG do 1024 px. Agent zna tylko ich nazwy, więc w opisie trzeba powiedzieć, co na nich jest.
+- Agent szuka zasad w sieci narzędziem Claude API `web_search`, pokazuje plan i czeka na zgodę. Wyszukanie kosztuje około 1 centa i wlicza się do rachunku. Jeśli konto autora ma wyszukiwanie wyłączone, agent pracuje bez niego.
+- Każda wersja ma od razu „Jak grać”: to zasady z `board.json`. Nie powstaje osobny tekst.
+- Test w kliencie to rozpoczęta partia z komputerem. Klient zgłasza ją przez `POST /my-maps/:id/played` z hashem wersji. Bez tego nie można opublikować.
+- Gry z ludźmi liczy osobny serwer z rekordu `SERVERS / player-tables`. Dopóki go nie ma, pokoju takiej gry nie da się uruchomić, a gra solo działa.
+- Starszy klient nie widzi tych gier: lista map podaje je tylko przy `?boards=1`.
+
+Wdrożenie, każdy krok po zgodzie właściciela: `infra/aws/provision-tables.py --connect-players`, agent (`provision-agent.py`), strona z API, na końcu klient.
+
 ## Koszt i czas
 
 Każda mapa pokazuje koszt i czas generacji: osobno dla każdej wersji i łącznie dla całej rozmowy. Liczą się też nieudane próby, bo gracz za nie płaci. Suma obejmuje również odpowiedzi samym tekstem. Czas to praca agenta (model, składanie paczki, mecze bota), bez czekania na gracza i bez czekania w kolejce. Koszt pochodzi z cennika dostawcy i liczby tokenów, więc rachunek dostawcy może się trochę różnić.

@@ -1,0 +1,43 @@
+{
+  "default-src": [
+    "'self'"
+  ],
+  "script-src": [
+    "'self'",
+    "'sha256-KpRkW5fSnsd5pTs9YRJyMDYKj23OAQdfPAEihJXuFpk='"
+  ],
+  "style-src": [
+    "'self'",
+    "'unsafe-inline'"
+  ],
+  "img-src": [
+    "'self'",
+    "data:",
+    "blob:",
+    "https://customgamesfactory-uploads-000475613569.s3.eu-central-1.amazonaws.com",
+    "https://dcebka9tigz8y.cloudfront.net"
+  ],
+  "connect-src": [
+    "'self'",
+    "data:",
+    "blob:",
+    "https://customgamesfactory-uploads-000475613569.s3.eu-central-1.amazonaws.com",
+    "https://dcebka9tigz8y.cloudfront.net",
+    "https://customgamesfactory.auth.eu-central-1.amazoncognito.com",
+    "https://cognito-idp.eu-central-1.amazonaws.com",
+    "http://127.0.0.1:17890",
+    "http://127.0.0.1:8088"
+  ],
+  "object-src": [
+    "'none'"
+  ],
+  "base-uri": [
+    "'none'"
+  ],
+  "form-action": [
+    "'self'"
+  ],
+  "frame-ancestors": [
+    "'none'"
+  ]
+}

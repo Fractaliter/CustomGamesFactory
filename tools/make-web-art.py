@@ -78,7 +78,7 @@ card(RTS, RTS, [
     (sprite(RTS, "aniol-lucznik-walk", (0, 5, 72)), 92, 114), (sprite(RTS, "aniol-budowniczy-walk", (0, 3, 72)), 172, 112), (sprite(RTS, "tree"), 252, 126),
 ], 5)
 card(CAMPS, CAMPS, [
-    (sprite(CAMPS, "barracks"), 48, 74), (sprite(CAMPS, "castle"), 128, 70), (sprite(CAMPS, "archery-range"), 214, 76),
+    (sprite(CAMPS, "aniol-koszary"), 48, 76), (sprite(CAMPS, "aniol-ratusz"), 128, 84), (sprite(CAMPS, "dwor-krag"), 214, 78),
     (sprite(CAMPS, "warrior-walk", (0, 2, 72)), 92, 112), (sprite(CAMPS, "archer-walk", (0, 4, 72)), 150, 114), (sprite(CAMPS, "zaklinacz-walk", (0, 1, 72)), 190, 118),
 ], 7, 0.25)
 
@@ -90,7 +90,7 @@ base = [
     ("aniol-budowniczy-walk", (0, 1, 72), 620, 470), ("aniol-budowniczy-walk", (2, 4, 72), 660, 520), ("aniol-budowniczy-mine", (4, 2, 72), 570, 455),
     ("aniol-straznik-walk", (0, 2, 72), 860, 590), ("aniol-straznik-walk", (0, 5, 72), 910, 620), ("aniol-lucznik-walk", (0, 3, 72), 830, 640), ("aniol-lucznik-walk", (0, 6, 72), 880, 670),
     ("demon-ratusz", None, 1500, 780), ("demon-koszary", None, 1660, 700), ("demon-strzelnica", None, 1640, 880),
-    ("demon-wojownik-walk", (0, 2, 72), 1390, 790), ("demon-wojownik-walk", (0, 5, 72), 1350, 830), ("demon-lucznik-walk", (0, 3, 72), 1420, 860),
+    ("demon-wojownik-walk", (0, 2, 96), 1390, 790), ("demon-wojownik-walk", (0, 5, 96), 1350, 830), ("demon-lucznik-walk", (0, 3, 72), 1420, 860),
 ]
 things = [(sprite(RTS, name, frame), x, y) for name, frame, x, y in base]
 tree = sprite(RTS, "tree")

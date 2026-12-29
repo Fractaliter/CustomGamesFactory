@@ -38,6 +38,31 @@ test("tickets: only a fresh one with a right signature works", () => {
   for (const bad of ["", "a", "a.b", null, "..", {}]) assert.equal(readTicket(bad, KEY, Date.now()), null);
 });
 
+test("the numbers of the server are only for the ticket of the admin panel", async () => {
+  const server = createMatchServer({ key: KEY });
+  const port = await server.listen(0, "127.0.0.1");
+  try {
+    const ask = (ticket) => fetch(`http://127.0.0.1:${port}/match`, { headers: ticket ? { authorization: "Bearer " + ticket } : {} });
+    for (const bad of [null, issueTicket(claims(0), KEY), issueTicket({ kind: "stats", exp: exp() }, "x".repeat(40)), issueTicket({ kind: "stats", exp: exp() - 120 }, KEY)]) {
+      assert.equal((await ask(bad)).status, 404);
+    }
+    const ticket = issueTicket({ kind: "stats", exp: exp() }, KEY);
+    const player = await open(port, { t: "join", ticket: issueTicket(claims(0), KEY) });
+    await until(() => player.got.length);
+    const got = await (await ask(ticket)).json();
+    assert.deepEqual([got.rooms, got.players, got.max, got.desyncs], [1, 1, 200, 0]);
+    assert.ok(got.memoryMb > 0 && got.startedAt <= Date.now());
+    assert.ok(got.machine.memoryMb >= got.machine.memoryFreeMb && got.machine.diskMb >= got.machine.diskFreeMb && got.machine.diskMb > 0);
+    // The other way round it does not open a place in a match.
+    const thief = await open(port, { t: "join", ticket });
+    const [code] = await once(thief, "close");
+    assert.equal(code, 4003);
+    player.close();
+  } finally {
+    await server.close();
+  }
+});
+
 test("the server needs a long key", () => {
   assert.throws(() => createMatchServer({ key: "short" }));
 });

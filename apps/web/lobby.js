@@ -3,10 +3,10 @@
 
   const MODES = [
     { id: "rts", name: "RTS", text: "Anioły i Demony. Zbuduj bazę, wydobywaj złoto i drewno, zburz ratusz przeciwnika." },
-    { id: "moba", name: "MOBA", text: "Anioły i Demony. Prowadź bohatera, rzucaj zaklęcia i zburz nexus przeciwnika." },
+    { id: "moba", name: "MOBA", text: "Anioły i Demony. Jeden z pięciu bohaterów, dwie drogi i dżungla. Zburz nexus przeciwnika." },
     { id: "siege", name: "Oblężenie", text: "Od 1 do 4 graczy razem. Brońcie nexusa przed 15 falami demonów z trzech dróg." },
-    { id: "tower-defense", name: "Tower Defense", text: "Stawiaj wieże i zatrzymaj 10 fal, zanim dojdą do portalu." },
-    { id: "two-camps", name: "Dwa obozy", text: "Stawiaj budynki, a wojsko samo ruszy na ratusz przeciwnika." },
+    { id: "tower-defense", name: "Tower Defense", text: "Stawiaj wieże, ulepszaj je i zatrzymaj 15 fal, zanim dojdą do portalu." },
+    { id: "two-camps", name: "Dwa obozy", text: "Stawiaj i ulepszaj budynki, a wojsko samo ruszy na ratusz przeciwnika." },
   ];
 
   window.CGFLobby = {
@@ -122,6 +122,7 @@
           row.title = formatChatTime(line.at);
           const system = line.from === "Kanał" || line.from === "Gra";
           row.append(el("span", system ? "bnet-from is-system" : "bnet-from", line.from), document.createTextNode(line.text));
+          row.setAttribute("translate", "no");
           log.append(row);
         });
         side.append(log, el("p", "muted channel-note", "Pisać na kanale możesz w CGFClient."));
@@ -189,9 +190,9 @@
   }
 
   function playerName(user) {
-    const email = user.email || "gracz";
-    const name = email.split("@")[0];
-    return name.slice(0, 16) || "gracz";
+    // The same as defaultName in apps/api/account.js: nothing of the e-mail address.
+    const mark = String(user.sub || "").replace(/[^a-z0-9]/gi, "").slice(0, 4);
+    return mark ? "Gracz-" + mark : "Gracz";
   }
 
   function el(tag, className, text) {

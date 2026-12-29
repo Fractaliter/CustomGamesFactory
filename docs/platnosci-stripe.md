@@ -50,7 +50,7 @@ Dopóki domena nie jest potwierdzona, panel nie pozwala włączyć sprzedaży dl
 Najpierw, poza kodem:
 
 - [ ] księgowa potwierdza: czynny VAT, kategorię podatkową kredytów, sprzedaż konsumentom z innych krajów UE (OSS), kasę fiskalną albo zwolnienie, faktury na żądanie i dla firm (KSeF)
-- [ ] prawnik czyta `/regulamin`, `/prywatnosc` i e-mail z potwierdzeniem. Przycisk „odstąp od umowy” z dyrektywy 2023/2673: polski projekt wycofano w czerwcu 2026, trzeba sprawdzić aktualny stan
+- [ ] prawnik czyta `/terms`, `/privacy` i e-mail z potwierdzeniem. Przycisk „odstąp od umowy” z dyrektywy 2023/2673: polski projekt wycofano w czerwcu 2026, trzeba sprawdzić aktualny stan
 - [ ] ostateczne ceny pakietów
 
 Potem w Stripe, na koncie live:

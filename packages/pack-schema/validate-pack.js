@@ -8,6 +8,19 @@
   const MAX_SPRITE_SIDE = 1024;
   const SCHEMA1_FILES = new Set(["manifest.json", "map.json", "logic.json", "preview.png"]);
   const SCHEMA2_FILES = new Set(["manifest.json", "map.json", "logic.json", "preview.png", "catalog.json", "paths.json"]);
+  // A board game made by the agent: rules in a script, pictures of the author, and no map.
+  const BOARD_FILES = ["board.json", "manifest.json", "preview.png", "script.luau"];
+  const BOARD_ENGINE = 4;
+  const BOARD_BYTES = 8 * 1024 * 1024;
+  const BOARD_SCRIPT = 256 * 1024;
+  const BOARD_PICTURES = 100;
+  const BOARD_LOOKS = 200;
+  const BOARD_TEXTS = { name: [2, 30], note: [2, 40], about: [10, 160], how: [100, 1200] };
+  const BOARD_SHAPES = ["", "disc", "pawn", "card", "tile", "hex", "house", "tower", "road"];
+  const PICTURE_RE = /^pictures\/[a-z][a-z0-9-]{0,24}\.png$/;
+  const LOOK_RE = /^[a-z0-9_ąćęłńóśźż-]{1,24}$/;
+  const CARD_RE = /^[cdhs]([2-9]|1[0-4])$/;
+  const COLOR_RE = /^[0-9a-f]{6}$/;
   const SCHEMA1_UNITS = new Set(["town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"]);
   const SCHEMA1_VERBS = ["select", "move", "attack", "hold", "gather", "train"];
   const TWO_CAMPS_VERBS = [
@@ -18,6 +31,8 @@
     "select-builder", "move-builder", "place-tower", "sell", "income",
     "wave", "march", "auto-fight", "bounty", "leak", "lives",
   ];
+  // Only for maps whose towers or production buildings have upgrades. Clients before 1.2.1 refuse it.
+  const UPGRADE_VERB = "upgrade";
   const RTS_VERBS = ["select", "move", "attack", "gather", "train", "build"];
   const RTS_RACE_NAMES = new Set(["Anioły", "Demony"]);
   const CATALOG_SHEETS = [
@@ -45,7 +60,7 @@
   const SCRIPT_FILE = "script.luau";
   // Modes seen from above keep their mode when a script brings the rules. Their table of functions has its own version.
   const MATCH_MODES = ["two-camps", "tower-defense", "rts"];
-  const MATCH_SCRIPT_API = 1;
+  const MATCH_SCRIPT_API = 2;
   const SCRIPT_BYTES = 256 * 1024;
   const SCRIPT_API = 6;
   const ITEM_NUMBERS = ["hp", "mana", "damage", "power", "armor", "speed", "lifesteal", "hpRegen", "manaRegen", "haste"];
@@ -53,7 +68,7 @@
   // The client paints the ground of these by itself, so such a map brings no pictures of it.
   const SCRIPT_THEMES = new Set(["las", "popiol", "snieg", "pustynia"]);
   const SCRIPT_HEROES = ["aurelion", "noctis", "seraphine", "ignar"];
-  // A room of these official maps offers only two heroes.
+  // These official maps had only the first two heroes, and their old packs must stay valid.
   const TWO_HERO_MAPS = new Set(["moba", "moba-2v2", "moba-4v4"]);
   // What stands at the top of the screen: the wave and the nexus, or the score of two teams.
   const SCRIPT_PANELS = new Set(["wave", "score"]);
@@ -299,7 +314,8 @@
         errors.push("catalog." + group + " musi być niepustą listą");
         return;
       }
-      if (items.length > 32) errors.push("catalog." + group + " przekracza limit typów");
+      // Ten towers with a tree of three upgrades each take 41 places.
+      if (items.length > 48) errors.push("catalog." + group + " przekracza limit typów");
       items.forEach((item) => {
         if (!item || typeof item.id !== "string" || !ID_RE.test(item.id)) {
           errors.push("catalog." + group + ": złe id");
@@ -335,6 +351,8 @@
         if ("trains" in item && (!Array.isArray(item.trains) || item.trains.some((unit) => typeof unit !== "string" || !ID_RE.test(unit)))) {
           errors.push(item.id + ": zły trains");
         }
+        if ("upgrades" in item && (!Array.isArray(item.upgrades) || !item.upgrades.length || item.upgrades.length > 3
+          || item.upgrades.some((one) => typeof one !== "string" || !ID_RE.test(one)))) errors.push(item.id + ": złe upgrades");
         if ("trainTime" in item) checkNumber(item.trainTime, 0, 120, item.id + ".trainTime", errors, false);
         if ("supply" in item) checkNumber(item.supply, 0, 100, item.id + ".supply", errors, true);
         if ("builderTexture" in item && (typeof item.builderTexture !== "string" || !TEXTURE_RE.test(item.builderTexture))) {
@@ -352,7 +370,7 @@
     if (!requireKeys(logic, required, "logic", errors)) return;
     const extra = Object.keys(logic).filter((key) => !required.includes(key) && key !== "modes");
     if (extra.length) errors.push("logic schema 2: nieznane pola " + extra.join(","));
-    const verbs = Array.isArray(logic.verbs) ? logic.verbs : [];
+    const verbs = withoutUpgrades(logic.verbs, byId, errors);
     const unknown = verbs.find((verb) => !TWO_CAMPS_VERBS.includes(verb));
     if (unknown) errors.push("nieznany czasownik " + unknown);
     if (verbs.length !== TWO_CAMPS_VERBS.length || TWO_CAMPS_VERBS.some((verb) => !verbs.includes(verb))) {
@@ -816,12 +834,46 @@
     });
   }
 
+  // A tree of towers, or of buildings that send soldiers: every upgrade has one building before it, the same size and a price. True when there is any.
+  function checkUpgrades(byId, errors) {
+    const before = new Map();
+    Object.values(byId).forEach((item) => {
+      (Array.isArray(item.upgrades) ? item.upgrades : []).forEach((one) => {
+        const other = Object.hasOwn(byId, one) ? byId[one] : null;
+        if (!other) return errors.push(item.id + ": upgrades wskazuje nieznane id " + one);
+        if (!["tower", "production"].includes(item.role) || other.role !== item.role) {
+          errors.push(item.id + ": ulepszać można tylko wieżę w wieżę albo budynek z żołnierzami w taki sam");
+        }
+        if (before.has(one)) errors.push(one + ": ulepszenie ma więcej niż jeden budynek przed sobą");
+        if (other.size !== item.size) errors.push(one + ": ulepszenie musi mieć ten sam rozmiar");
+        if (!other.cost) errors.push(one + ": ulepszenie musi kosztować");
+        before.set(one, item.id);
+      });
+    });
+    for (const one of before.keys()) {
+      let steps = 0;
+      for (let at = one; before.has(at) && steps <= 3; steps++) at = before.get(at);
+      if (steps > 3) errors.push(one + ": za dużo stopni ulepszeń");
+    }
+    return before.size > 0;
+  }
+
+  // The verbs without the one for upgrades, which a map must have exactly when something can be upgraded.
+  function withoutUpgrades(all, byId, errors) {
+    const verbs = Array.isArray(all) ? all.slice() : [];
+    if (checkUpgrades(byId, errors)) {
+      if (verbs.includes(UPGRADE_VERB)) verbs.splice(verbs.indexOf(UPGRADE_VERB), 1);
+      else errors.push("ulepszenia budynków wymagają czasownika upgrade");
+    }
+    return verbs;
+  }
+
   function checkTowerDefenseLogic(logic, gameMap, ids, byId, errors, scripted) {
     const required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march"].concat(scripted ? [] : ["lives", "waves"]);
     if (!requireKeys(logic, required, "logic", errors)) return;
     const extra = Object.keys(logic).filter((key) => !required.includes(key));
     if (extra.length) errors.push("logic schema 2: nieznane pola " + extra.join(","));
-    const verbs = Array.isArray(logic.verbs) ? logic.verbs : [];
+    const verbs = withoutUpgrades(logic.verbs, byId, errors);
     const unknown = verbs.find((verb) => !TOWER_DEFENSE_VERBS.includes(verb));
     if (unknown) errors.push("nieznany czasownik " + unknown);
     if (verbs.length !== TOWER_DEFENSE_VERBS.length || TOWER_DEFENSE_VERBS.some((verb) => !verbs.includes(verb))) {
@@ -931,8 +983,98 @@
     checkNumber(logic.march && logic.march.leaveRadius, 0, 8, "march.leaveRadius", errors, true);
   }
 
+  function checkBoardInfo(info, manifest, fileMap, errors) {
+    const keys = ["about", "engine", "how", "maxPlayers", "minPlayers", "name", "note", "pieces"];
+    if (!requireKeys(info, keys, "board.json", errors)) return;
+    const extra = Object.keys(info).filter((key) => !keys.includes(key) && !["pace", "looks", "signs"].includes(key));
+    if (extra.length) errors.push("board.json: nieznane pola " + extra.join(","));
+    Object.entries(BOARD_TEXTS).forEach(([key, [low, high]]) => {
+      if (typeof info[key] !== "string" || [...info[key]].length < low || [...info[key]].length > high) errors.push("board.json " + key + ": od " + low + " do " + high + " znaków");
+    });
+    if (info.name !== manifest.displayName || info.minPlayers !== manifest.minPlayers || info.maxPlayers !== manifest.players || info.engine !== manifest.engine) errors.push("board.json i manifest.json mówią co innego");
+    if (info.pace !== undefined && (!isInt(info.pace) || (info.pace !== 0 && (info.pace < 300 || info.pace > 5000)))) errors.push("board.json pace: od 300 do 5000");
+    const looks = info.looks === undefined ? [] : info.looks;
+    const signs = info.signs === undefined ? [] : info.signs;
+    if (!Array.isArray(looks) || !Array.isArray(signs) || looks.some((look) => !look || typeof look !== "object" || Array.isArray(look))) {
+      errors.push("board.json: looks i signs to listy");
+      return;
+    }
+    const own = info.pieces === "own";
+    if ((!own && info.pieces !== "cards") || own !== looks.length > 0 || looks.length > BOARD_LOOKS) errors.push("board.json: pieces own ma od 1 do " + BOARD_LOOKS + " looks, a cards nie ma żadnych");
+    const ids = looks.map((look) => look.id);
+    looks.forEach((look) => {
+      const fine = Object.entries(look).every(([key, value]) => ["id", "shape", "color", "ink", "sign", "text", "picture"].includes(key) && typeof value === "string")
+        && LOOK_RE.test(look.id || "") && ids.filter((id) => id === look.id).length === 1 && BOARD_SHAPES.includes(look.shape || "")
+        && [look.color, look.ink].every((color) => !color || COLOR_RE.test(color)) && /^[a-z]{0,24}$/.test(look.sign || "") && [...(look.text || "")].length <= 14;
+      if (!fine) errors.push("board.json: zły wygląd " + look.id);
+      else if (look.picture && !fileMap["pictures/" + look.picture + ".png"]) errors.push("board.json: brak obrazka " + look.picture);
+    });
+    if (signs.length > 3 || !signs.every((sign) => typeof sign === "string" && (own ? ids.includes(sign) : CARD_RE.test(sign)))) errors.push("board.json signs: do trzech elementów gry");
+  }
+
+  async function validateBoard(manifest, files, fileMap, total, checkHash) {
+    const errors = [];
+    const keys = ["schema", "id", "displayName", "author", "view", "license", "kind", "engine", "minPlayers", "players", "preview", "pictures", "hash", "bytes"];
+    if (requireKeys(manifest, keys, "manifest", errors)) {
+      const extra = Object.keys(manifest).filter((key) => !keys.includes(key));
+      if (extra.length) errors.push("manifest: nieznane pola " + extra.join(","));
+      if (manifest.schema !== 3 || manifest.view !== "board" || manifest.preview !== "preview.png") errors.push("manifest: planszówka ma schema 3, view board i preview.png");
+      if (typeof manifest.id !== "string" || !ID_RE.test(manifest.id)) errors.push("manifest.id jest niepoprawne");
+      if (![manifest.author, manifest.license].every((text) => typeof text === "string" && text && text.length <= 48)) errors.push("manifest: zły autor albo licencja");
+      if (!isInt(manifest.engine) || manifest.engine < 1 || manifest.engine > BOARD_ENGINE) errors.push("manifest.engine od 1 do " + BOARD_ENGINE);
+      if (!isInt(manifest.minPlayers) || !isInt(manifest.players) || manifest.minPlayers < 1 || manifest.minPlayers > manifest.players || manifest.players > 4) errors.push("manifest: planszówka jest dla 1 do 4 graczy");
+    }
+    if (total > BOARD_BYTES) errors.push("planszówka ma " + total + " B, limit to 8 MB");
+    BOARD_FILES.filter((name) => !fileMap[name]).forEach((name) => errors.push("brak pliku " + name));
+    const pictures = files.filter((file) => PICTURE_RE.test(file.path));
+    files.forEach((file) => {
+      if (!BOARD_FILES.includes(file.path) && !pictures.includes(file)) errors.push("niedozwolony plik " + file.path);
+      if (file.path.endsWith(".json") && SECRET_RE.test(new TextDecoder().decode(file.bytes))) errors.push(file.path + ": wygląda na klucz API albo sekret");
+      if (!pictures.includes(file) && file.path !== "preview.png") return;
+      const size = pngSize(file.bytes);
+      if (!size || Math.min(size.width, size.height) < 1 || Math.max(size.width, size.height) > MAX_SPRITE_SIDE) errors.push(file.path + " musi być PNG do " + MAX_SPRITE_SIDE + " px");
+    });
+    // The client downloads what the manifest lists.
+    const listed = pictures.map((file) => file.path.slice("pictures/".length, -".png".length)).sort();
+    if (JSON.stringify(manifest.pictures) !== JSON.stringify(listed)) errors.push("manifest.pictures nie zgadza się z obrazkami");
+    if (pictures.length > BOARD_PICTURES) errors.push("planszówka ma najwyżej " + BOARD_PICTURES + " obrazków");
+    const script = asBytes(fileMap["script.luau"] || new Uint8Array());
+    try {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(script);
+      if (!text.trim() || script.length > BOARD_SCRIPT || text.includes("\0")) errors.push("script.luau musi być tekstem do 256 KB");
+      if (SECRET_RE.test(text)) errors.push("script.luau: wygląda na klucz API albo sekret");
+    } catch {
+      errors.push("script.luau musi być tekstem UTF-8");
+    }
+    let info = null;
+    try {
+      if (fileMap["board.json"]) info = JSON.parse(new TextDecoder().decode(asBytes(fileMap["board.json"])));
+    } catch {
+      errors.push("board.json jest nieczytelny");
+    }
+    if (info) checkBoardInfo(info, manifest, fileMap, errors);
+    if (checkHash) {
+      const rest = files.filter((file) => file.path !== "manifest.json");
+      if ((await digest([{ path: "manifest.json", bytes: canonicalManifest(manifest) }, ...rest])) !== manifest.hash) errors.push("hash paczki się nie zgadza");
+      if (manifest.bytes !== total) errors.push("manifest.bytes nie zgadza się z rozmiarem paczki");
+    }
+    return { ok: !errors.length, errors, schema: 3, id: manifest.id, kind: "board", hash: manifest.hash, bytes: total };
+  }
+
   async function validatePack(fileMap, options) {
     const checkHash = !options || options.checkHash !== false;
+    if (fileMap["manifest.json"]) {
+      let first = null;
+      try {
+        first = JSON.parse(new TextDecoder().decode(asBytes(fileMap["manifest.json"])));
+      } catch {
+        // The rest below says what is wrong with it.
+      }
+      if (first && first.kind === "board") {
+        const all = Object.keys(fileMap).map((path) => ({ path, bytes: asBytes(fileMap[path]) }));
+        return validateBoard(first, all, fileMap, all.reduce((sum, file) => sum + file.bytes.length, 0), checkHash);
+      }
+    }
     const errors = [];
     const files = Object.keys(fileMap).map((path) => ({ path, bytes: asBytes(fileMap[path]) }));
     let total = 0;

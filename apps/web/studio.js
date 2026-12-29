@@ -102,6 +102,8 @@
     };
     choices.append(
       choice("/editor", "/art/card-rts.jpg", "Nowa mapa", agent ? "Opisz grę, a agent zbuduje teren i zasady." : "Zobacz oficjalne mapy. Tworzenie jest w testach."),
+      // For now only the admin makes board games. The server checks it.
+      ...(agent && user.groups && user.groups.includes("admin") ? [choice("/editor?start=board", "/art/card-board-brzegi.jpg", "Nowa planszówka", "Opisz grę, a agent poszuka zasad i zrobi stół.")] : []),
       choice("/studio/models", "/art/card-moba.jpg", "Nowa postać", "Opisz ją, a powstanie model 3D."),
     );
     main.append(choices);

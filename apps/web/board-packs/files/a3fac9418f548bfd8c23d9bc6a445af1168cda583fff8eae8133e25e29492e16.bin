@@ -1,0 +1,1047 @@
+-- New shores: 19 round islands in a sea at night, bridges (road), huts (house) and lighthouses (tower) between them, goods from the dice, trade and cards.
+-- Who has 10 points in their own turn wins.
+
+local TURN = 90000
+local ANSWER = 25000
+local GOAL = 10
+local MOST_TURNS = 400
+local GOODS = {"tree", "brick", "wool", "grain", "rock"}
+local NAME = {tree = "Koral", brick = "Bursztyn", wool = "Perły", grain = "Algi", rock = "Kryształ"}
+local COST = {
+    road = {tree = 1, brick = 1},
+    house = {tree = 1, brick = 1, wool = 1, grain = 1},
+    tower = {grain = 2, rock = 3},
+    card = {wool = 1, grain = 1, rock = 1},
+}
+local HAVE = {road = 15, house = 5, tower = 4}
+local CARD = {guard = "Strażnik", roads = "Budowa mostów", gifts = "Przypływ", fair = "Targ", point = "Punkt"}
+local COUNT = cgf.players()
+
+-- ---- the island. Places of the board: 19 fields, 19 numbers, 19 places of the storm, 54 corners, 72 sides, 9 harbours
+
+local STORM, CORNER, SIDE = 38, 57, 111
+local EDGE = 98                     -- the side of a field in thousandths of the board
+local HALF = EDGE * 0.8660254
+local ISLET = 160                   -- a round island; the sea shows between them
+-- From the middle of a field to its corners, from the top one with the clock.
+local OUT = {{0, -EDGE}, {HALF, -EDGE / 2}, {HALF, EDGE / 2}, {0, EDGE}, {-HALF, EDGE / 2}, {-HALF, -EDGE / 2}}
+local fields = {}                   -- number -> {x, y, corners, near, good, number}
+local corners = {}                  -- number -> {x, y, near = corners, sides, fields, harbour}
+local sides = {}                    -- number -> {a, b}
+local harbours = {}                 -- number -> {x, y, kind}
+
+local function island()
+    local known, joined = {}, {}
+    local function corner(x, y)
+        local key = math.floor(x / 10 + 0.5) .. ":" .. math.floor(y / 10 + 0.5)
+        if not known[key] then
+            table.insert(corners, {x = x, y = y, near = {}, sides = {}, fields = {}})
+            known[key] = #corners
+        end
+        return known[key]
+    end
+    for row = -2, 2 do
+        for at = 0, 4 - math.abs(row) do
+            table.insert(fields, {x = 500 + (at * 2 - 4 + math.abs(row)) * HALF, y = 500 + row * EDGE * 1.5, corners = {}, near = {}})
+        end
+    end
+    for number, field in fields do
+        for turn = 1, 6 do
+            local one = corner(field.x + OUT[turn][1], field.y + OUT[turn][2])
+            field.corners[turn] = one
+            table.insert(corners[one].fields, number)
+        end
+        for turn = 1, 6 do
+            local a, b = field.corners[turn], field.corners[turn % 6 + 1]
+            local key = math.min(a, b) .. ":" .. math.max(a, b)
+            if joined[key] then
+                local side = sides[joined[key]]
+                table.insert(field.near, side.field)
+                table.insert(fields[side.field].near, number)
+                side.shore = false
+            else
+                table.insert(sides, {a = a, b = b, field = number, turn = turn * 60 - 30, shore = true})
+                joined[key] = #sides
+                for _, pair in {{a, b}, {b, a}} do
+                    table.insert(corners[pair[1]].near, pair[2])
+                    table.insert(corners[pair[1]].sides, #sides)
+                end
+            end
+        end
+    end
+end
+
+local function middle(side) return (corners[side.a].x + corners[side.b].x) / 2, (corners[side.a].y + corners[side.b].y) / 2 end
+
+local function mixed(list)
+    for i = #list, 2, -1 do
+        local other = cgf.random(1, i)
+        list[i], list[other] = list[other], list[i]
+    end
+    return list
+end
+
+local storm                         -- the number of the field with the storm
+
+local function goods()
+    local kinds = mixed({"tree", "tree", "tree", "tree", "wool", "wool", "wool", "wool", "grain", "grain", "grain", "grain", "brick", "brick", "brick", "rock", "rock", "rock", "sand"})
+    for number, field in fields do
+        field.good = kinds[number]
+        if field.good == "sand" then storm = number end
+    end
+    -- The best numbers, 6 and 8, do not lie next to each other.
+    for _ = 1, 300 do
+        local numbers = mixed({2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12})
+        for _, field in fields do field.number = field.good ~= "sand" and table.remove(numbers) or nil end
+        local fine = true
+        for _, field in fields do
+            for _, other in field.near do
+                if (field.number == 6 or field.number == 8) and (fields[other].number == 6 or fields[other].number == 8) then fine = false end
+            end
+        end
+        if fine then break end
+    end
+    -- Nine harbours around the shore: all its sides, one after another.
+    local shore, corner = {}, nil
+    while #shore < 30 do
+        for _, side in sides do
+            if side.shore and (corner == nil or side.a == corner) then
+                local x, y = middle(side)
+                table.insert(shore, {side = side, x = x, y = y})
+                corner = side.b
+                break
+            end
+        end
+    end
+    local trades = mixed({"any", "any", "any", "any", "tree", "brick", "wool", "grain", "rock"})
+    for number, at in {1, 4, 8, 11, 14, 18, 21, 24, 28} do
+        local one = shore[at]
+        local field = fields[one.side.field]
+        harbours[number] = {x = one.x + (one.x - field.x) * 0.52, y = one.y + (one.y - field.y) * 0.52, kind = trades[number]}
+        corners[one.side.a].harbour = trades[number]
+        corners[one.side.b].harbour = trades[number]
+    end
+end
+
+local function places()
+    local list = {}
+    local function put(x, y, size, turn) table.insert(list, {math.floor(x + 0.5), math.floor(y + 0.5), size = size, turn = turn, bare = true}) end
+    for _, field in fields do put(field.x, field.y, ISLET) end
+    for _, field in fields do put(field.x, field.y + 34, 58) end
+    for _, field in fields do put(field.x, field.y - 30, 70) end
+    for _, one in corners do put(one.x, one.y, 58) end
+    for _, side in sides do
+        local x, y = middle(side)
+        put(x, y, 60, side.turn)
+    end
+    for _, one in harbours do put(one.x, one.y, 62) end
+    return list
+end
+
+-- ---- what everybody has
+
+local built = {}                    -- corner -> {player, kind, piece}
+local roads = {}                    -- side -> player
+local box = {}                      -- player -> {road = {}, house = {}, tower = {}} pieces not built yet
+local guards = {}                   -- player -> how many were played
+local longest, strongest            -- who has the two extra marks
+local lengths = {}
+local bought = {}                   -- card -> the turn it was bought in
+local stormPiece
+
+local current, turns = 1, 0
+local phase = "setup"               -- setup, roll, main, drop, storm, steal, offer
+local mode                          -- what is being chosen in main: road, house, tower, or a list of buttons
+local order, step = {}, 1           -- the first two rounds
+local lastHouse
+local rolled, played, offers, free = false, false, 0, 0
+local give, want, many              -- a trade that is being made
+local menu, main, begin             -- later
+
+local function hand(player) return "hand" .. player end
+local function cards(player) return "cards" .. player end
+
+local function count(player, good)
+    local many = 0
+    for _, piece in cgf.pieces(hand(player)) do if good == nil or cgf.face(piece) == good then many += 1 end end
+    return many
+end
+
+local function pay(player, good, many)
+    for _, piece in cgf.pieces(hand(player)) do
+        if many > 0 and cgf.face(piece) == good then
+            cgf.move(piece, "bank-" .. good)
+            many -= 1
+        end
+    end
+end
+
+local function get(player, good, many)
+    for _ = 1, many do
+        local piece = cgf.top("bank-" .. good)
+        if piece then cgf.move(piece, hand(player)) end
+    end
+end
+
+local function can(player, what)
+    for good, many in COST[what] do if count(player, good) < many then return false end end
+    return true
+end
+
+local function payFor(player, what)
+    for _, good in GOODS do if COST[what][good] then pay(player, good, COST[what][good]) end end
+end
+
+local function points(player, all)
+    local sum = 0
+    for _, one in built do if one.player == player then sum += one.kind == "tower" and 2 or 1 end end
+    if longest == player then sum += 2 end
+    if strongest == player then sum += 2 end
+    if all then for _, piece in cgf.pieces(cards(player)) do if cgf.face(piece) == "point" then sum += 1 end end end
+    return sum
+end
+
+local function tell()
+    for player = 1, COUNT do
+        local text = "Punkty: " .. points(player) .. ", towary: " .. count(player) .. ", karty: " .. #cgf.pieces(cards(player)) .. ", strażnicy: " .. guards[player] .. ", mosty: " .. lengths[player]
+        if longest == player then text ..= " (najdłuższy szlak)" end
+        cgf.label(player, text)
+    end
+end
+
+-- The longest way of roads. A house of somebody else cuts it.
+local function measure(player)
+    local used, best = {}, 0
+    local function go(corner, far)
+        best = math.max(best, far)
+        if far > 0 and built[corner] and built[corner].player ~= player then return end
+        for at, number in corners[corner].sides do
+            if roads[number] == player and not used[number] then
+                used[number] = true
+                go(corners[corner].near[at], far + 1)
+                used[number] = nil
+            end
+        end
+    end
+    for corner in corners do go(corner, 0) end
+    return best
+end
+
+local function marks()
+    for player = 1, COUNT do lengths[player] = measure(player) end
+    -- Whoever has it keeps it until somebody has more. When it was cut and two others are equal, nobody has it.
+    local top, who, tied = 4, nil, false
+    for player = 1, COUNT do
+        if lengths[player] > top then top, who, tied = lengths[player], player, false
+        elseif lengths[player] == top and who then tied = true end
+    end
+    if longest and lengths[longest] == top and top > 4 then who, tied = longest, false end
+    if tied then who = nil end
+    if who and who ~= longest then cgf.message("{" .. who .. "} ma najdłuższy szlak mostów: 2 punkty") end
+    longest = who
+    for player = 1, COUNT do
+        if guards[player] >= 3 and (strongest == nil or guards[player] > guards[strongest]) then
+            strongest = player
+            cgf.message("{" .. player .. "} ma najwięcej strażników: 2 punkty")
+        end
+    end
+end
+
+-- ---- where one may build
+
+local function lonely(corner)
+    if built[corner] then return false end
+    for _, near in corners[corner].near do if built[near] then return false end end
+    return true
+end
+
+local function linked(player, corner)
+    for _, side in corners[corner].sides do if roads[side] == player then return true end end
+    return false
+end
+
+local function forHouse(player, setup)
+    local list = {}
+    if #box[player].house == 0 then return list end
+    for corner in corners do if lonely(corner) and (setup or linked(player, corner)) then table.insert(list, corner) end end
+    return list
+end
+
+local function forTower(player)
+    local list = {}
+    if #box[player].tower == 0 then return list end
+    for corner in corners do
+        local one = built[corner]
+        if one and one.player == player and one.kind == "house" then table.insert(list, corner) end
+    end
+    return list
+end
+
+local function forRoad(player, from)
+    local list = {}
+    if #box[player].road == 0 then return list end
+    for number, side in sides do
+        if not roads[number] then
+            local fine = false
+            for _, corner in {side.a, side.b} do
+                if from then fine = fine or corner == from
+                elseif built[corner] then fine = fine or built[corner].player == player
+                else fine = fine or linked(player, corner) end
+            end
+            if fine then table.insert(list, number) end
+        end
+    end
+    return list
+end
+
+local function shifted(list, by)
+    local out = {}
+    for _, one in list do table.insert(out, one + by) end
+    return out
+end
+
+local function build(player, kind, at)
+    local piece = table.remove(box[player][kind])
+    if kind == "road" then
+        roads[at] = player
+        cgf.move(piece, "board", SIDE + at)
+    else
+        if kind == "tower" then
+            local old = built[at].piece
+            cgf.move(old, "box")
+            table.insert(box[player].house, old)
+        end
+        built[at] = {player = player, kind = kind, piece = piece}
+        cgf.move(piece, "board", CORNER + at)
+    end
+    marks()
+    tell()
+end
+
+-- True when the game is over.
+local function won()
+    if points(current, true) < GOAL then return false end
+    for _, piece in cgf.pieces(cards(current)) do cgf.show(piece, "all") end
+    print("win " .. current)
+    cgf.message("{" .. current .. "} ma " .. points(current, true) .. " punktów")
+    cgf.win(current)
+    return true
+end
+
+-- ---- the storm
+
+local function victims(player, field)
+    local list = {}
+    for _, corner in fields[field].corners do
+        local one = built[corner]
+        if one and one.player ~= player and count(one.player) > 0 and not table.find(list, one.player) then table.insert(list, one.player) end
+    end
+    table.sort(list)
+    return list
+end
+
+local function askStorm()
+    phase = "storm"
+    cgf.turn(current, TURN)
+    cgf.goal("{" .. current .. "}: wskaż wyspę, na którą idzie burza")
+    local list = {}
+    for number in fields do if number ~= storm then table.insert(list, STORM + number) end end
+    cgf.pick(current, "board", list)
+end
+
+local afterStorm
+
+local function steal(victim)
+    local pieces = cgf.pieces(hand(victim))
+    local piece = pieces[cgf.random(1, #pieces)]
+    print("steal " .. current .. " " .. victim .. " " .. cgf.face(piece))
+    cgf.move(piece, hand(current))
+    cgf.message("Zabierasz: " .. NAME[cgf.face(piece)], current)
+    cgf.message("Tracisz: " .. NAME[cgf.face(piece)], victim)
+    cgf.message("{" .. current .. "} zabiera towar: {" .. victim .. "}")
+    tell()
+    afterStorm()
+end
+
+local function moveStorm(field)
+    storm = field
+    cgf.move(stormPiece, "board", STORM + field)
+    print("storm " .. current .. " " .. field)
+    cgf.message("{" .. current .. "} przesuwa burzę")
+    local list = victims(current, field)
+    if #list == 0 then return afterStorm() end
+    if #list == 1 then return steal(list[1]) end
+    phase = "steal"
+    cgf.turn(current, TURN)
+    cgf.goal("{" .. current .. "}: komu zabierasz towar?")
+    local buttons = {}
+    for _, player in list do table.insert(buttons, {id = "p" .. player, text = "{" .. player .. "}"}) end
+    cgf.buttons(current, buttons)
+end
+
+afterStorm = function()
+    if won() then return end
+    -- A guard may be played before the dice.
+    if rolled then return main() end
+    begin(true)
+end
+
+-- ---- the dice
+
+local function produce(number)
+    local owed = {}
+    for _, good in GOODS do owed[good] = {} end
+    for at, field in fields do
+        if field.number == number and at ~= storm then
+            for _, corner in field.corners do
+                local one = built[corner]
+                if one then owed[field.good][one.player] = (owed[field.good][one.player] or 0) + (one.kind == "tower" and 2 or 1) end
+            end
+        end
+    end
+    for _, good in GOODS do
+        local sum, people = 0, 0
+        for player = 1, COUNT do
+            if owed[good][player] then
+                sum += owed[good][player]
+                people += 1
+            end
+        end
+        -- When there is too little for all, nobody gets it. One player alone takes what is left.
+        if sum <= #cgf.pieces("bank-" .. good) or people == 1 then
+            for player = 1, COUNT do if owed[good][player] then get(player, good, owed[good][player]) end end
+        elseif sum > 0 then cgf.message("Brakuje towaru: " .. NAME[good]) end
+    end
+end
+
+local left = {}                     -- player -> how many cards they still have to give back
+
+local function dropView(player)
+    cgf.goal("Wypadło 7. Kto ma ponad 7 towarów, oddaje połowę.")
+    cgf.pick(player)
+    cgf.pick(player, hand(player))
+    cgf.message("Oddaj jeszcze: " .. left[player], player)
+end
+
+local function drop(player, slot)
+    local piece = cgf.at(hand(player), slot)
+    print("drop " .. player .. " " .. cgf.face(piece))
+    cgf.move(piece, "bank-" .. cgf.face(piece))
+    left[player] -= 1
+    tell()
+end
+
+local function dropped(player)
+    left[player] = nil
+    if cgf.done(player) == 0 then askStorm() end
+end
+
+local function seven()
+    local list = {}
+    left = {}
+    for player = 1, COUNT do
+        if count(player) > 7 then
+            left[player] = count(player) // 2
+            table.insert(list, player)
+        end
+    end
+    if #list == 0 then return askStorm() end
+    phase = "drop"
+    cgf.ask(list, ANSWER * 2)
+    for _, player in list do dropView(player) end
+end
+
+local function throw()
+    local a, b = cgf.roll(2, 6)
+    rolled = true
+    print("roll " .. current .. " " .. a .. " " .. b)
+    cgf.message("{" .. current .. "} rzuca: " .. a + b)
+    if a + b == 7 then return seven() end
+    produce(a + b)
+    tell()
+    main()
+end
+
+-- ---- trade
+
+-- How many goods of one kind the bank takes for another one.
+local function rate(player, good)
+    local best = 4
+    for number, one in built do
+        if one.player == player then
+            local kind = corners[number].harbour
+            if kind == good then best = 2 elseif kind == "any" then best = math.min(best, 3) end
+        end
+    end
+    return best
+end
+
+local function bankTrade(player, from, to)
+    local many = rate(player, from)
+    pay(player, from, many)
+    get(player, to, 1)
+    print("bank " .. player .. " " .. from .. " " .. many .. " " .. to)
+    cgf.message("{" .. player .. "}: " .. many .. " × " .. NAME[from] .. " → " .. NAME[to])
+    tell()
+    main()
+end
+
+local function offerAll(number)
+    many = number
+    local list = {}
+    for player = 1, COUNT do if player ~= current and count(player, want) > 0 then table.insert(list, player) end end
+    offers += 1
+    print("offer " .. current .. " " .. give .. " " .. many .. " " .. want)
+    if #list == 0 then
+        cgf.message("Nikt nie ma towaru: " .. NAME[want])
+        return main()
+    end
+    phase = "offer"
+    cgf.ask(list, ANSWER)
+    cgf.goal("{" .. current .. "} daje " .. many .. " × " .. NAME[give] .. " za 1 × " .. NAME[want])
+    for _, player in list do cgf.buttons(player, {{id = "yes", text = "Zgoda"}, {id = "no", text = "Nie"}}) end
+end
+
+local function agree(player)
+    pay(current, give, many)
+    get(player, give, many)
+    pay(player, want, 1)
+    get(current, want, 1)
+    print("swap " .. current .. " " .. player .. " " .. give .. " " .. many .. " " .. want)
+    cgf.message("{" .. player .. "} zgadza się na wymianę")
+    tell()
+    main()
+end
+
+-- ---- cards
+
+local function playable(player)
+    local list = {}
+    if played then return list end
+    for _, piece in cgf.pieces(cards(player)) do
+        local face = cgf.face(piece)
+        if face ~= "point" and bought[piece] ~= turns and list[face] == nil then list[face] = piece end
+    end
+    -- Without a place for a road this card would be lost.
+    if list.roads and #forRoad(player) == 0 then list.roads = nil end
+    return list
+end
+
+local function use(face)
+    cgf.move(playable(current)[face], "used")
+    played = true
+    print("play " .. current .. " " .. face)
+    cgf.message("{" .. current .. "} zagrywa: " .. CARD[face])
+    if face == "guard" then
+        guards[current] += 1
+        marks()
+        tell()
+        if won() then return end
+        return askStorm()
+    end
+    if face == "roads" then
+        free = 2
+        tell()
+        return main()
+    end
+    tell()
+    mode = face
+    -- The card is played, so this is a new step with its own time, also for the computer.
+    cgf.turn(current, TURN)
+    menu()
+end
+
+local function fair(good)
+    local sum = 0
+    for player = 1, COUNT do
+        if player ~= current then
+            for _, piece in cgf.pieces(hand(player)) do
+                if cgf.face(piece) == good then
+                    cgf.move(piece, hand(current))
+                    sum += 1
+                end
+            end
+        end
+    end
+    print("fair " .. current .. " " .. good .. " " .. sum)
+    cgf.message("{" .. current .. "} zbiera od wszystkich " .. NAME[good] .. ": " .. sum)
+    tell()
+    main()
+end
+
+-- ---- a turn
+
+local function goodsButtons(test)
+    local list = {}
+    for _, good in GOODS do if test(good) then table.insert(list, {id = good, text = NAME[good]}) end end
+    return list
+end
+
+-- Buttons and places of the moment. It gives no new time, so nobody can wait for ever by going back and forth.
+menu = function()
+    local player = current
+    cgf.pick(player)
+    if mode == "road" or free > 0 then
+        cgf.goal("{" .. player .. "}: wskaż miejsce na most")
+        cgf.pick(player, "board", shifted(forRoad(player), SIDE))
+        return cgf.buttons(player, {{id = "back", text = free > 0 and "Rezygnuję z mostu" or "Wróć"}})
+    end
+    if mode == "house" or mode == "tower" then
+        cgf.goal("{" .. player .. "}: wskaż miejsce na " .. (mode == "house" and "chatę" or "latarnię"))
+        cgf.pick(player, "board", shifted(mode == "house" and forHouse(player) or forTower(player), CORNER))
+        return cgf.buttons(player, {{id = "back", text = "Wróć"}})
+    end
+    local list
+    if mode == "give" then
+        cgf.goal("Co oddajesz?")
+        list = {}
+        for _, good in GOODS do if count(player, good) > 0 then table.insert(list, {id = good, text = NAME[good] .. " (bank: " .. rate(player, good) .. " za 1)"}) end end
+    elseif mode == "want" then
+        cgf.goal("Co chcesz za " .. NAME[give] .. "?")
+        list = goodsButtons(function(good) return good ~= give end)
+    elseif mode == "how" then
+        cgf.goal(NAME[give] .. " za " .. NAME[want] .. ": z kim?")
+        list = {}
+        local many = rate(player, give)
+        if count(player, give) >= many and cgf.top("bank-" .. want) then table.insert(list, {id = "bank", text = "Bank: " .. many .. " za 1"}) end
+        if offers < 3 then
+            table.insert(list, {id = "one", text = "Gracze: 1 za 1"})
+            if count(player, give) > 1 then table.insert(list, {id = "two", text = "Gracze: 2 za 1"}) end
+        end
+    elseif mode == "cards" then
+        cgf.goal("Którą kartę zagrywasz?")
+        list = {}
+        local able = playable(player)
+        for _, face in {"guard", "roads", "gifts", "fair"} do if able[face] then table.insert(list, {id = face, text = CARD[face]}) end end
+    elseif mode == "gifts" or mode == "gifts2" then
+        cgf.goal(mode == "gifts" and "Przypływ: wybierz pierwszy towar" or "Przypływ: wybierz drugi towar")
+        return cgf.buttons(player, goodsButtons(function(good) return cgf.top("bank-" .. good) ~= nil end))
+    elseif mode == "fair" then
+        cgf.goal("Targ: który towar oddają ci wszyscy?")
+        return cgf.buttons(player, goodsButtons(function() return true end))
+    end
+    if list then
+        table.insert(list, {id = "back", text = "Wróć"})
+        return cgf.buttons(player, list)
+    end
+    cgf.goal("Tura: {" .. player .. "}")
+    list = {}
+    if can(player, "road") and #forRoad(player) > 0 then table.insert(list, {id = "road", text = "Most: koral, bursztyn"}) end
+    if can(player, "house") and #forHouse(player) > 0 then table.insert(list, {id = "house", text = "Chata: koral, bursztyn, perły, algi"}) end
+    if can(player, "tower") and #forTower(player) > 0 then table.insert(list, {id = "tower", text = "Latarnia: 3 × kryształ, 2 × algi"}) end
+    if can(player, "card") and cgf.top("deck") then table.insert(list, {id = "card", text = "Karta: perły, algi, kryształ"}) end
+    if count(player) > 0 then table.insert(list, {id = "trade", text = "Wymiana"}) end
+    if next(playable(player)) then table.insert(list, {id = "cards", text = "Zagraj kartę"}) end
+    table.insert(list, {id = "end", text = "Koniec tury"})
+    cgf.buttons(player, list)
+end
+
+-- After everything that changed the table. This gives new time.
+main = function()
+    if won() then return end
+    phase, mode, give, want = "main", nil, nil, nil
+    if free > 0 and #forRoad(current) == 0 then free = 0 end
+    cgf.turn(current, TURN)
+    menu()
+end
+
+-- `again` after a guard that was played before the dice
+begin = function(again)
+    if not again then
+        turns += 1
+        rolled, played, offers, free = false, false, 0, 0
+        if turns > MOST_TURNS then
+            local best, list = 0, {}
+            for player = 1, COUNT do
+                local sum = points(player, true)
+                if sum > best then best, list = sum, {} end
+                if sum == best then table.insert(list, player) end
+            end
+            print("late " .. table.concat(list, " "))
+            return cgf.win(table.unpack(list))
+        end
+    end
+    phase, mode = "roll", nil
+    if won() then return end
+    cgf.turn(current, TURN)
+    cgf.goal("Rzuca: {" .. current .. "}")
+    local list = {{id = "roll", text = "Rzuć kostkami"}}
+    if playable(current).guard then table.insert(list, {id = "guard", text = "Zagraj strażnika"}) end
+    cgf.buttons(current, list)
+end
+
+local function finish()
+    print("end " .. current)
+    current = current % COUNT + 1
+    begin()
+end
+
+-- ---- the first two rounds: a house and a road, forwards and then backwards
+
+local function setup()
+    current = order[step]
+    phase = "setup"
+    cgf.turn(current, TURN)
+    if lastHouse then
+        cgf.goal("{" .. current .. "}: wskaż most przy nowej chacie")
+        return cgf.pick(current, "board", shifted(forRoad(current, lastHouse), SIDE))
+    end
+    cgf.goal("{" .. current .. "}: wskaż miejsce na " .. (step <= COUNT and "pierwszą" or "drugą") .. " chatę")
+    cgf.pick(current, "board", shifted(forHouse(current, true), CORNER))
+end
+
+local function place(slot)
+    if lastHouse then
+        build(current, "road", slot - SIDE)
+        print("road " .. current .. " " .. slot - SIDE)
+        lastHouse = nil
+        step += 1
+        if step > #order then
+            current = order[1]
+            return begin()
+        end
+        return setup()
+    end
+    lastHouse = slot - CORNER
+    build(current, "house", lastHouse)
+    -- The second house brings the first goods.
+    if step > COUNT then for _, field in corners[lastHouse].fields do if fields[field].good ~= "sand" then get(current, fields[field].good, 1) end end end
+    tell()
+    print("house " .. current .. " " .. lastHouse)
+    setup()
+end
+
+cgf.on("pick", function(player, zone, slot)
+    if phase == "drop" then
+        drop(player, slot)
+        if left[player] == 0 then return dropped(player) end
+        return dropView(player)
+    end
+    if player ~= current then return end
+    if phase == "setup" then return place(slot) end
+    if phase == "storm" then return moveStorm(slot - STORM) end
+    if phase ~= "main" then return end
+    if free > 0 or mode == "road" then
+        if free > 0 then free -= 1 else payFor(player, "road") end
+        build(player, "road", slot - SIDE)
+        print("road " .. player .. " " .. slot - SIDE)
+        return main()
+    end
+    payFor(player, mode)
+    build(player, mode, slot - CORNER)
+    print(mode .. " " .. player .. " " .. slot - CORNER)
+    cgf.message("{" .. player .. "} buduje: " .. (mode == "house" and "chata" or "latarnia"))
+    main()
+end)
+
+cgf.on("press", function(player, what)
+    if phase == "offer" then
+        if what == "yes" then return agree(player) end
+        if cgf.done(player) == 0 then
+            cgf.message("Nikt nie zgodził się na wymianę")
+            main()
+        end
+        return
+    end
+    if player ~= current then return end
+    if phase == "steal" then return steal(tonumber(string.sub(what, 2))) end
+    if phase == "roll" then
+        if what == "guard" then return use("guard") end
+        return throw()
+    end
+    if what == "back" then
+        if free > 0 then
+            free = 0
+            return main()
+        end
+        mode = nil
+        return menu()
+    end
+    if what == "end" then return finish() end
+    if mode == "give" then
+        give, mode = what, "want"
+        return menu()
+    elseif mode == "want" then
+        want, mode = what, "how"
+        return menu()
+    elseif mode == "how" then
+        if what == "bank" then return bankTrade(player, give, want) end
+        return offerAll(what == "two" and 2 or 1)
+    elseif mode == "cards" then return use(what)
+    elseif mode == "gifts" or mode == "gifts2" then
+        get(player, what, 1)
+        print("gift " .. player .. " " .. what)
+        tell()
+        if mode == "gifts2" then return main() end
+        mode = "gifts2"
+        cgf.turn(player, TURN)
+        return menu()
+    elseif mode == "fair" then return fair(what)
+    end
+    if what == "card" then
+        payFor(player, "card")
+        local piece = cgf.top("deck")
+        cgf.move(piece, cards(player))
+        bought[piece] = turns
+        print("card " .. player .. " " .. cgf.face(piece))
+        cgf.message("{" .. player .. "} kupuje kartę")
+        tell()
+        return main()
+    end
+    mode = what == "trade" and "give" or what
+    menu()
+end)
+
+-- ---- the computer
+
+local CHANCE = {[2] = 1, [3] = 2, [4] = 3, [5] = 4, [6] = 5, [8] = 5, [9] = 4, [10] = 3, [11] = 2, [12] = 1}
+
+local function worth(player, corner)
+    local sum, seen = 0, {}
+    local had = {}
+    for number, one in built do if one.player == player then for _, field in corners[number].fields do had[fields[field].good] = true end end end
+    for _, number in corners[corner].fields do
+        local field = fields[number]
+        if field.number then
+            sum += CHANCE[field.number] * 10
+            if not had[field.good] and not seen[field.good] then sum += 14 end
+            seen[field.good] = true
+        end
+    end
+    if corners[corner].harbour then sum += 8 end
+    return sum
+end
+
+local function best(list, value)
+    local top, score = list[1], -1000000
+    for _, one in list do
+        local now = value(one) + cgf.random(0, 5)
+        if now > score then top, score = one, now end
+    end
+    return top
+end
+
+-- A road is good when it leads to a good free corner, one or two steps away.
+local function roadWorth(player, number)
+    local top = 0
+    for _, corner in {sides[number].a, sides[number].b} do
+        if not linked(player, corner) and not (built[corner] and built[corner].player ~= player) then
+            if lonely(corner) then top = math.max(top, worth(player, corner)) end
+            for at, near in corners[corner].near do
+                if lonely(near) and not roads[corners[corner].sides[at]] and not linked(player, near) then top = math.max(top, worth(player, near) * 0.6) end
+            end
+        end
+    end
+    return top
+end
+
+local function lacks(player, what)
+    local list, sum = {}, 0
+    for _, good in GOODS do
+        local many = (COST[what][good] or 0) - count(player, good)
+        if many > 0 then
+            list[good] = many
+            sum += many
+        end
+    end
+    return list, sum
+end
+
+-- What the player saves for now.
+local function plan(player)
+    local list = {}
+    if #forTower(player) > 0 then table.insert(list, "tower") end
+    if #forHouse(player) > 0 then table.insert(list, "house")
+    elseif #box[player].house > 0 and #forRoad(player) > 0 then table.insert(list, "road") end
+    if cgf.top("deck") then table.insert(list, "card") end
+    if #list == 0 and #forRoad(player) > 0 then table.insert(list, "road") end
+    local top, few
+    for _, what in list do
+        local _, sum = lacks(player, what)
+        if what == "card" then sum += 1 end
+        if few == nil or sum < few then top, few = what, sum end
+    end
+    return top
+end
+
+local function spare(player, good, what) return count(player, good) - (what and COST[what][good] or 0) end
+
+local function bestStorm(player)
+    return best((function()
+        local list = {}
+        for number in fields do if number ~= storm then table.insert(list, number) end end
+        return list
+    end)(), function(number)
+        local sum = 0
+        for _, corner in fields[number].corners do
+            local one = built[corner]
+            if one then
+                local many = (CHANCE[fields[number].number] or 0) * (one.kind == "tower" and 2 or 1)
+                sum += one.player == player and -30 - many * 4 or many * 3 + points(one.player) * 2
+            end
+        end
+        return sum
+    end)
+end
+
+-- Places of the cards to give back, from the last one, so that those still to come do not move.
+local function cheapest(player)
+    local what, list, gone = plan(player), {}, {}
+    for _ = 1, left[player] do
+        local top, score = nil, -1000
+        for slot, piece in cgf.pieces(hand(player)) do
+            local good = cgf.face(piece)
+            local now = spare(player, good, what) - (gone[good] or 0)
+            if not table.find(list, slot) and now > score then top, score = slot, now end
+        end
+        local good = cgf.face(cgf.at(hand(player), top))
+        gone[good] = (gone[good] or 0) + 1
+        table.insert(list, top)
+    end
+    table.sort(list, function(a, b) return a > b end)
+    return list
+end
+
+local function likes(player)
+    -- Yes when it brings a good that is missing, and the given one is not needed.
+    local what = plan(player)
+    return points(current) < GOAL - 2 and what ~= nil and lacks(player, what)[give] ~= nil and spare(player, want, what) > 0
+end
+
+local function richest(list)
+    return best(list, function(player) return points(player) * 100 + count(player) * 10 end)
+end
+
+local function think(player)
+    if free > 0 then return cgf.choose(player, "board", SIDE + best(forRoad(player), function(side) return roadWorth(player, side) end)) end
+    if mode == "gifts" or mode == "gifts2" or mode == "fair" then
+        local what = plan(player)
+        local need = what and lacks(player, what) or {}
+        local list = {}
+        for _, good in GOODS do if mode == "fair" or cgf.top("bank-" .. good) then table.insert(list, good) end end
+        return cgf.press(player, best(list, function(good) return (need[good] or 0) * 20 - count(player, good) end))
+    end
+    local able = playable(player)
+    if able.guard then
+        for _, corner in fields[storm].corners do
+            if built[corner] and built[corner].player == player or guards[player] >= 2 then
+                cgf.press(player, "cards")
+                return cgf.press(player, "guard")
+            end
+        end
+    end
+    for _, face in {"roads", "gifts", "fair"} do
+        if able[face] and (face ~= "roads" or #forHouse(player) == 0) then
+            cgf.press(player, "cards")
+            return cgf.press(player, face)
+        end
+    end
+    if can(player, "tower") and #forTower(player) > 0 then
+        cgf.press(player, "tower")
+        return cgf.choose(player, "board", CORNER + best(forTower(player), function(corner) return worth(player, corner) end))
+    end
+    local houses = forHouse(player)
+    if #houses > 0 and can(player, "house") then
+        cgf.press(player, "house")
+        return cgf.choose(player, "board", CORNER + best(houses, function(corner) return worth(player, corner) end))
+    end
+    local what = plan(player)
+    if can(player, "road") and #forRoad(player) > 0 and (what == "road" or count(player) > 7) then
+        local side = best(forRoad(player), function(one) return roadWorth(player, one) end)
+        cgf.press(player, "road")
+        return cgf.choose(player, "board", SIDE + side)
+    end
+    if can(player, "card") and cgf.top("deck") and (what == "card" or count(player) > 7) then return cgf.press(player, "card") end
+    if what then
+        local need = lacks(player, what)
+        for _, to in GOODS do
+            if need[to] and cgf.top("bank-" .. to) then
+                for _, from in GOODS do
+                    if from ~= to and spare(player, from, what) >= rate(player, from) then
+                        cgf.press(player, "trade")
+                        cgf.press(player, from)
+                        cgf.press(player, to)
+                        return cgf.press(player, "bank")
+                    end
+                end
+            end
+        end
+    end
+    cgf.press(player, "end")
+end
+
+cgf.on("bot", function(player)
+    if phase == "drop" then
+        for _, slot in cheapest(player) do cgf.choose(player, hand(player), slot) end
+        return
+    end
+    if phase == "offer" then return cgf.press(player, likes(player) and "yes" or "no") end
+    if phase == "setup" then
+        if lastHouse then return cgf.choose(player, "board", SIDE + best(forRoad(player, lastHouse), function(side) return roadWorth(player, side) end)) end
+        return cgf.choose(player, "board", CORNER + best(forHouse(player, true), function(corner) return worth(player, corner) end))
+    end
+    if phase == "roll" then return cgf.press(player, "roll") end
+    if phase == "storm" then return cgf.choose(player, "board", STORM + bestStorm(player)) end
+    if phase == "steal" then return cgf.press(player, "p" .. richest(victims(player, storm))) end
+    -- Somebody who left may have been in the middle of a choice.
+    if mode and mode ~= "gifts" and mode ~= "gifts2" and mode ~= "fair" then
+        mode = nil
+        menu()
+    end
+    think(player)
+end)
+
+cgf.on("timeout", function(player)
+    if phase == "drop" then
+        for _, slot in cheapest(player) do drop(player, slot) end
+        return dropped(player)
+    end
+    if phase == "offer" then
+        if cgf.done(player) == 0 then main() end
+        return
+    end
+    if phase == "setup" then
+        if lastHouse then return place(SIDE + forRoad(player, lastHouse)[1]) end
+        return place(CORNER + best(forHouse(player, true), function(corner) return worth(player, corner) end))
+    end
+    if phase == "roll" then return throw() end
+    if phase == "storm" then return moveStorm(bestStorm(player)) end
+    if phase == "steal" then return steal(victims(player, storm)[1]) end
+    finish()
+end)
+
+cgf.on("start", function()
+    island()
+    goods()
+    cgf.zone("board", {spots = places(), color = "0f2740"})
+    for number, field in fields do
+        cgf.piece("f-" .. field.good, "board", number)
+        if field.number then cgf.piece("n" .. field.number, "board", 19 + number) end
+    end
+    for number, one in harbours do cgf.piece("h-" .. one.kind, "board", SIDE + #sides + number) end
+    stormPiece = cgf.piece("storm", "board", STORM + storm)
+    for _, good in GOODS do
+        cgf.zone("bank-" .. good, {kind = "stack"})
+        for _ = 1, 19 do cgf.piece(good, "bank-" .. good) end
+    end
+    cgf.zone("deck", {kind = "stack", see = "none", title = "Karty"})
+    for _, one in {{"guard", 14}, {"point", 5}, {"roads", 2}, {"gifts", 2}, {"fair", 2}} do for _ = 1, one[2] do cgf.piece(one[1], "deck") end end
+    cgf.shuffle("deck")
+    cgf.zone("used", {kind = "stack"})
+    cgf.zone("box", {kind = "stack", see = "none"})
+    for player = 1, COUNT do
+        cgf.zone(hand(player), {kind = "row", owner = player, title = "Towary"})
+        cgf.zone(cards(player), {kind = "row", owner = player, title = "Karty"})
+        box[player] = {}
+        guards[player], lengths[player] = 0, 0
+        for _, kind in {"road", "house", "tower"} do
+            box[player][kind] = {}
+            for _ = 1, HAVE[kind] do table.insert(box[player][kind], (cgf.piece(kind .. player, "box"))) end
+        end
+    end
+    local first = cgf.random(1, COUNT)
+    for at = 0, COUNT - 1 do order[at + 1] = (first + at - 1) % COUNT + 1 end
+    for at = COUNT, 1, -1 do table.insert(order, order[at]) end
+    tell()
+    setup()
+end)

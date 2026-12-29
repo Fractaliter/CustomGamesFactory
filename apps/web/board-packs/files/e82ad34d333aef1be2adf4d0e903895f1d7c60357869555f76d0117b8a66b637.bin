@@ -1,0 +1,21 @@
+{
+  "Warcaby": "Draughts",
+  "2 graczy, plansza": "2 players, board",
+  "Zbij wszystkie pionki przeciwnika albo zablokuj mu ruch. Bicie jest obowiązkowe.": "Take all pieces of your opponent or leave them without a move. Taking is mandatory.",
+  "Pionek idzie o jedno pole po skosie do przodu, a bije w każdą stronę. Gdy możesz bić, musisz, i wybierasz drogę z największą liczbą bić. Zbite pionki znikają po całym ruchu. Pionek, który kończy ruch w ostatnim rzędzie, zostaje damką: chodzi i bije po skosie na dowolną odległość. Remis: trzy razy ta sama pozycja albo po 15 ruchów każdej strony samymi damkami, bez bicia. Zielone pola pokazują, czym możesz ruszyć.": "A piece moves one field diagonally forward, and takes in every direction. When you can take, you must, and you choose the way that takes the most. Taken pieces disappear after the whole move. A piece that ends its move in the last row becomes a queen: it moves and takes diagonally at any distance. A draw: the same position three times, or 15 moves of each side with queens only and nothing taken. Green fields show what you can move.",
+  "Jasne": "Light",
+  "Ciemne": "Dark",
+  "zostało {}": "{1} left",
+  "{} nie ma ruchu": "{1} has no move",
+  "Remis: trzeci raz ta sama pozycja": "Draw: the same position for the third time",
+  "Remis: długo nikt nic nie zbił": "Draw: nothing was taken for a long time",
+  "{} musi bić": "{1} must take",
+  "Ruch: {}": "To move: {1}",
+  "{} ma damkę": "{1} has a queen",
+  "{} bije: {}": "{1} takes: {2}",
+  "Kilka dróg kończy się na tym polu. Bij pole po polu.": "Several ways end on this field. Take field by field.",
+  "Musisz bić, i to najdłuższą drogą.": "You must take, and by the longest way.",
+  "Tak się nie rusza.": "That is not a move.",
+  "{}: czas minął": "{1} ran out of time",
+  "Zbite": "Taken"
+}

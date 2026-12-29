@@ -17,9 +17,14 @@ function oldPack(name) {
   const folder = copyPack(path.join(__dirname, "..", "official-maps", name));
   fs.rmSync(path.join(folder, "script.luau"));
   fs.cpSync(path.join(__dirname, "old-rules", name), folder, { recursive: true });
-  // The pictures of items that came later.
+  // The first official MOBA brought its own ground. Now the client paints it, so the old map borrows the one of the siege.
   const listed = fs.readFileSync(path.join(folder, "catalog.json"), "utf8");
-  fs.readdirSync(path.join(folder, "textures")).filter((file) => file.startsWith("item-") && !listed.includes(file)).forEach((file) => fs.rmSync(path.join(folder, "textures", file)));
+  const siege = path.join(__dirname, "..", "official-maps", "siege", "textures");
+  if (name === "moba") fs.readdirSync(siege).filter((file) => file.startsWith("ground")).forEach((file) => fs.copyFileSync(path.join(siege, file), path.join(folder, "textures", file)));
+  // Heroes, monsters and items that came later.
+  ["textures", "models"].filter((part) => fs.existsSync(path.join(folder, part))).forEach((part) => {
+    fs.readdirSync(path.join(folder, part)).filter((file) => !listed.includes(part + "/" + file)).forEach((file) => fs.rmSync(path.join(folder, part, file)));
+  });
   return folder;
 }
 
@@ -84,8 +89,8 @@ describe("schema 2 pack validator", () => {
       assert.equal(result.mode, "two-camps");
       const logic = JSON.parse(fs.readFileSync(path.join(folder, "logic.json"), "utf8"));
       const gameMap = JSON.parse(fs.readFileSync(path.join(folder, "map.json"), "utf8"));
-      assert.equal(gameMap.width, 48);
-      assert.equal(gameMap.height, 28);
+      assert.equal(gameMap.width, 64);
+      assert.equal(gameMap.height, 35);
       assert.equal(logic.economy.baseIncome, 7.5);
       assert.equal(logic.economy.mineIncome, 3.75);
       assert.equal(logic.builder.move, "own-half");
@@ -115,6 +120,44 @@ describe("schema 2 pack validator", () => {
       assert.equal(gameMap.height, 34);
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("checks the upgrades of towers", async () => {
+    const tree = { straznica: ["lucznicza"], lucznicza: ["magiczna", "lodowa"] };
+    const cases = [
+      [tree, true, null, ""],
+      [tree, false, null, "wymagają czasownika upgrade"],
+      [{}, true, null, "nieznany czasownik upgrade"],
+      [{ straznica: ["nie-ma"] }, true, null, "nieznane id nie-ma"],
+      [{ straznica: ["portal"] }, true, null, "tylko wieżę w wieżę"],
+      [{ straznica: ["magiczna"], lucznicza: ["magiczna"] }, true, null, "więcej niż jeden budynek"],
+      [{ straznica: ["lucznicza"], lucznicza: ["straznica"] }, true, null, "za dużo stopni"],
+      [tree, true, (kind) => { if (kind.id === "lodowa") kind.size = 1; }, "musi mieć ten sam rozmiar"],
+      [tree, true, (kind) => { if (kind.id === "lodowa") kind.cost = 0; }, "musi kosztować"],
+      [{ straznica: ["lucznicza", "magiczna", "lodowa", "ogniowa"] }, true, null, "złe upgrades"],
+    ];
+    for (const [upgrades, verb, change, problem] of cases) {
+      const folder = oldPack("tower-defense");
+      try {
+        const edit = (name, work) => {
+          const file = path.join(folder, name);
+          const value = JSON.parse(fs.readFileSync(file, "utf8"));
+          work(value);
+          fs.writeFileSync(file, JSON.stringify(value));
+        };
+        edit("catalog.json", (catalog) => catalog.buildings.forEach((kind) => {
+          if (upgrades[kind.id]) kind.upgrades = upgrades[kind.id];
+          if (change) change(kind);
+        }));
+        if (verb) edit("logic.json", (logic) => logic.verbs.push("upgrade"));
+        await reseal(folder);
+        const result = await validator.validatePack(validator.readFolder(folder));
+        assert.equal(result.ok, problem === "", problem + ": " + result.errors.join("; "));
+        assert.ok(result.errors.join("; ").includes(problem), problem + ": " + result.errors.join("; "));
+      } finally {
+        fs.rmSync(folder, { recursive: true, force: true });
+      }
     }
   });
 
@@ -181,7 +224,7 @@ describe("schema 2 pack validator", () => {
 
   it("accepts a moba pack with the old rules and refuses a broken one", async () => {
     const files = readOld("moba");
-    const result = await validator.validatePack(files);
+    const result = await validator.validatePack(files, { checkHash: false });
     assert.equal(result.ok, true, result.errors.join("; "));
     assert.equal(result.mode, "moba");
     const broken = async (name, change) => {
@@ -374,5 +417,37 @@ describe("schema 2 pack validator", () => {
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }
+  });
+});
+
+describe("board game", () => {
+  const sample = () => validator.readFolder(path.join(__dirname, "board-sample"));
+  const info = (changes) => (data) => Buffer.from(JSON.stringify({ ...JSON.parse(data), ...changes }));
+  const raw = (text) => () => Buffer.from(text, "latin1");
+  const look = { id: "a", shape: "disc" };
+  const own = (...looks) => info({ pieces: "own", signs: [], looks });
+  // The other validator has the same list.
+  const faults = [
+    ["manifest.json", info({ schema: 2 })], ["manifest.json", info({ engine: 99 })], ["manifest.json", info({ players: 5 })], ["manifest.json", info({ minPlayers: 5 })], ["manifest.json", info({ view: "action3d" })], ["manifest.json", info({ extra: 1 })], ["manifest.json", info({ pictures: ["obraz-1"] })],
+    ["manifest.json", info({ displayName: "Inna" })], ["board.json", info({ name: "X" })], ["board.json", info({ how: "Krótko" })], ["board.json", info({ maxPlayers: 3 })], ["board.json", info({ extra: 1 })], ["board.json", info({ pace: 10 })],
+    ["board.json", info({ looks: [look] })], ["board.json", info({ pieces: "own" })], ["board.json", own(look, look)], ["board.json", own({ ...look, shape: "kula" })],
+    ["board.json", own({ ...look, picture: "obraz-1" })], ["board.json", own({ ...look, color: "red" })], ["board.json", info({ signs: ["s99"] })], ["board.json", raw("{")],
+    ["script.luau", raw(" ")], ["script.luau", raw("\xff\xfe")], ["script.luau", raw("-".repeat(256 * 1024 + 1))], ["script.luau", raw("-- sk-aaaaaaaaaaaaaaaa")], ["script.luau", null],
+    ["preview.png", raw("GIF")], ["preview.png", null], ["map.json", raw("{}")], ["pictures/obraz-1.gif", raw("GIF")], ["pictures/obraz-1.png", raw("GIF")], ["run.exe", raw("MZ")],
+  ];
+
+  it("accepts the game made by cgf-sim and refuses broken ones", async () => {
+    const good = await validator.validatePack(sample());
+    assert.deepEqual([good.errors, good.kind], [[], "board"]);
+    for (const [index, [name, change]] of faults.entries()) {
+      const files = sample();
+      const old = files[name];
+      delete files[name];
+      if (change) files[name] = change(old);
+      assert.equal((await validator.validatePack(files, { checkHash: false })).ok, false, index + " " + name);
+    }
+    const files = sample();
+    files["script.luau"] = Buffer.concat([files["script.luau"], Buffer.from("\n")]);
+    assert.match((await validator.validatePack(files)).errors.join(), /hash/);
   });
 });

@@ -1,4 +1,4 @@
-"""Shared pack validator for schema 1 melee packs and schema 2 mode packs."""
+"""Shared pack validator for schema 1 melee packs, schema 2 mode packs, and schema 3 board games."""
 from __future__ import annotations
 
 import hashlib
@@ -12,6 +12,19 @@ MAX_TRIS = 40000
 MAX_SPRITE_SIDE = 1024
 SCHEMA1_FILES = {"manifest.json", "map.json", "logic.json", "preview.png"}
 SCHEMA2_FILES = SCHEMA1_FILES | {"catalog.json", "paths.json"}
+# A board game made by the agent: rules in a script, pictures of the author, and no map.
+BOARD_FILES = ("board.json", "manifest.json", "preview.png", "script.luau")
+BOARD_ENGINE = 4
+BOARD_BYTES = 8 * 1024 * 1024
+BOARD_SCRIPT = 256 * 1024
+BOARD_PICTURES = 100
+BOARD_LOOKS = 200
+BOARD_TEXTS = {"name": (2, 30), "note": (2, 40), "about": (10, 160), "how": (100, 1200)}
+BOARD_SHAPES = {"disc", "pawn", "card", "tile", "hex", "house", "tower", "road"}
+PICTURE_RE = re.compile(r"^pictures/[a-z][a-z0-9-]{0,24}\.png$")
+LOOK_RE = re.compile(r"^[a-z0-9_ąćęłńóśźż-]{1,24}$")
+CARD_RE = re.compile(r"^[cdhs]([2-9]|1[0-4])$")
+COLOR_RE = re.compile(r"^[0-9a-f]{6}$")
 SCHEMA1_UNITS = {"town-hall", "peasant", "footman", "archer", "farm", "barracks", "gold-mine"}
 SCHEMA1_VERBS = ["select", "move", "attack", "hold", "gather", "train"]
 TWO_CAMPS_VERBS = [
@@ -41,6 +54,8 @@ TOWER_DEFENSE_VERBS = [
     "leak",
     "lives",
 ]
+# Only for maps whose towers or production buildings have upgrades. Clients before 1.2.1 refuse it.
+UPGRADE_VERB = "upgrade"
 RTS_VERBS = ["select", "move", "attack", "gather", "train", "build"]
 RTS_RACE_NAMES = {"Anioły", "Demony"}
 CATALOG_SHEETS = (
@@ -72,7 +87,7 @@ SCRIPT_NUMBERS = tuple(field for field in SIEGE_NUMBERS if field not in ("firstW
 SCRIPT_FILE = "script.luau"
 # Modes seen from above keep their mode when a script brings the rules. Their table of functions has its own version.
 MATCH_MODES = ("two-camps", "tower-defense", "rts")
-MATCH_SCRIPT_API = 1
+MATCH_SCRIPT_API = 2
 SCRIPT_BYTES = 256 * 1024
 SCRIPT_API = 6
 ITEM_NUMBERS = ("hp", "mana", "damage", "power", "armor", "speed", "lifesteal", "hpRegen", "manaRegen", "haste")
@@ -80,7 +95,7 @@ ITEM_LIMITS = {"lifesteal": 100, "haste": 40}
 # The client paints the ground of these by itself, so such a map brings no pictures of it.
 SCRIPT_THEMES = ("las", "popiol", "snieg", "pustynia")
 SCRIPT_HEROES = ("aurelion", "noctis", "seraphine", "ignar")
-# A room of these official maps offers only two heroes.
+# These official maps had only the first two heroes, and their old packs must stay valid.
 TWO_HERO_MAPS = ("moba", "moba-2v2", "moba-4v4")
 # What stands at the top of the screen: the wave and the nexus, or the score of two teams.
 SCRIPT_PANELS = ("wave", "score")
@@ -393,7 +408,8 @@ def _catalog_entries(catalog, errors):
         if not isinstance(items, list) or not items:
             errors.append(f"catalog.{group} musi być niepustą listą")
             continue
-        if len(items) > 32:
+        # Ten towers with a tree of three upgrades each take 41 places.
+        if len(items) > 48:
             errors.append(f"catalog.{group} przekracza limit typów")
         for item in items:
             if not isinstance(item, dict):
@@ -414,7 +430,7 @@ def _catalog_entries(catalog, errors):
             ]
             _require_keys(item, required, f"catalog {item_id}", errors)
             extra_item = set(item) - set(required) - {
-                "lumber", "income", "air", "upgradeTo", "model", "model2",
+                "lumber", "income", "air", "upgradeTo", "upgrades", "model", "model2",
                 "walkSheet", "walkFrames", "attackSheet", "attackFrames",
                 "mineSheet", "mineFrames", "idleSheet", "idleFrames", "workSheet", "workFrames",
                 "race", "trains", "trainTime", "supply",
@@ -441,6 +457,10 @@ def _catalog_entries(catalog, errors):
                 errors.append(f"{item_id}: zły spawn")
             if "upgradeTo" in item and (not isinstance(item.get("upgradeTo"), str) or not ID_RE.match(item["upgradeTo"])):
                 errors.append(f"{item_id}: zły upgradeTo")
+            if "upgrades" in item:
+                upgrades = item["upgrades"]
+                if not isinstance(upgrades, list) or not 1 <= len(upgrades) <= 3 or any(not isinstance(one, str) or not ID_RE.match(one) for one in upgrades):
+                    errors.append(f"{item_id}: złe upgrades")
             if "race" in item and item.get("race") not in ("", None) and (not isinstance(item.get("race"), str) or not ID_RE.match(item.get("race", ""))):
                 errors.append(f"{item_id}: zła rasa")
             if "trains" in item:
@@ -969,6 +989,7 @@ def _check_two_camps_logic(logic, game_map, ids, by_id, errors):
     if not isinstance(verbs, list):
         errors.append("logic.verbs musi być listą")
         verbs = []
+    verbs = _without_upgrades(verbs, by_id, errors)
     unknown = [verb for verb in verbs if verb not in TWO_CAMPS_VERBS]
     if unknown:
         errors.append(f"nieznany czasownik {unknown[0]}")
@@ -1076,6 +1097,45 @@ def _check_start_life_and_builders(logic, game_map, errors, require_builders=Tru
             errors.append(f"{start_id}: brak budowniczego")
 
 
+def _check_upgrades(by_id, errors):
+    """A tree of towers, or of buildings that send soldiers: every upgrade has one building before it, the same size and a price. True when there is any."""
+    before = {}
+    for item_id, item in by_id.items():
+        upgrades = item.get("upgrades")
+        for one in upgrades if isinstance(upgrades, list) else []:
+            other = by_id.get(one) if isinstance(one, str) else None
+            if other is None:
+                errors.append(f"{item_id}: upgrades wskazuje nieznane id {one}")
+                continue
+            if item.get("role") not in ("tower", "production") or other.get("role") != item.get("role"):
+                errors.append(f"{item_id}: ulepszać można tylko wieżę w wieżę albo budynek z żołnierzami w taki sam")
+            if one in before:
+                errors.append(f"{one}: ulepszenie ma więcej niż jeden budynek przed sobą")
+            if other.get("size") != item.get("size"):
+                errors.append(f"{one}: ulepszenie musi mieć ten sam rozmiar")
+            if not other.get("cost"):
+                errors.append(f"{one}: ulepszenie musi kosztować")
+            before[one] = item_id
+    for one in before:
+        steps = 0
+        at = one
+        while at in before and steps <= 3:
+            at = before[at]
+            steps += 1
+        if steps > 3:
+            errors.append(f"{one}: za dużo stopni ulepszeń")
+    return bool(before)
+
+
+def _without_upgrades(verbs, by_id, errors):
+    """The verbs without the one for upgrades, which a map must have exactly when something can be upgraded."""
+    if not _check_upgrades(by_id, errors):
+        return verbs
+    if UPGRADE_VERB not in verbs:
+        errors.append("ulepszenia budynków wymagają czasownika upgrade")
+    return [verb for verb in verbs if verb != UPGRADE_VERB] + [UPGRADE_VERB] * (verbs.count(UPGRADE_VERB) - 1)
+
+
 def _check_tower_defense_logic(logic, game_map, ids, by_id, errors, scripted):
     required = ["schema", "mode", "verbs", "win", "life", "builders", "producers", "economy", "sell", "bounty", "build", "shop", "builder", "march", *(() if scripted else ("lives", "waves"))]
     if not _require_keys(logic, required, "logic", errors):
@@ -1087,6 +1147,7 @@ def _check_tower_defense_logic(logic, game_map, ids, by_id, errors, scripted):
     if not isinstance(verbs, list):
         errors.append("logic.verbs musi być listą")
         verbs = []
+    verbs = _without_upgrades(verbs, by_id, errors)
     unknown = [verb for verb in verbs if verb not in TOWER_DEFENSE_VERBS]
     if unknown:
         errors.append(f"nieznany czasownik {unknown[0]}")
@@ -1242,6 +1303,99 @@ def _check_rts_logic(logic, game_map, ids, by_id, catalog, errors):
     _check_number(march.get("leaveRadius"), 0, 8, "march.leaveRadius", errors, integer=True)
 
 
+def _check_board_info(info, manifest, file_map, errors):
+    keys = {"name", "note", "about", "how", "minPlayers", "maxPlayers", "pieces", "engine"}
+    if not _require_keys(info, sorted(keys), "board.json", errors):
+        return
+    extra = set(info) - keys - {"pace", "looks", "signs"}
+    if extra:
+        errors.append(f"board.json: nieznane pola {sorted(extra)}")
+    for key, (low, high) in BOARD_TEXTS.items():
+        if not isinstance(info[key], str) or not low <= len(info[key]) <= high:
+            errors.append(f"board.json {key}: od {low} do {high} znaków")
+    if (info["name"], info["minPlayers"], info["maxPlayers"], info["engine"]) != tuple(manifest.get(key) for key in ("displayName", "minPlayers", "players", "engine")):
+        errors.append("board.json i manifest.json mówią co innego")
+    if "pace" in info and (not _is_int(info["pace"]) or info["pace"] != 0 and not 300 <= info["pace"] <= 5000):
+        errors.append("board.json pace: od 300 do 5000")
+    looks, signs = info.get("looks", []), info.get("signs", [])
+    if not isinstance(looks, list) or not all(isinstance(look, dict) for look in looks) or not isinstance(signs, list):
+        errors.append("board.json: looks i signs to listy")
+        return
+    if info["pieces"] not in ("own", "cards") or (info["pieces"] == "own") != bool(looks) or len(looks) > BOARD_LOOKS:
+        errors.append(f"board.json: pieces own ma od 1 do {BOARD_LOOKS} looks, a cards nie ma żadnych")
+    ids = [look.get("id") for look in looks]
+    for look in looks:
+        name, picture = look.get("id"), look.get("picture", "")
+        fine = isinstance(name, str) and LOOK_RE.match(name) and ids.count(name) == 1
+        fine = fine and not set(look) - {"id", "shape", "color", "ink", "sign", "text", "picture"} and all(isinstance(value, str) for value in look.values())
+        fine = fine and look.get("shape", "") in BOARD_SHAPES | {""} and all(COLOR_RE.match(look[key]) for key in ("color", "ink") if look.get(key))
+        fine = fine and re.match(r"^[a-z]{0,24}$", look.get("sign", "")) and len(look.get("text", "")) <= 14
+        if not fine:
+            errors.append(f"board.json: zły wygląd {name}")
+        elif picture and f"pictures/{picture}.png" not in file_map:
+            errors.append(f"board.json: brak obrazka {picture}")
+    if len(signs) > 3 or not all(isinstance(sign, str) and (sign in ids if info["pieces"] == "own" else CARD_RE.match(sign)) for sign in signs):
+        errors.append("board.json signs: do trzech elementów gry")
+
+
+def _validate_board(manifest, files, file_map, total, errors, check_hash):
+    keys = ("schema", "id", "displayName", "author", "view", "license", "kind", "engine", "minPlayers", "players", "preview", "pictures", "hash", "bytes")
+    if _require_keys(manifest, keys, "manifest", errors):
+        if set(manifest) != set(keys):
+            errors.append(f"manifest: nieznane pola {sorted(set(manifest) - set(keys))}")
+        if manifest["schema"] != 3 or manifest["view"] != "board" or manifest["preview"] != "preview.png":
+            errors.append("manifest: planszówka ma schema 3, view board i preview.png")
+        if not isinstance(manifest["id"], str) or not ID_RE.match(manifest["id"]):
+            errors.append("manifest.id jest niepoprawne")
+        if not all(isinstance(manifest[key], str) and 1 <= len(manifest[key]) <= 48 for key in ("author", "license")):
+            errors.append("manifest: zły autor albo licencja")
+        if not _is_int(manifest["engine"]) or not 1 <= manifest["engine"] <= BOARD_ENGINE:
+            errors.append(f"manifest.engine od 1 do {BOARD_ENGINE}")
+        if not _is_int(manifest["minPlayers"]) or not _is_int(manifest["players"]) or not 1 <= manifest["minPlayers"] <= manifest["players"] <= 4:
+            errors.append("manifest: planszówka jest dla 1 do 4 graczy")
+    if total > BOARD_BYTES:
+        errors.append(f"planszówka ma {total} B, limit to 8 MB")
+    for name in BOARD_FILES:
+        if name not in file_map:
+            errors.append(f"brak pliku {name}")
+    pictures = [rel for rel in file_map if PICTURE_RE.match(rel)]
+    for rel, data in files:
+        _scan_secrets(rel, data, errors)
+        if rel not in BOARD_FILES and rel not in pictures:
+            errors.append(f"niedozwolony plik {rel}")
+        if rel in pictures or rel == "preview.png":
+            size = png_size(data)
+            if size is None or not 1 <= min(size) <= max(size) <= MAX_SPRITE_SIDE:
+                errors.append(f"{rel} musi być PNG do {MAX_SPRITE_SIDE} px")
+    # The client downloads what the manifest lists.
+    if manifest.get("pictures") != sorted(rel[len("pictures/"):-len(".png")] for rel in pictures):
+        errors.append("manifest.pictures nie zgadza się z obrazkami")
+    if len(pictures) > BOARD_PICTURES:
+        errors.append(f"planszówka ma najwyżej {BOARD_PICTURES} obrazków")
+    script = file_map.get("script.luau", b"")
+    try:
+        text = script.decode("utf-8")
+        if not text.strip() or len(script) > BOARD_SCRIPT or "\0" in text:
+            errors.append("script.luau musi być tekstem do 256 KB")
+        if SECRET_RE.search(text):
+            errors.append("script.luau: wygląda na klucz API albo sekret")
+    except UnicodeDecodeError:
+        errors.append("script.luau musi być tekstem UTF-8")
+    try:
+        if "board.json" in file_map:
+            _check_board_info(json.loads(file_map["board.json"].decode("utf-8")), manifest, file_map, errors)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        errors.append("board.json jest nieczytelny")
+    if check_hash:
+        if digest([("manifest.json", canonical_manifest(manifest)), *(file for file in files if file[0] != "manifest.json")]) != manifest.get("hash"):
+            errors.append("hash paczki się nie zgadza")
+        if manifest.get("bytes") != total:
+            errors.append("manifest.bytes nie zgadza się z rozmiarem paczki")
+    if errors:
+        raise PackError(errors)
+    return {"schema": 3, "id": manifest["id"], "kind": "board", "mode": None, "hash": manifest["hash"], "bytes": total}
+
+
 def validate_folder(folder, check_hash=True):
     folder = Path(folder)
     errors = []
@@ -1251,6 +1405,12 @@ def validate_folder(folder, check_hash=True):
     total = sum(len(data) for _, data in files)
     if total > MAX_BYTES:
         errors.append(f"paczka ma {total} B, limit to 32 MB")
+    try:
+        first = json.loads(file_map["manifest.json"].decode("utf-8")) if "manifest.json" in file_map else None
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise PackError([f"nieczytelny JSON: {error}"]) from error
+    if isinstance(first, dict) and first.get("kind") == "board":
+        return _validate_board(first, files, file_map, total, errors, check_hash)
     for required in ("manifest.json", "map.json", "logic.json", "preview.png"):
         if required not in file_map:
             errors.append(f"brak pliku {required}")

@@ -1,7 +1,9 @@
+const fs = require("node:fs");
 const http = require("node:http");
+const os = require("node:os");
 const { WebSocketServer, WebSocket } = require("ws");
 const { Room } = require("./room");
-const { readTicket } = require("./ticket");
+const { mayReadStats, readTicket } = require("./ticket");
 
 const STEP_MS = 100;
 const JOIN_WAIT_MS = 5_000;
@@ -10,15 +12,32 @@ const MAX_BUFFERED = 1024 * 1024;
 // One order per selected unit is a message, so a big army sends many at once.
 const MESSAGES_PER_SECOND = 400;
 
+const MB = 1024 * 1024;
+
+// The whole machine, because the table servers live on it too.
+function machine() {
+  const disk = fs.statfsSync(process.cwd());
+  return {
+    memoryMb: Math.round(os.totalmem() / MB), memoryFreeMb: Math.round(os.freemem() / MB),
+    diskMb: Math.round(disk.blocks * disk.bsize / MB), diskFreeMb: Math.round(disk.bavail * disk.bsize / MB),
+  };
+}
+
 function createMatchServer({ key, maxRooms = 200, limits = {}, log = () => {} }) {
   if (!key || key.length < 32) throw new Error("MATCH_TICKET_KEY must have at least 32 characters.");
   const rooms = new Map();
   // A ticket lives longer than its match. Without this list an old ticket would open the room again.
   const ended = new Map();
   const stats = { turns: 0, desyncs: 0, maxLateMs: 0, maxTickMs: 0 };
+  const startedAt = Date.now();
   let closing = false;
 
   const web = http.createServer((request, response) => {
+    if (request.method === "GET" && request.url === "/match" && mayReadStats(request.headers.authorization, key, Date.now())) {
+      response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      response.end(JSON.stringify({ rooms: rooms.size, max: maxRooms, players: sockets.clients.size, memoryMb: Math.round(process.memoryUsage().rss / MB), startedAt, desyncs: stats.desyncs, machine: machine() }));
+      return;
+    }
     const ok = request.method === "GET" && request.url === "/health";
     response.writeHead(ok ? 200 : 404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     response.end(ok ? '{"ok":true}' : '{"error":"not found"}');

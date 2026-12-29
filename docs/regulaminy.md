@@ -1,6 +1,6 @@
 # Regulamin i polityka prywatności
 
-Treść jest w `apps/web/legal.js`, strony to `/regulamin` i `/prywatnosc`. Linki: stopka każdej strony, zakup kredytów i ekran rejestracji Cognito (`infra/aws/provision-terms.py`).
+Treść jest w `apps/web/legal.js`, strony to `/terms` i `/privacy` (stare `/regulamin` i `/prywatnosc` prowadzą do nich). Linki: stopka każdej strony, zakup kredytów i ekran rejestracji Cognito (`infra/aws/provision-terms.py`).
 
 - Polityka opisuje to, co kod naprawdę robi. Nowy dostawca, nowe dane albo inny czas przechowywania wymagają zmiany `legal.js` w tym samym PR.
 - Zmiana regulaminu: nowy numer i data w `VERSION` oraz ten sam numer w `TERMS_VERSION` w `apps/api/payments.js` (pilnuje tego test). Graczy uprzedzamy 14 dni wcześniej.

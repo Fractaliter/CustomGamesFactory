@@ -4,20 +4,29 @@
   // A group and its pages. The number of things that wait comes with the overview.
   const MENU = [
     ["", [["overview", "Przegląd"]]],
-    ["Gracze", [["users", "Konta"], ["rooms", "Pokoje"]]],
+    ["Gracze", [["users", "Konta"], ["rooms", "Pokoje"], ["reports", "Zgłoszenia"]]],
     ["Treści", [["maps", "Oficjalne mapy"], ["how", "Instrukcje „Jak grać”"], ["models", "Modele 3D"]]],
     ["Pieniądze", [["payments", "Wpłaty i pakiety"], ["credits", "Kredyty graczy"]]],
-    ["System", [["keys", "Klucze i usługi"], ["audit", "Dziennik"]]],
+    ["System", [["keys", "Klucze i usługi"], ["usage", "Zużycie AWS"], ["audit", "Dziennik"]]],
   ];
   const VIEWS = MENU.flatMap(([, items]) => items.map(([id]) => id));
   const ACTIONS = {
     "user.block": "Blokada konta", "user.unblock": "Odblokowanie konta", "user.group.add": "Dodanie do grupy", "user.group.remove": "Zdjęcie z grupy", "user.mfa": "Wymuszenie MFA",
     "map.publish": "Mapa na półkę", "map.unpublish": "Mapa z półki", "map.how.write": "Instrukcja od agenta", "map.how.save": "Zapis instrukcji",
-    "room.close": "Zamknięcie pokoju", "key.replace": "Zmiana klucza", "key.test": "Próba usługi",
+    "room.close": "Zamknięcie pokoju", "report.close": "Zamknięcie zgłoszenia", "key.replace": "Zmiana klucza", "key.test": "Próba usługi",
     "credits.settings": "Ustawienia modeli", "credits.grant": "Zmiana kredytów", "payments.settings": "Ustawienia sprzedaży", "payments.mail": "Ponowne potwierdzenie zakupu",
   };
   const PAY_STATUS = { open: "Nieopłacona", paid: "Opłacona", refunded: "Zwrócona", check: "Do sprawdzenia", lost: "Przegrana reklamacja" };
   const ACCESS = [["off", "Wyłączone"], ["admin", "Tylko admin, do testów"], ["all", "Wszyscy gracze"]];
+  const SERVERS = { match: "Mecze", tables: "Planszówki oficjalne", "player-tables": "Planszówki graczy" };
+  const FUNCTIONS = { "customgamesfactory-lobby": "Strona i pokoje", "customgamesfactory-agent": "Agent", "customgamesfactory-models": "Modele 3D" };
+  // The names from the bill. The others stay as AWS writes them.
+  const SERVICES = {
+    "Amazon Virtual Private Cloud": "Publiczne adresy IP", "Amazon Elastic Compute Cloud - Compute": "Serwery", "EC2 - Other": "Dyski i transfer serwerów",
+    "Amazon Simple Storage Service": "Pliki (S3)", "Amazon DynamoDB": "Baza danych", "AWS Lambda": "Funkcje (Lambda)", "AWS Key Management Service": "Klucz szyfrujący",
+    "AWS Secrets Manager": "Sejf na klucze", "Amazon Route 53": "Domeny", "Amazon CloudFront": "CDN strony", "AWS Cost Explorer": "Odczyt kosztów", "Tax": "Podatek",
+  };
+  const dollars = (amount) => amount.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " USD";
   const zloty = (amount) => (amount / 100).toLocaleString("pl-PL", { minimumFractionDigits: 2 }) + " zł";
 
   function token() {
@@ -281,8 +290,12 @@
             if ((got = await ask("/admin/payments", "/admin/users"))) renderPayments(got[0], got[1].users || []);
           } else if (view === "rooms") {
             if ((got = await ask("/admin/rooms"))) renderRooms(got[0].rooms || []);
+          } else if (view === "reports") {
+            if ((got = await ask("/admin/reports"))) renderReports(got[0].reports || []);
           } else if (view === "keys") {
             if ((got = await ask("/admin/keys"))) renderKeys(got[0].keys || {});
+          } else if (view === "usage") {
+            if ((got = await ask("/admin/usage"))) renderUsage(got[0].usage);
           } else if ((got = await ask("/admin/audit"))) renderAudit(got[0].audit || []);
           showNav();
         } catch (error) {
@@ -383,7 +396,7 @@
           const row = document.createElement("tr");
           row.append(
             cell(user.email || user.username),
-            cell(!user.enabled ? "Zablokowane" : user.status === "CONFIRMED" ? "Aktywne" : user.status === "UNCONFIRMED" ? "Bez potwierdzenia e-maila" : user.status),
+            cell(!user.enabled ? "Zablokowane" : user.status === "CONFIRMED" ? "Aktywne" : user.status === "EXTERNAL_PROVIDER" ? "Aktywne, wchodzi przez Google" : user.status === "UNCONFIRMED" ? "Bez potwierdzenia e-maila" : user.status),
             cell(user.mfa ? "tak" : "nie"),
             cell((user.groups || []).join(", ") || "—"),
           );
@@ -393,7 +406,7 @@
           }));
           // The API does not let anybody give this group, so there is only the way back.
           if (user.groups.includes("admin") && user.username !== me) actions.append(button("Zdejmij admin", () => act(user, "/group", { group: "admin", enabled: false })));
-          if (!user.mfa) actions.append(button("Wymuś MFA", () => act(user, "/mfa")));
+          if (!user.mfa && user.status !== "EXTERNAL_PROVIDER") actions.append(button("Wymuś MFA", () => act(user, "/mfa")));
           row.append(actions);
           return row;
         });
@@ -699,6 +712,32 @@
         return box;
       }
 
+      function renderReports(reports) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Zgłoszenia"), el("p", "muted", "Gracze wysyłają je z gry. Odpowiedz bez zwłoki: zablokuj konto (Konta), zdejmij mapę albo zamknij zgłoszenie, gdy jest niesłuszne."));
+        if (!reports.length) return main.append(el("p", "muted", "Nie ma zgłoszeń."));
+        const kinds = { chat: "Wiadomość", player: "Gracz", room: "Pokój", map: "Mapa" };
+        const reasons = { insult: "Obrażanie", sex: "Treści seksualne", hate: "Nienawiść albo przemoc", cheat: "Oszukiwanie", spam: "Spam", other: "Inny powód" };
+        const table = el("table", "admin-table");
+        table.innerHTML = "<thead><tr><th>Kiedy</th><th>Co</th><th>Powód</th><th>Treść</th><th>Zgłasza</th><th></th></tr></thead>";
+        const body = document.createElement("tbody");
+        reports.forEach((item) => {
+          const row = document.createElement("tr");
+          const what = [kinds[item.kind], item.who, item.place, item.mapId].filter(Boolean).join(" · ");
+          row.append(cell(new Date(item.at).toLocaleString("pl-PL")), cell(what), cell(reasons[item.reason] || item.reason), cell([item.text, item.note].filter(Boolean).join(" — ")), cell(item.by));
+          const actions = document.createElement("td");
+          if (item.open) actions.append(button("Zamknij", async () => {
+            await api("/admin/reports/" + encodeURIComponent(item.id) + "/close", { method: "POST", body: {} });
+            load();
+          }));
+          else actions.append(el("span", "muted", "Zamknięte"));
+          row.append(actions);
+          body.append(row);
+        });
+        table.append(body);
+        main.append(table);
+      }
+
       function renderRooms(rooms) {
         main.innerHTML = "";
         main.append(el("h1", "", "Pokoje"));
@@ -817,6 +856,105 @@
         main.innerHTML = "";
         main.append(el("h1", "", "Dziennik"));
         main.append(auditTable(rows));
+      }
+
+      function renderUsage(usage) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Zużycie AWS"));
+        const time = (at) => new Date(at).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" });
+        const monthName = (month) => new Date(month + "-15").toLocaleDateString("pl-PL", { month: "long", year: "numeric" });
+        const bad = (text) => el("p", "side-note", text);
+        const closed = (part) => bad(part.problem === "access" ? "API nie ma jeszcze prawa do tych danych." : "Nie udało się tego odczytać. Spróbuj za chwilę.");
+        const stats = (cards) => {
+          const grid = el("div", "stats");
+          cards.forEach(([label, value, note]) => {
+            const card = el("div", "stat");
+            card.append(el("span", "muted", label), el("strong", "big-number", value));
+            if (note) card.append(el("span", "muted", note));
+            grid.append(card);
+          });
+          return grid;
+        };
+        const table = (heads, rows) => {
+          const body = document.createElement("tbody");
+          rows.forEach((cells) => {
+            const row = document.createElement("tr");
+            if (cells.bad) row.className = "is-bad";
+            row.append(...cells.map(cell));
+            body.append(row);
+          });
+          return tableOf(heads, body);
+        };
+
+        const cost = window.CGFStudio.block("Koszt w tym miesiącu", button("Odśwież", load));
+        if (usage.month.data) {
+          const { actual, forecast, limit, updatedAt } = usage.month.data;
+          if (actual > limit) cost.append(el("p", "error", "Limit miesiąca jest przekroczony."));
+          else if (forecast > limit) cost.append(bad("Prognoza jest wyższa niż limit."));
+          cost.append(stats([
+            ["Do tej pory", dollars(actual), updatedAt ? "Stan z " + time(updatedAt) : ""],
+            ["Prognoza na cały miesiąc", forecast === null ? "—" : dollars(forecast), forecast === null ? "AWS jeszcze jej nie podał" : ""],
+            ["Limit", dollars(limit), "Wydano " + Math.round(actual / limit * 100) + "%"],
+          ]));
+        } else cost.append(closed(usage.month));
+        cost.append(el("p", "muted", "To rachunek całego konta AWS, razem z projektem zrobpostep. AWS liczy koszty kilka razy dziennie, więc dzisiejsze pojawią się później."));
+
+        const servers = window.CGFStudio.block("Serwery gier");
+        const seen = usage.servers.data || [];
+        if (usage.servers.problem) servers.append(closed(usage.servers));
+        else if (!seen.length) servers.append(el("p", "muted", "Żaden serwer nie jest podłączony."));
+        else {
+          servers.append(table(["Serwer", "Stan", "Gry teraz", "Gracze", "Pamięć", "Działa od"], seen.map((server) => {
+            const got = server.stats;
+            const state = !server.on ? "Nie odpowiada" : server.open ? "Działa" : "Działa, bez nowych gier";
+            const cells = [SERVERS[server.kind], state, ...(got ? [got.rooms + " z " + got.max, String(got.players), got.memoryMb + " MB", time(got.startedAt)] : ["—", "—", "—", "—"])];
+            cells.bad = !server.on;
+            return cells;
+          })));
+          if (seen.some((server) => server.on && !server.stats)) servers.append(el("p", "muted", "Kreski przy działającym serwerze oznaczają, że nie podaje on jeszcze liczb."));
+          const desyncs = seen.reduce((sum, server) => sum + ((server.stats && server.stats.desyncs) || 0), 0);
+          if (desyncs) servers.append(bad("Mecze, w których gracze widzieli co innego, od startu serwera: " + desyncs + "."));
+        }
+
+        const machine = window.CGFStudio.block("Maszyna z serwerami gier");
+        const inside = (seen.find((server) => server.stats && server.stats.machine) || { stats: {} }).stats.machine;
+        const cards = [];
+        if (usage.metrics.data) {
+          const { cpu, cpuMax, credits, failed } = usage.metrics.data.machine;
+          const percent = (value) => (value === null ? "—" : value.toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + "%");
+          if (failed) machine.append(el("p", "error", "AWS zgłasza awarię maszyny."));
+          cards.push(["Procesor", percent(cpu), "Najwięcej w 24 h: " + percent(cpuMax)], ["Zapas mocy procesora", credits === null ? "—" : String(Math.round(credits)), "Przy zerze maszyna zwalnia"]);
+        } else machine.append(closed(usage.metrics));
+        if (inside) {
+          cards.push(["Wolna pamięć", inside.memoryFreeMb + " MB", "z " + inside.memoryMb + " MB"]);
+          cards.push(["Wolny dysk", (inside.diskFreeMb / 1024).toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + " GB", "z " + (inside.diskMb / 1024).toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + " GB"]);
+        }
+        if (cards.length) machine.append(stats(cards));
+
+        const calls = window.CGFStudio.block("Funkcje, ostatnie 24 godziny");
+        if (usage.metrics.data) {
+          calls.append(table(["Funkcja", "Wywołania", "Błędy"], usage.metrics.data.functions.map((item) => {
+            const cells = [FUNCTIONS[item.name] || item.name, item.calls.toLocaleString("pl-PL"), item.errors.toLocaleString("pl-PL")];
+            cells.bad = item.errors > 0;
+            return cells;
+          })));
+        } else calls.append(closed(usage.metrics));
+
+        const past = window.CGFStudio.block("Za co płacimy");
+        if (usage.costs.data) {
+          const [now, before] = usage.costs.data.months;
+          if (now) {
+            const names = [...new Set([now, before].filter(Boolean).flatMap((month) => month.services.map((item) => item.name)))];
+            const of = (month, name) => { const item = month && month.services.find((one) => one.name === name); return item ? dollars(item.amount) : "—"; };
+            past.append(table(["Usługa", monthName(now.month), ...(before ? [monthName(before.month)] : [])], names.map((name) => [SERVICES[name] || name, of(now, name), ...(before ? [of(before, name)] : [])])));
+          }
+          past.append(el("h3", "", "Ostatnie miesiące"), table(["Miesiąc", "Razem z podatkiem"], usage.costs.data.months.map((month) => [monthName(month.month), dollars(month.total)])));
+          past.append(el("p", "muted", "Stan z " + time(usage.costs.data.at) + ". Ta część odświeża się raz na dobę, bo AWS bierze 0,01 USD za każde pytanie."));
+        } else past.append(closed(usage.costs));
+
+        const stack = el("div", "side-stack");
+        stack.append(cost, servers, machine, calls, past);
+        main.append(stack);
       }
 
       function auditTable(rows) {
