@@ -394,7 +394,7 @@
           const row = document.createElement("tr");
           row.append(
             cell(user.email || user.username),
-            cell(!user.enabled ? "Zablokowane" : user.status === "CONFIRMED" ? "Aktywne" : user.status === "UNCONFIRMED" ? "Bez potwierdzenia e-maila" : user.status),
+            cell(!user.enabled ? "Zablokowane" : user.status === "CONFIRMED" ? "Aktywne" : user.status === "EXTERNAL_PROVIDER" ? "Aktywne, wchodzi przez Google" : user.status === "UNCONFIRMED" ? "Bez potwierdzenia e-maila" : user.status),
             cell(user.mfa ? "tak" : "nie"),
             cell((user.groups || []).join(", ") || "—"),
           );
@@ -404,7 +404,7 @@
           }));
           // The API does not let anybody give this group, so there is only the way back.
           if (user.groups.includes("admin") && user.username !== me) actions.append(button("Zdejmij admin", () => act(user, "/group", { group: "admin", enabled: false })));
-          if (!user.mfa) actions.append(button("Wymuś MFA", () => act(user, "/mfa")));
+          if (!user.mfa && user.status !== "EXTERNAL_PROVIDER") actions.append(button("Wymuś MFA", () => act(user, "/mfa")));
           row.append(actions);
           return row;
         });

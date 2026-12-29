@@ -5,6 +5,15 @@
     state: "cgf.pkce.state",
     tokens: "cgf.tokens",
     afterAuth: "cgf.afterAuth",
+    joined: "cgf.joined",
+  };
+
+  // The answers of apps/api/signup.js.
+  const REFUSED = {
+    CGF_LINKED: "Połączyliśmy Google z Twoim kontem. Wejdź jeszcze raz.",
+    CGF_ADMIN: "To konto wchodzi tylko e-mailem i hasłem.",
+    CGF_BLOCKED: "To konto jest zablokowane.",
+    CGF_UNVERIFIED: "Google nie potwierdza tego adresu e-mail. Wejdź e-mailem.",
   };
 
   const app = document.getElementById("app");
@@ -88,7 +97,7 @@
     window.location.assign("/logowanie" + (path === "/signup" ? "?konto=nowe" : ""));
   }
 
-  async function openCognito(path) {
+  async function openCognito(path, provider) {
     if (!ready()) {
       renderError("Logowanie nie jest jeszcze skonfigurowane.");
       return;
@@ -106,6 +115,7 @@
       code_challenge: await challenge(verifier),
       code_challenge_method: "S256",
     });
+    if (provider) params.set("identity_provider", provider);
     window.location.assign(AUTH.domain + path + "?" + params.toString());
   }
 
@@ -113,7 +123,16 @@
     const params = new URLSearchParams(window.location.search);
     const error = params.get("error");
     if (error) {
-      renderError(params.get("error_description") || error);
+      const text = params.get("error_description") || error;
+      // The first entry with Google has just joined an account with a password. Now it opens, so the player does not have to click again.
+      const ours = params.get("state") && params.get("state") === sessionStorage.getItem(STORE.state);
+      if (/CGF_LINKED/.test(text) && ours && !sessionStorage.getItem(STORE.joined)) {
+        sessionStorage.setItem(STORE.joined, "1");
+        await openCognito("/oauth2/authorize", "Google");
+        return;
+      }
+      const known = Object.keys(REFUSED).find((word) => text.includes(word));
+      renderError(known ? REFUSED[known] : text);
       return;
     }
     const code = params.get("code");
@@ -144,6 +163,7 @@
     writeTokens(tokens);
     sessionStorage.removeItem(STORE.verifier);
     sessionStorage.removeItem(STORE.state);
+    sessionStorage.removeItem(STORE.joined);
     const next = sessionStorage.getItem(STORE.afterAuth);
     sessionStorage.removeItem(STORE.afterAuth);
     const allowed = /^\/(admin|editor|resources|my-maps|studio|credits|account)(\/|$)/.test(next || "");
@@ -680,7 +700,7 @@
     }
     if (path === "/logowanie") {
       if (currentUser()) window.location.replace("/lobby");
-      else window.CGFLogin.render(app, { open: openCognito, fresh: new URLSearchParams(window.location.search).get("konto") === "nowe" });
+      else window.CGFLogin.render(app, { open: openCognito, google: AUTH.google === true, fresh: new URLSearchParams(window.location.search).get("konto") === "nowe" });
       return;
     }
     if (path === "/callback") {

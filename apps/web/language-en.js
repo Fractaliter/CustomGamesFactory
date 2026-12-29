@@ -32,7 +32,10 @@
   "Regulamin": "Terms", "Prywatność": "Privacy", "Kontakt i zgłoszenia": "Contact and reports",
 
   // Signing in
-  "Zaloguj się": "Sign in", "Załóż konto": "Create an account", "Wejdź e-mailem": "Sign in with e-mail", "Załóż konto e-mailem": "Sign up with e-mail", "Jedno konto na stronę i do CGFClient.": "One account for the site and CGFClient.",
+  "Zaloguj się": "Sign in", "Załóż konto": "Create an account", "Wejdź e-mailem": "Sign in with e-mail", "Wejdź przez Google": "Continue with Google", "albo": "or",
+  "Połączyliśmy Google z Twoim kontem. Wejdź jeszcze raz.": "Google is now connected to your account. Sign in once more.", "To konto wchodzi tylko e-mailem i hasłem.": "This account signs in only with e-mail and password.",
+  "To konto jest zablokowane.": "This account is blocked.", "Google nie potwierdza tego adresu e-mail. Wejdź e-mailem.": "Google does not confirm this e-mail address. Sign in with e-mail.",
+  "Załóż konto e-mailem": "Sign up with e-mail", "Jedno konto na stronę i do CGFClient.": "One account for the site and CGFClient.",
   "Zakładając konto, akceptujesz": "By creating an account you accept the", "regulamin": "terms (in Polish)", ". Co robimy z danymi, opisuje": ". What we do with data is in the", "polityka prywatności": "privacy policy (in Polish)",
 
   // Launching the game

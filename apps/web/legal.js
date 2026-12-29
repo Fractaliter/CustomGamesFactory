@@ -55,6 +55,7 @@
       ["1. Administrator", "Administratorem Twoich danych jest " + OWNER + ". W sprawach danych pisz na " + MAIL + "."],
       ["2. Jakie dane mamy", [
         "Konto: adres e-mail, nick, numer konta i daty. Hasło trzyma usługa logowania Amazon Cognito, w postaci, której nie da się odczytać. My go nie widzimy.",
+        "Wejście przez Google, jeśli je wybierzesz: Google podaje nam adres e-mail, informację, czy jest potwierdzony, i stały numer Twojego konta Google. Niczego więcej z Google nie zapisujemy.",
         "Gra: pokoje, w których jesteś, Twój wybór w pokoju i przebieg meczu potrzebny do jego rozegrania.",
         "Czat: treść wiadomości i nick.",
         "Studio: opisy i rozmowy z agentem, mapy, modele i ich historia.",
@@ -71,6 +72,7 @@
       ["4. Co widzą inni", "Inni gracze widzą Twój nick, wiadomości na czacie, pokoje, do których wchodzisz, i mapy, które publikujesz, razem z nickiem autora. Adresu e-mail nie pokazujemy."],
       ["5. Komu przekazujemy dane", [
         "Amazon Web Services: serwery, logowanie, baza i pliki. Dane trzymamy w regionie Frankfurt w Niemczech.",
+        "Google: gdy wchodzisz przez Google, dowiaduje się, że logujesz się w Serwisie. Za te dane odpowiada jako osobny administrator.",
         "Anthropic: opis mapy i rozmowa z agentem, gdy używasz agenta na swoim kluczu.",
         "Tripo: opis modelu 3D, gdy zlecasz jego wykonanie. Nie przekazujemy e-maila ani nicku.",
         "Stripe: płatności. Od nas dostaje numer zamówienia i kwotę, a resztę podajesz na jego stronie. Stripe odpowiada też za część danych jako osobny administrator.",
