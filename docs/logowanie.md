@@ -86,7 +86,7 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 - Hasło: polityka Cognito, nie własny regulator.
 - MFA: włączone jako opcja (aplikacja TOTP), nie jako obowiązek dla każdego gracza. Grupa `admin` wymaga MFA.
 - Grupy: gracze nie dostają grupy przy rejestracji. `admin` otwiera `/admin`. `author` jest na później.
-- Google: kod gotowy, jeszcze niewłączony dla graczy. Apple później. Oba jako dostawca w tej samej puli, nie jako osobny system kont.
+- Google: włączone 29 grudnia 2026. Apple później. Oba jako dostawca w tej samej puli, nie jako osobny system kont.
 - Ochrona adaptacyjna Cognito (nietypowe logowania): warta włączenia, gdy pojawią się prawdziwi użytkownicy. Nie blokuje postawienia przycisku.
 
 ## Czego strona nie robi
@@ -109,7 +109,7 @@ Identity Pool nie jest częścią przycisku „Zaloguj”. Dojdzie, gdy zalogowa
 
 1. Identity Pool przy uploadzie pliku prosto do S3.
 2. Panel `/admin` jest opisany w `docs/admin.md`.
-3. Logowanie przez Google i Apple, na stronie i w grze, w tej samej puli Cognito. Google czeka na próbę i włączenie, Apple na członkostwo. Konta na ten sam e-mail łączy `apps/api/signup.js`.
+3. Logowanie przez Google i Apple, na stronie i w grze, w tej samej puli Cognito. Google działa na stronie, Apple czeka na członkostwo. Konta na ten sam e-mail łączy `apps/api/signup.js`.
 4. Wygląd ekranu logowania i rejestracji. Dziś to domyślny, jasny ekran Cognito po angielsku. Ma pasować do strony i być po polsku, o ile Cognito na to pozwala.
 
 Plan punktów 3 i 4: `docs/plan-logowania.md`.
