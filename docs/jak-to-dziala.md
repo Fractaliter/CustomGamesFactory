@@ -15,7 +15,7 @@ Pierwszy widok to strategia izometryczna, jak Warcraft III. Akcja 3D jest nastę
 | Część | Stan |
 |-------|------|
 | Marka i domena | `https://customgamesfactory.com` i `https://www.customgamesfactory.com` serwują landing. Certyfikat z `us-east-1`, CloudFront `E3J785N4DLVDWF`. |
-| Landing | Jedna grafika: `logo-rock.jpg`. Kod na `main`. |
+| Landing | Logo z napisem: `logo-name.png`. Wszystkie rozmiary rysuje `tools/make_logo.py`. Kod na `main`. |
 | Magazyn surowy | Bucket `customgamesfactory-uploads-000475613569`, prywatny, bez CloudFront. |
 | Magazyn paczek | Bucket `customgamesfactory-packs-000475613569`, CloudFront `EZTTEB8J8AFUI` (`https://dcebka9tigz8y.cloudfront.net`). Pusty produktowo: nie ma jeszcze opublikowanej paczki. |
 | Kontrakt paczki | `packages/pack-schema/manifest.schema.json`: schema, id, nazwa, autor, `view`, licencja, hash SHA-256, modele GLB do 20 000 tris. |

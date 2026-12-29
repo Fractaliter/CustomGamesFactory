@@ -58,7 +58,7 @@
     if (helped) panel.querySelectorAll("details")[fresh ? 1 : 0].open = true;
     const rules = el("p", "muted", "Zakładając konto, akceptujesz ");
     const link = (href, text) => Object.assign(el("a", "", text), { href });
-    rules.append(link("/regulamin", "regulamin"), ". Co robimy z danymi, opisuje ", link("/prywatnosc", "polityka prywatności"), ".");
+    rules.append(link("/terms", "regulamin"), ". Co robimy z danymi, opisuje ", link("/privacy", "polityka prywatności"), ".");
     panel.append(rules);
     app.replaceChildren(panel);
   }

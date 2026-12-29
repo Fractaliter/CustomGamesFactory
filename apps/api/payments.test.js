@@ -92,7 +92,7 @@ describe("payments", () => {
     const { PAGES, VERSION } = require("../web/legal.js");
     const order = [...ddb.items.values()].find((item) => item.terms);
     assert.ok(VERSION.includes("Wersja " + order.terms + ","));
-    assert.ok(PAGES["/regulamin"] && PAGES["/prywatnosc"]);
+    assert.ok(PAGES["/terms"] && PAGES["/privacy"]);
   });
 
   it("adds credits once, only after a signed payment", async () => {

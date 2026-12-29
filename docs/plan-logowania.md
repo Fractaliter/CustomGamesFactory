@@ -76,7 +76,7 @@ Kluczy nie wysyłamy na czacie. Skrypt zapyta o nie w oknie na komputerze właś
 
 **Google, bez opłat:**
 
-1. Projekt w Google Cloud Console i ekran zgody: nazwa Custom Games Factory, e-mail kontaktowy, logo, strona główna, `/prywatnosc`, `/regulamin`.
+1. Projekt w Google Cloud Console i ekran zgody: nazwa Custom Games Factory, e-mail kontaktowy, logo, strona główna, `/privacy`, `/terms`.
 2. Zakresy tylko `openid`, `email` i `profile`.
 3. Klient OAuth typu „aplikacja internetowa” z adresem powrotu `https://auth.customgamesfactory.com/oauth2/idpresponse`. Na czas przejścia także `https://customgamesfactory.auth.eu-central-1.amazoncognito.com/oauth2/idpresponse`.
 4. Potwierdzenie domeny w Google Search Console. Wpis DNS dodamy my.

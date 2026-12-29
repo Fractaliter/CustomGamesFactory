@@ -55,7 +55,7 @@ jobs:
           curl -fsS http://127.0.0.1:8088/resources.js | grep -q "/resources"
           curl -fsS http://127.0.0.1:8088/studio.js | grep -q "CGFStudio"
           curl -fsS http://127.0.0.1:8088/credits | grep -q "Custom Games Factory"
-          curl -fsS http://127.0.0.1:8088/regulamin | grep -q "/legal.js"
+          curl -fsS http://127.0.0.1:8088/terms | grep -q "/legal.js"
           curl -fsS http://127.0.0.1:8088/legal.js | grep -q "Polityka prywatności"
           curl -fsS http://127.0.0.1:8088/logowanie | grep -q "/login.js"
           curl -fsS http://127.0.0.1:8088/login.js | grep -q "Załóż konto"
