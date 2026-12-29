@@ -37,7 +37,7 @@ Cognito samo nie łączy kont, więc ktoś z kontem na e-mail dostałby przez Go
 
 ## Własny adres logowania
 
-Dziś to `customgamesfactory.auth.eu-central-1.amazoncognito.com`. Proponuję `auth.customgamesfactory.com`. Google sprawdza, czy domeny należą do nas, zanim pokaże naszą nazwę i logo. Domeny Amazonu nie potwierdzimy.
+Strona i gra używają `auth.customgamesfactory.com`. Dawny adres `customgamesfactory.auth.eu-central-1.amazoncognito.com` działa dalej dla starszych wersji gry. Google sprawdza, czy domeny należą do nas, zanim pokaże naszą nazwę i logo. Domeny Amazonu nie potwierdzimy.
 
 Stary adres może działać obok nowego, więc obecne wersje gry nadal się zalogują. Sesja jest jednak osobna dla każdego adresu: gra uruchomiona ze strony poprosi o ponowne logowanie, dopóki sama nie przejdzie na nowy. Dlatego strona przechodzi na nowy adres razem z nową wersją gry.
 

@@ -20,7 +20,7 @@
     "http://localhost:8088/"
   ],
   "domainPrefix": "customgamesfactory",
-  "hostedUi": "https://customgamesfactory.auth.eu-central-1.amazoncognito.com",
+  "hostedUi": "https://auth.customgamesfactory.com",
   "issuer": "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_NorRzV51K",
   "callbackUrls": [
     "https://customgamesfactory.com/callback",
