@@ -221,4 +221,4 @@ async function preparePicture(bytes) {
   return { bytes: data, wide: info.width, high: info.height };
 }
 
-module.exports = { ModelProblem, prepareModel, preparePicture };
+module.exports = { MAX_BYTES, MAX_TRIANGLES, ModelProblem, cofactors, picture, prepareModel, preparePicture, put, tools, unit, uvReader };
