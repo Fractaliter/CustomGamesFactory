@@ -324,7 +324,8 @@ async function channelChat() {
 async function sayChannel(user, body, quiet) {
   const text = String(body.text || "").trim().slice(0, 120);
   if (!text) fail(400, "Pusta wiadomość.");
-  await notTooFast(ddb, TABLE, user.sub);
+  // Quiet: the line that a room has been opened or closed, not something a person wrote.
+  if (!quiet) await notTooFast(ddb, TABLE, user.sub);
   const item = (await getItem("CHANNEL", "META")) || { pk: "CHANNEL", sk: "META", chat: [] };
   item.chat = appendChat(item.chat, user.name, clean(text));
   await ddb.send(new PutCommand({ TableName: TABLE, Item: item }));

@@ -196,3 +196,11 @@ test("a mistake of ours does not tell the caller what is inside", async () => {
     rows.get = get;
   }
 });
+
+test("a room can be closed right after a line of chat", async () => {
+  const room = counting("closing");
+  room.row().status = "open";
+  assert.equal((await call("a", "POST", room.path + "/chat", { text: "koniec" })).status, 200);
+  assert.equal((await call("a", "POST", room.path + "/leave")).status, 200);
+  assert.equal(room.row(), undefined);
+});
