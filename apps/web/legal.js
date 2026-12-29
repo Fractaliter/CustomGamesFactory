@@ -26,7 +26,7 @@
         "Mapę możesz cofnąć z publikacji albo usunąć w Studiu."],
       ["7. Agent i sztuczna inteligencja", "Mapy i modele w Studiu tworzy sztuczna inteligencja na podstawie Twojego opisu. Wynik może zawierać błędy albo przypominać istniejące prace, więc sprawdź go przed publikacją.",
         "Agent map działa na Twoim własnym kluczu API Claude. Koszty użycia klucza rozlicza z Tobą firma Anthropic na swoich zasadach. Agent pokazuje szacowany koszt, ale ostateczna jest kwota u dostawcy. Klucz możesz usunąć w każdej chwili."],
-      ["8. Zgłaszanie treści i nasze decyzje", "Jeśli widzisz treść niezgodną z prawem albo z regulaminem, napisz na " + MAIL + ". Podaj, gdzie ona jest (adres strony, nazwa mapy albo nick), dlaczego ją zgłaszasz oraz swoje imię i e-mail. Przy treściach dotyczących krzywdzenia dzieci nie musisz podawać swoich danych.",
+      ["8. Zgłaszanie treści i nasze decyzje", "Jeśli widzisz treść niezgodną z prawem albo z regulaminem, napisz na " + MAIL + " albo użyj przycisku „Zgłoś” w grze. W e-mailu podaj, gdzie ona jest (adres strony, nazwa mapy albo nick), dlaczego ją zgłaszasz oraz swoje imię i e-mail. Przy treściach dotyczących krzywdzenia dzieci nie musisz podawać swoich danych.",
         "Potwierdzimy zgłoszenie i bez zbędnej zwłoki damy znać, co postanowiliśmy. Zgłoszenia i decyzje rozpatruje człowiek.",
         "Gdy treść albo zachowanie łamie prawo lub regulamin, możemy ukryć albo usunąć treść, wyprosić gracza z pokoju, a przy poważnych lub powtarzających się naruszeniach zablokować konto. Podamy Ci powód i podstawę decyzji. Możesz odwołać się e-mailem w ciągu 6 miesięcy, a niezależnie od tego iść do sądu albo złożyć skargę do Prezesa Urzędu Komunikacji Elektronicznej.",
         "Organy państw i Komisja Europejska kontaktują się z nami pod tym samym adresem, po polsku albo po angielsku."],
@@ -57,7 +57,8 @@
         "Konto: adres e-mail, nick, numer konta i daty. Hasło trzyma usługa logowania Amazon Cognito, w postaci, której nie da się odczytać. My go nie widzimy.",
         "Wejście przez Google, jeśli je wybierzesz: Google podaje nam adres e-mail, informację, czy jest potwierdzony, i stały numer Twojego konta Google. Niczego więcej z Google nie zapisujemy.",
         "Gra: pokoje, w których jesteś, Twój wybór w pokoju i przebieg meczu potrzebny do jego rozegrania.",
-        "Czat: treść wiadomości i nick.",
+        "Czat: treść wiadomości i nick. Wulgarne słowa zasłaniamy automatycznie.",
+        "Zgłoszenia z gry: czego dotyczą, powód, treść i nick osoby, która zgłasza. Trzymamy je najwyżej 12 miesięcy.",
         "Studio: opisy i rozmowy z agentem, mapy, modele i ich historia.",
         "Klucz API Claude, jeśli go podasz: zapisany w postaci zaszyfrowanej. Używa go tylko agent, gdy pracuje na Twoje polecenie.",
         "Kredyty i wpłaty: saldo, historia, kwota, data i stan płatności. Danych karty nie widzimy, podajesz je firmie Stripe.",
@@ -102,7 +103,22 @@
     ],
   };
 
-  const PAGES = { "/terms": TERMS, "/privacy": PRIVACY };
+  // Google Play and the App Store show this address next to the game, so it has to work without signing in and speak English too.
+  const DELETE = {
+    title: "Usuwanie konta",
+    lead: "Jak usunąć konto Custom Games Factory (gra CGFClient) i jego dane. / How to delete a Custom Games Factory account and its data.",
+    parts: [
+      ["W grze", "Opcje → Konto → Usuń konto. Konto znika od razu."],
+      ["Na stronie", "Zaloguj się na customgamesfactory.com, wejdź w Studio → Konto i kliknij „Usuń konto”."],
+      ["E-mailem", "Nie możesz się zalogować? Napisz na " + MAIL + " z adresu, na który założono konto. Usuniemy je w ciągu 30 dni."],
+      ["Co usuwamy", ["adres e-mail i dane logowania,", "nick,", "mapy, modele i niewykorzystane kredyty."],
+        "Zostają dane o płatnościach, których wymagają przepisy podatkowe, oraz zgłoszenia naruszeń, przechowywane najwyżej 12 miesięcy."],
+      ["In English", "In the game: Options → Account → Delete account. On the site: sign in, open Studio → Account and choose “Delete account”. If you cannot sign in, write to " + MAIL + " from the address of the account and we will delete it within 30 days.",
+        "We delete your e-mail address and sign-in data, nickname, maps, models and unused credits. We keep payment records required by tax law and reports of abuse for up to 12 months."],
+    ],
+  };
+
+  const PAGES = { "/terms": TERMS, "/privacy": PRIVACY, "/delete-account": DELETE };
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -133,7 +149,7 @@
     const article = el("article", "legal");
     article.translate = false;
     article.append(el("h1", "", page.title), el("p", "legal-lead", page.lead));
-    if (window.CGFLanguage && window.CGFLanguage.now === "en") {
+    if (path !== "/delete-account" && window.CGFLanguage && window.CGFLanguage.now === "en") {
       const note = el("p", "muted", "This page is available only in Polish. Questions in English are welcome: ");
       note.lang = "en";
       note.append(link(MAIL, "mailto:" + MAIL));

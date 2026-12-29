@@ -4,7 +4,7 @@
   // A group and its pages. The number of things that wait comes with the overview.
   const MENU = [
     ["", [["overview", "Przegląd"]]],
-    ["Gracze", [["users", "Konta"], ["rooms", "Pokoje"]]],
+    ["Gracze", [["users", "Konta"], ["rooms", "Pokoje"], ["reports", "Zgłoszenia"]]],
     ["Treści", [["maps", "Oficjalne mapy"], ["how", "Instrukcje „Jak grać”"], ["models", "Modele 3D"]]],
     ["Pieniądze", [["payments", "Wpłaty i pakiety"], ["credits", "Kredyty graczy"]]],
     ["System", [["keys", "Klucze i usługi"], ["usage", "Zużycie AWS"], ["audit", "Dziennik"]]],
@@ -13,7 +13,7 @@
   const ACTIONS = {
     "user.block": "Blokada konta", "user.unblock": "Odblokowanie konta", "user.group.add": "Dodanie do grupy", "user.group.remove": "Zdjęcie z grupy", "user.mfa": "Wymuszenie MFA",
     "map.publish": "Mapa na półkę", "map.unpublish": "Mapa z półki", "map.how.write": "Instrukcja od agenta", "map.how.save": "Zapis instrukcji",
-    "room.close": "Zamknięcie pokoju", "key.replace": "Zmiana klucza", "key.test": "Próba usługi",
+    "room.close": "Zamknięcie pokoju", "report.close": "Zamknięcie zgłoszenia", "key.replace": "Zmiana klucza", "key.test": "Próba usługi",
     "credits.settings": "Ustawienia modeli", "credits.grant": "Zmiana kredytów", "payments.settings": "Ustawienia sprzedaży",
   };
   const PAY_STATUS = { open: "Nieopłacona", paid: "Opłacona", refunded: "Zwrócona", check: "Do sprawdzenia", lost: "Przegrana reklamacja" };
@@ -290,6 +290,8 @@
             if ((got = await ask("/admin/payments", "/admin/users"))) renderPayments(got[0], got[1].users || []);
           } else if (view === "rooms") {
             if ((got = await ask("/admin/rooms"))) renderRooms(got[0].rooms || []);
+          } else if (view === "reports") {
+            if ((got = await ask("/admin/reports"))) renderReports(got[0].reports || []);
           } else if (view === "keys") {
             if ((got = await ask("/admin/keys"))) renderKeys(got[0].keys || {});
           } else if (view === "usage") {
@@ -691,6 +693,32 @@
         const box = field(label, input);
         box.value = () => input.value;
         return box;
+      }
+
+      function renderReports(reports) {
+        main.innerHTML = "";
+        main.append(el("h1", "", "Zgłoszenia"), el("p", "muted", "Gracze wysyłają je z gry. Odpowiedz bez zwłoki: zablokuj konto (Konta), zdejmij mapę albo zamknij zgłoszenie, gdy jest niesłuszne."));
+        if (!reports.length) return main.append(el("p", "muted", "Nie ma zgłoszeń."));
+        const kinds = { chat: "Wiadomość", player: "Gracz", room: "Pokój", map: "Mapa" };
+        const reasons = { insult: "Obrażanie", sex: "Treści seksualne", hate: "Nienawiść albo przemoc", cheat: "Oszukiwanie", spam: "Spam", other: "Inny powód" };
+        const table = el("table", "admin-table");
+        table.innerHTML = "<thead><tr><th>Kiedy</th><th>Co</th><th>Powód</th><th>Treść</th><th>Zgłasza</th><th></th></tr></thead>";
+        const body = document.createElement("tbody");
+        reports.forEach((item) => {
+          const row = document.createElement("tr");
+          const what = [kinds[item.kind], item.who, item.place, item.mapId].filter(Boolean).join(" · ");
+          row.append(cell(new Date(item.at).toLocaleString("pl-PL")), cell(what), cell(reasons[item.reason] || item.reason), cell([item.text, item.note].filter(Boolean).join(" — ")), cell(item.by));
+          const actions = document.createElement("td");
+          if (item.open) actions.append(button("Zamknij", async () => {
+            await api("/admin/reports/" + encodeURIComponent(item.id) + "/close", { method: "POST", body: {} });
+            load();
+          }));
+          else actions.append(el("span", "muted", "Zamknięte"));
+          row.append(actions);
+          body.append(row);
+        });
+        table.append(body);
+        main.append(table);
       }
 
       function renderRooms(rooms) {

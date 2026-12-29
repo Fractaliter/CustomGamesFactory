@@ -18,6 +18,7 @@ const { handleWebhook, readWallet, startCheckout } = require("./payments");
 const { handleMyModels, handleShelf } = require("./models");
 const { matchAccess } = require("./ticket");
 const { handleReport, report } = require("./errors");
+const { clean, isClean, sendReport } = require("./safety");
 const { boardOf, findBoard, isBoardRoom, pickTableServer } = require("./boards");
 const TABLE = process.env.TABLE_NAME;
 const LOBBY_TTL_SEC = 120;
@@ -90,6 +91,7 @@ exports.handler = async (event) => {
     const user = await identity(claims);
 
     if (method === "POST" && path === "/api/maps") fail(400, "Gracz jeszcze nie wgrywa map. Na półce są dwie oficjalne.");
+    if (method === "POST" && path === "/api/reports") return reply(200, await sendReport(ddb, TABLE, claims, user.name, body));
     if (method === "POST" && path === "/api/channel") return reply(200, await sayChannel(user, body));
     if (method === "POST" && path === "/api/lobbies") {
       await requireCurrentGameClient(event, claims);
@@ -322,7 +324,7 @@ async function sayChannel(user, body, quiet) {
   const text = String(body.text || "").trim().slice(0, 120);
   if (!text) fail(400, "Pusta wiadomość.");
   const item = (await getItem("CHANNEL", "META")) || { pk: "CHANNEL", sk: "META", chat: [] };
-  item.chat = appendChat(item.chat, user.name, text);
+  item.chat = appendChat(item.chat, user.name, clean(text));
   await ddb.send(new PutCommand({ TableName: TABLE, Item: item }));
   if (quiet) return { chat: item.chat };
   return { chat: item.chat };
@@ -333,6 +335,7 @@ async function createLobby(user, body) {
   const mapId = String(body.mapId || "");
   const slots = Number(body.slots);
   if (!name) fail(400, "Podaj nazwę gry.");
+  if (!isClean(name)) fail(400, "Ta nazwa zawiera niedozwolone słowo.");
   if (!isPlayerMapId(mapId) && !boardOf(mapId) && !allowedSlots(slots)) fail(400, "Gra ma 2, 4, 6 albo 8 miejsc.");
   const map = await requireOfferedMap(mapId, user);
   const table = map.view === "board";
@@ -518,8 +521,9 @@ async function sayRoom(id, user, body) {
   if (!text) fail(400, "Pusta wiadomość.");
   return publicLobby(await mutate(id, async (lobby) => {
     seated(lobby, user);
-    if (isWireLine(text)) appendWire(lobby, user.name, text);
-    pushChat(lobby, user.name, text);
+    const wire = isWireLine(text);
+    if (wire) appendWire(lobby, user.name, text);
+    pushChat(lobby, user.name, wire ? text : clean(text));
     lobby.expiresAt = freshExpiry();
     return lobby;
   }), user);

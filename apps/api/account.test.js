@@ -6,6 +6,7 @@ const {
   readAccount,
   displayName,
   releaseAccount,
+  deleteAccount,
 } = require("./account");
 
 function memoryDdb() {
@@ -59,12 +60,12 @@ const alice = { sub: "alice", email: "alice@example.com" };
 const bob = { sub: "bob", email: "bob@example.com" };
 
 describe("nickname", () => {
-  it("falls back to the email local part until a nick is saved", async () => {
+  it("shows nothing of the e-mail address until a nick is saved", async () => {
     const ddb = memoryDdb();
     const account = await readAccount(ddb, table, alice);
-    assert.equal(account.nickname, "alice");
+    assert.equal(account.nickname, "Gracz-alic");
     assert.equal(account.saved, false);
-    assert.equal(await displayName(ddb, table, alice), "alice");
+    assert.equal(await displayName(ddb, table, alice), "Gracz-alic");
   });
 
   it("reports a free nickname as available and saves it", async () => {
@@ -90,7 +91,7 @@ describe("nickname", () => {
       return true;
     });
     const account = await readAccount(ddb, table, bob);
-    assert.equal(account.nickname, "bob");
+    assert.equal(account.nickname, "Gracz-bob");
     assert.equal(account.saved, false);
   });
 
@@ -109,5 +110,21 @@ describe("nickname", () => {
     await releaseAccount(ddb, table, alice.sub);
     const checked = await checkNickname(ddb, table, bob, "Wilk");
     assert.equal(checked.available, true);
+  });
+});
+
+describe("Deleting an account from the game", () => {
+  const empty = () => ({ async send() { return { Items: [] }; } });
+
+  it("needs a word of confirmation and leaves the admin alone", async () => {
+    const never = async () => assert.fail("must not delete");
+    await assert.rejects(deleteAccount(empty(), "t", { sub: "u1" }, {}, never), /potwierdzenia/);
+    await assert.rejects(deleteAccount(empty(), "t", { sub: "u1", "cognito:groups": "[admin]" }, { confirm: "delete" }, never), /administratora/);
+  });
+
+  it("removes the same person who asks", async () => {
+    const gone = [];
+    assert.deepEqual(await deleteAccount(empty(), "t", { sub: "u1", "cognito:username": "Google_1" }, { confirm: "delete", sub: "u2" }, async (name) => gone.push(name)), { deleted: true });
+    assert.deepEqual(gone, ["Google_1"]);
   });
 });
