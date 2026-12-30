@@ -130,7 +130,7 @@ describe("3D models", () => {
         return send(200, { code: 0, data: { task_id: "lab-" + made.length } });
       }
       const id = request.url.split("/").pop();
-      if (id === "task-1") return send(200, { code: 0, data: { status: "success", credits_consumed: 40, output: { model_url: url + "/model.glb" } } });
+      if (id === "task-1") return send(200, { code: 0, data: { status: "success", credits_consumed: 40, output: { model_url: url + "/model.glb", rendered_image_url: url + "/preview.png" } } });
       const { kind, own } = made[Number(id.slice(4)) - 1];
       const output = kind === "rig-check" ? { riggable: true, rig_type: "biped" } : { model_url: url + "/model.glb" };
       return send(200, { code: 0, data: own || { status: "success", credits_consumed: { "rig-check": 0, rig: 25, retarget: 10 }[kind], output } });
@@ -214,7 +214,13 @@ describe("3D models", () => {
     world.ddb.items.get("USER#ala\tMODEL#" + id).updatedAt -= 6 * 60 * 1000;
     const { model } = await admin("GET", "/" + id);
     assert.deepEqual([model.status, model.figure.status], ["ready", "error"]);
+    await admin("POST", "/" + id + "/publish");
+    assert.equal((await shelf()).models.length, 1);
+    assert.match((await admin("GET", "/" + id)).model.figure.error, /stanęła/);
     await admin("POST", "/" + id + "/animate", {});
+    const going = (await admin("GET", "")).models[0];
+    assert.deepEqual([going.status, going.previewUrl], ["working", "signed:models/ala/" + id + "/preview"]);
+    await assert.rejects(admin("POST", "/" + id + "/kind", { kind: "other" }), /gotowy/);
     await work();
     assert.equal((await admin("GET", "/" + id)).model.figure.status, "ready");
   });

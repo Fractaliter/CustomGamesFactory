@@ -132,7 +132,8 @@ function publicModel(item) {
 
 async function withPreview(item, deps) {
   const model = publicModel(item);
-  if (model.status === "ready" && item.preview) model.previewUrl = await deps.link(item.preview);
+  // The picture is there as soon as the model is, also while its moves are being made.
+  if (item.file && item.preview && model.status !== "error") model.previewUrl = await deps.link(item.preview);
   return model;
 }
 
@@ -284,9 +285,18 @@ async function openModel(ddb, table, sub, id, deps) {
   return model;
 }
 
+// Only a ready model changes. When the work on its moves went silent, the record says so from now on.
+function settle(item) {
+  const model = publicModel(item);
+  if (model.status !== "ready") fail(400, "Ten model nie jest jeszcze gotowy.");
+  if (item.status === "ready") return;
+  item.status = "ready";
+  item.figure.error = model.figure.error;
+}
+
 async function setListed(ddb, table, sub, id, listed) {
   const item = await readOwned(ddb, table, sub, id);
-  if (item.status !== "ready") fail(400, "Ten model nie jest jeszcze gotowy.");
+  settle(item);
   if (listed) {
     await ddb.send(new PutCommand({
       TableName: table,
@@ -304,7 +314,7 @@ async function setListed(ddb, table, sub, id, listed) {
 async function setKind(ddb, table, sub, id, kind) {
   readKind(kind);
   const item = await readOwned(ddb, table, sub, id);
-  if (item.status !== "ready") fail(400, "Ten model nie jest jeszcze gotowy.");
+  settle(item);
   item.kind = kind;
   await ddb.send(new PutCommand({ TableName: table, Item: item }));
   const shown = item.listed && await getItem(ddb, table, SHELF, modelSk(id));
