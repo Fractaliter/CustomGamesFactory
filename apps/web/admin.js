@@ -812,7 +812,7 @@
         others.append(el("p", "muted", "Edytor map używa osobnego klucza Claude, który każdy wpisuje na swoim koncie."));
         const errors = window.CGFStudio.block("Błędy");
         const stack = el("div", "side-stack");
-        stack.append(problem, stripe, others, errors);
+        stack.append(problem, stripe, post, others, errors);
         main.append(stack);
         renderSentry(errors, keys.sentry || {});
       }
