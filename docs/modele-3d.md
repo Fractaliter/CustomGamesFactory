@@ -2,7 +2,7 @@
 
 Decyzja właściciela z 23 grudnia 2026. Opis → model 3D z Tripo → zasoby właściciela → publikacja w fabryce. Najpierw dla administratora, na kluczu fabryki. Potem dla graczy, za kredyty.
 
-Stan: modele działają na stronie z prawdziwym Tripo. Postacie z ruchami są gotowe w kodzie i sprawdzone na udawanym Tripo oraz na prawdziwych plikach z wcześniejszych prac. Prawdziwego zlecenia szkieletu przez API jeszcze nie było.
+Stan: generator jest wdrożony, ale fabryka nie ma jeszcze wpisanego klucza Tripo, więc przez stronę nie powstał żaden prawdziwy model. Postacie z ruchami są gotowe w kodzie i sprawdzone na udawanym Tripo oraz na prawdziwych plikach z wcześniejszych prac. Prawdziwego zlecenia szkieletu przez API jeszcze nie było.
 
 ## Krok 1. Administrator
 
