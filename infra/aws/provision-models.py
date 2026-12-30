@@ -114,10 +114,14 @@ def ensure_function(role_arn, package):
         aws("lambda", "update-function-configuration", "--function-name", NAME, *settings)
         aws("lambda", "wait", "function-updated", "--function-name", NAME)
     print("function ready")
-    # The whole account may run 10 functions at once, and the site needs most of them.
-    if not aws("lambda", "list-event-source-mappings", "--function-name", NAME)["EventSourceMappings"]:
+    # The account may run 1000 functions at once since the end of 2026. This keeps the bill and the load on others small.
+    scaling = "MaximumConcurrency=5"
+    links = aws("lambda", "list-event-source-mappings", "--function-name", NAME)["EventSourceMappings"]
+    if links:
+        aws("lambda", "update-event-source-mapping", "--uuid", links[0]["UUID"], "--scaling-config", scaling)
+    else:
         aws("lambda", "create-event-source-mapping", "--function-name", NAME, "--event-source-arn", QUEUE_ARN,
-            "--batch-size", "1", "--scaling-config", "MaximumConcurrency=2")
+            "--batch-size", "1", "--scaling-config", scaling)
         print("queue connected")
 
 

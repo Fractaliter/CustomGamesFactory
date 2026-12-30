@@ -2,7 +2,7 @@ const { describe, it, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { fakeDdb, fakeS3 } = require("../../tools/local-agent/fakes");
 const { handleAdminCredits } = require("./admin");
-const { handleMyModels } = require("./models");
+const { handleMyModels, readLow } = require("./models");
 const { releaseCredits } = require("./credits");
 const { handleJob } = require("../models/worker");
 
@@ -81,6 +81,35 @@ describe("credits", () => {
     assert.equal(await balance(), 20);
     assert.equal((await state()).models.length, 1);
     await assert.rejects(mine("POST", "", { prompt: "x", price: 10 }), /Cena się zmieniła/);
+  });
+
+  it("stops at the daily limit of all players and does not charge for it", async () => {
+    await handleAdminCredits("POST", "/api/admin/credits", ddb, "t", { access: "all", price: 50, daily: 80 }, "szef", async (name) => name, async () => {});
+    await grant(500);
+    await order();
+    await order();
+    await assert.rejects(order(), /jutro/);
+    assert.equal(await balance(), 400);
+    await assert.rejects(handleAdminCredits("POST", "/api/admin/credits", ddb, "t", { access: "all", price: 50, daily: 0 }, "szef", async (name) => name, async () => {}), /limit/);
+    // An order that does not go out gives its part of the day back.
+    ddb.items.clear();
+    await handleAdminCredits("POST", "/api/admin/credits", ddb, "t", { access: "all", price: 50, daily: 80 }, "szef", async (name) => name, async () => {});
+    await grant(50);
+    const two = await Promise.allSettled([order(), order()]);
+    assert.equal(two.filter((one) => one.status === "fulfilled").length, 1);
+    assert.equal([...ddb.items.values()].find((item) => item.sk.startsWith("MODELDAY#")).used, 40);
+  });
+
+  it("refuses rude words and tells the admin when Tripo has no credits", async () => {
+    await open("all");
+    await grant(50);
+    await assert.rejects(mine("POST", "", { prompt: "kurwa golem", price: 50 }), /niedozwolone/);
+    assert.equal(await readLow(ddb, "t"), 0);
+    answers = { post: { code: 2010 } };
+    await order();
+    await work();
+    assert.equal(await balance(), 50);
+    assert.ok(await readLow(ddb, "t"));
   });
 
   it("gives credits back once when Tripo makes nothing", async () => {

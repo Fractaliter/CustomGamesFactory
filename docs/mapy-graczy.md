@@ -12,7 +12,7 @@ python infra/aws/provision-agent.py --connect  łączy API strony, tylko dla gru
 python infra/aws/provision-agent.py --open     dla wszystkich
 ```
 
-Na czas testów wpuszcza tylko grupa `admin`: `AGENT_GROUPS` w API i `mapAgent: "admin"` w `apps/web/config.js`. Otwarcie dla wszystkich wymaga obu zmian. Push na `main` nie wgrywa funkcji agenta, więc po zmianie w `tools/sim` albo `apps/agent` trzeba uruchomić pierwszą komendę.
+Kto wchodzi, mówią dwa miejsca: `AGENT_GROUPS` w API i `mapAgent` w `apps/web/config.js`. Otwarcie dla wszystkich: najpierw komenda `--open`, potem strona z `mapAgent: true`. Komenda `--connect` zamyka API z powrotem do grupy `admin`. Push na `main` nie wgrywa funkcji agenta, więc po zmianie w `tools/sim` albo `apps/agent` trzeba uruchomić pierwszą komendę.
 
 ## Uruchomienie lokalne
 
@@ -26,12 +26,12 @@ Potem `http://localhost:8090/my-maps`. Pierwsza wersja ma udawany model i nic ni
 
 ## Gry z własnymi zasadami
 
-Administrator wybiera na `/my-maps` rodzaj „Gra z własnymi zasadami”. Droga jest ta sama: szkic, test w kliencie, publikacja. Różnice:
+Gracz wybiera w edytorze rodzaj „Gra z własnymi zasadami”. Droga jest ta sama: szkic, test w kliencie, publikacja. Różnice:
 
 - Pracuje inny agent: `cgf-sim game`. Pyta gracza, których jednostek z półki użyć, i czeka na odpowiedź. Dopiero potem pisze jednostki i skrypt.
 - Boty grają trzy mecze, a czwarty jest bez ruchu graczy. Bezczynni gracze muszą przegrać.
 - Jedna wiadomość to najwyżej 3 USD, 40 zapytań do modelu i 5 prób mapy.
-- `POST /api/my-maps` przyjmuje `kind: "script"` tylko od grupy `admin`, także po otwarciu map dla wszystkich.
+- Od 30 grudnia 2026 te gry mogą robić wszyscy, na swoim kluczu. Tylko dla grupy `admin` zostają planszówki.
 - Mapę testową otwiera klient od wersji 0.9.5: ma silnik skryptów i pobiera mapę w pokoju.
 
 Skrypt: `docs/skrypty-map.md`. Umiejętności agenta: `docs/umiejetnosci-agenta.md`.
@@ -135,7 +135,7 @@ Granica tej ochrony: agent w chmurze musi na chwilę odszyfrować klucz, żeby g
 - Osobna funkcja Lambda, w której `apps/agent/worker.js` uruchamia `cgf-sim talk --step` z `tools/sim`. To ten sam kod, który działa lokalnie. Program jest spakowany razem z funkcją, bez kontenera.
 - Jedno zadanie w kolejce SQS to jedna próba: zapytanie do modelu, złożenie paczki, mecz bota. Po próbie funkcja zapisuje stan i dokłada następną. Dzięki temu długa rozmowa nie przekracza limitu 15 minut.
 - Zapytanie do modelu nie powtarza się samo po błędzie, bo gracz zapłaciłby dwa razy.
-- Najwyżej dwie próby naraz na całe konto AWS na początek. Limit Lambdy wynosi dziś 10 równoczesnych wywołań razem z API strony i drugim projektem, więc agent bez tego ograniczenia mógłby zatrzymać stronę.
+- Najwyżej pięć prób naraz na całe konto AWS. Reszta czeka w kolejce. Limit Lambdy to od grudnia 2026 1000 równoczesnych wywołań, więc agent nie zatrzyma strony.
 - Jedno generowanie naraz na gracza, najwyżej 5 prób na polecenie. Po każdej próbie widać zużycie i przybliżony koszt.
 - Rozmowa leży w prywatnym buckecie obok szkicu. Agent może odpowiedzieć tekstem albo oddać nową wersję mapy.
 
@@ -187,4 +187,4 @@ Następny klient wychodzi raz, z trybem MOBA (gotowy na `main`), mapami graczy i
 | Gracz wyda więcej, niż chciał | Limit prób, widoczny koszt, rada o limicie u dostawcy |
 | Obraźliwe nazwy i cudze marki | Zgłoszenia i zdejmowanie. Grafika tylko nasza, więc zostają nazwy |
 | Mapa psuje mecz 1v1 | Paczka to dane w sztywnych granicach. Hash sprawdza każdy klient |
-| Agent zajmuje limit Lambdy | Limit dwóch prób naraz, wniosek o większy limit konta |
+| Agent zajmuje limit Lambdy | Limit pięciu prób naraz |

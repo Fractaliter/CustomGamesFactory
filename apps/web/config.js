@@ -6,7 +6,7 @@ window.CGF_AUTH = {
   scopes: "openid email profile aws.cognito.signin.user.admin",
   apiBase: "/api",
   // Player maps: true for everyone, a Cognito group for tests, false for nobody. The API checks AGENT_GROUPS by itself.
-  mapAgent: "admin",
+  mapAgent: true,
   // The button "Wejdź przez Google". Set up by infra/aws/provision-google.py --live.
   google: true
 };

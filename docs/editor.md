@@ -15,4 +15,4 @@ Jedno menu boczne dla zalogowanego gracza (`apps/web/studio.js`): Start `/studio
 
 Agent pracuje na kluczu Claude zapisanym na koncie gracza (`/account`). To jeden klucz dla wszystkiego. Bez niego edytor prosi o klucz.
 
-Kto widzi agenta, mówi `mapAgent` w `config.js`, a pilnuje tego API (`AGENT_GROUPS`). Pozostali widzą oficjalne mapy i informację, że tworzenie jest w testach. Gry z własnymi zasadami robi na razie tylko administrator.
+Kto widzi agenta, mówi `mapAgent` w `config.js`, a pilnuje tego API (`AGENT_GROUPS`). Pozostali widzą oficjalne mapy i informację, że tworzenie jest w testach. Planszówki robi na razie tylko administrator.
