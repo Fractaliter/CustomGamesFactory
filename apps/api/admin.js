@@ -389,7 +389,7 @@ async function overview(ddb) {
     keys,
     money: moneyOf(pay),
     models: models.access,
-    todo: todoOf({ users, maps, keys, pay, models, reports }),
+    todo: todoOf({ users, maps, keys, pay, models, reports, low }),
     recent: audit.slice(0, 8),
   };
 }

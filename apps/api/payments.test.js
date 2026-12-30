@@ -263,5 +263,7 @@ describe("payments", () => {
     const set = { set: true };
     const todo = todoOf({ users: [{ groups: ["admin"], mfa: true }], maps: [{ listed: true, how: { text: "" } }], keys: { tripo: set, stripe: set, "stripe-webhook": set, sentry: set }, pay, models: { access: "off" } });
     assert.deepEqual(todo.map((item) => item.view), ["payments", "payments", "how"]);
+    const empty = todoOf({ users: [], maps: [], keys: { tripo: set, stripe: set, "stripe-webhook": set, sentry: set }, pay: { ...pay, payments: [] }, models: { access: "all" }, low: 1 });
+    assert.deepEqual(empty.map((item) => item.view), ["models", "payments"]);
   });
 });

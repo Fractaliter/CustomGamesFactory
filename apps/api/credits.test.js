@@ -110,6 +110,11 @@ describe("credits", () => {
     await work();
     assert.equal(await balance(), 50);
     assert.ok(await readLow(ddb, "t"));
+    // Tripo took nothing, so the day gets its part back, once.
+    const used = () => [...ddb.items.values()].find((item) => item.sk.startsWith("MODELDAY#")).used;
+    assert.equal(used(), 0);
+    await work();
+    assert.equal(used(), 0);
   });
 
   it("gives credits back once when Tripo makes nothing", async () => {

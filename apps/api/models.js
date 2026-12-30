@@ -5,7 +5,7 @@ const { S3Client, GetObjectCommand, DeleteObjectCommand } = require("@aws-sdk/cl
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 const { GetCommand, PutCommand, DeleteCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
-const { checkDaily, move, readBalance, readCredits, readSettings, takeDaily } = require("./credits");
+const { checkDaily, giveDaily, move, readBalance, readCredits, readSettings, takeDaily } = require("./credits");
 
 const MAX_PROMPT = 1024;
 const MAX_NAME = 48;
@@ -150,10 +150,12 @@ async function readOwned(ddb, table, sub, id) {
 }
 
 // Credits go back together with the record that says so. One order can be paid back once.
-function refund(ddb, table, item, condition, values) {
+async function refund(ddb, table, item, condition, values) {
   item.paid = false;
-  return move(ddb, table, item.ownerSub, { amount: item.price, ref: "refund#" + item.id + "#" + item.order, kind: "refund", note: item.name },
+  const stopped = await move(ddb, table, item.ownerSub, { amount: item.price, ref: "refund#" + item.id + "#" + item.order, kind: "refund", note: item.name },
     { Item: item, ConditionExpression: condition, ExpressionAttributeValues: values });
+  if (!stopped && item.day) await giveDaily(ddb, table, TRIPO_COST, item.day);
+  return stopped;
 }
 
 async function start(ddb, table, item, deps) {
@@ -165,12 +167,12 @@ async function start(ddb, table, item, deps) {
   item.startedAt = Date.now();
   item.updatedAt = Date.now();
   if (item.price && !item.paid) {
-    const giveBack = await takeDaily(ddb, table, TRIPO_COST);
+    item.day = await takeDaily(ddb, table, TRIPO_COST);
     item.paid = true;
     item.order = (item.order || 0) + 1;
     const stopped = await move(ddb, table, item.ownerSub, { amount: -item.price, ref: "model#" + item.id + "#" + item.order, kind: "model", note: item.name },
       before ? { Item: item, ConditionExpression: "step = :before", ExpressionAttributeValues: { ":before": before } } : { Item: item, ConditionExpression: "attribute_not_exists(pk)" });
-    if (stopped) await giveBack();
+    if (stopped) await giveDaily(ddb, table, TRIPO_COST, item.day);
     if (stopped === "poor") fail(402, "Masz za mało kredytów. Model kosztuje " + item.price + ".");
     if (stopped) fail(409, "Ten model już powstaje.");
   } else {

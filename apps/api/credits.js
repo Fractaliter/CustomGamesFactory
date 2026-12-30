@@ -83,7 +83,10 @@ async function readSettings(ddb, table) {
   return { access: ACCESS.includes(item.access) ? item.access : DEFAULTS.access, price: item.price || DEFAULTS.price, daily: item.daily || DEFAULTS.daily };
 }
 
-const dayKey = () => ({ pk: "SETTINGS", sk: "MODELDAY#" + new Date().toISOString().slice(0, 10) });
+const today = () => new Date().toISOString().slice(0, 10);
+// With the factory, because the models worker may only write to USER#.
+const dayKey = (day = today()) => ({ pk: owner("factory"), sk: "MODELDAY#" + day });
+const dayEnd = () => Math.floor(Date.now() / 1000) + 7 * 86400;
 const DAY_OVER = "Dzisiejsza pula nowych modeli dla graczy się skończyła. Spróbuj jutro.";
 
 async function checkDaily(ddb, table, cost, daily) {
@@ -91,23 +94,31 @@ async function checkDaily(ddb, table, cost, daily) {
   if ((item ? item.used : 0) + cost > daily) fail(409, DAY_OVER);
 }
 
-// Takes a part of the day. Returns the way to give it back when the order does not go out.
+// Takes a part of the day and returns which day it was, for giveDaily.
 async function takeDaily(ddb, table, cost) {
   const { daily } = await readSettings(ddb, table);
   if (cost > daily) fail(409, DAY_OVER);
-  const Key = dayKey();
-  const end = Math.floor(Date.now() / 1000) + 7 * 86400;
+  const day = today();
   try {
     await ddb.send(new UpdateCommand({
-      TableName: table, Key, UpdateExpression: "ADD used :cost SET expiresAt = :end",
+      TableName: table, Key: dayKey(day), UpdateExpression: "ADD used :cost SET expiresAt = :end",
       ConditionExpression: "attribute_not_exists(used) OR used < :most",
-      ExpressionAttributeValues: { ":cost": cost, ":most": daily - cost + 1, ":end": end },
+      ExpressionAttributeValues: { ":cost": cost, ":most": daily - cost + 1, ":end": dayEnd() },
     }));
   } catch (error) {
     if (error.name === "ConditionalCheckFailedException") fail(409, DAY_OVER);
     throw error;
   }
-  return () => ddb.send(new UpdateCommand({ TableName: table, Key, UpdateExpression: "ADD used :cost SET expiresAt = :end", ExpressionAttributeValues: { ":cost": -cost, ":end": end } }));
+  return day;
+}
+
+// For an order that did not go out or made nothing. A trouble here only leaves the limit of that day tighter.
+async function giveDaily(ddb, table, cost, day) {
+  try {
+    await ddb.send(new UpdateCommand({ TableName: table, Key: dayKey(day), UpdateExpression: "ADD used :cost SET expiresAt = :end", ExpressionAttributeValues: { ":cost": -cost, ":end": dayEnd() } }));
+  } catch (error) {
+    console.error("daily limit not given back: " + error.name);
+  }
 }
 
 async function saveSettings(ddb, table, body) {
@@ -147,4 +158,4 @@ async function releaseCredits(ddb, table, sub) {
   } while (from);
 }
 
-module.exports = { checkDaily, grant, move, readBalance, readCredits, readSettings, releaseCredits, saveSettings, takeDaily };
+module.exports = { checkDaily, giveDaily, grant, move, readBalance, readCredits, readSettings, releaseCredits, saveSettings, takeDaily };
