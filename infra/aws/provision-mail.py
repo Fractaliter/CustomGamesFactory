@@ -46,7 +46,7 @@ def main():
         print(f"next: add the domain {DOMAIN} in Mailjet, then run this again")
         return
     zone = next(item["Id"] for item in aws("route53", "list-hosted-zones-by-name", "--dns-name", DOMAIN)["HostedZones"] if item["Name"] == DOMAIN + ".")
-    present = {(item["Name"], item["Type"]) for item in aws("route53", "list-resource-record-sets", "--hosted-zone-id", zone)["ResourceRecordSets"]}
+    present = {item["Name"]: item for item in aws("route53", "list-resource-record-sets", "--hosted-zone-id", zone)["ResourceRecordSets"] if item["Type"] == "TXT"}
     wanted = {
         dns["DKIMRecordName"]: dns["DKIMRecordValue"], dns["OwnerShipTokenRecordName"]: dns["OwnerShipToken"],
         DOMAIN: dns["SPFRecordValue"], "_dmarc." + DOMAIN: "v=DMARC1; p=none",
@@ -56,8 +56,13 @@ def main():
         name = name.rstrip(".") + "."
         if not name.endswith("." + DOMAIN + ".") and name != DOMAIN + ".":
             raise SystemExit("unexpected record name: " + name)
-        # Only new names. A record that is already there stays as it is.
-        if (name, "TXT") in present:
+        old = present.get(name)
+        # The domain itself keeps its other texts, for example the one of Google, and gets SPF next to them.
+        if old and name == DOMAIN + "." and not any(record["Value"].startswith('"v=spf1') for record in old["ResourceRecords"]):
+            changes.append({"Action": "UPSERT", "ResourceRecordSet": {**old, "ResourceRecords": [*old["ResourceRecords"], {"Value": quoted(value)}]}})
+            continue
+        # Any other record that is already there stays as it is.
+        if old:
             print("already there:", name)
             continue
         changes.append({"Action": "CREATE", "ResourceRecordSet": {"Name": name, "Type": "TXT", "TTL": 1800, "ResourceRecords": [{"Value": quoted(value)}]}})
