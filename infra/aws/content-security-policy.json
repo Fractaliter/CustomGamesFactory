@@ -23,6 +23,7 @@
     "blob:",
     "https://customgamesfactory-uploads-000475613569.s3.eu-central-1.amazonaws.com",
     "https://dcebka9tigz8y.cloudfront.net",
+    "https://auth.customgamesfactory.com",
     "https://customgamesfactory.auth.eu-central-1.amazoncognito.com",
     "https://cognito-idp.eu-central-1.amazonaws.com",
     "http://127.0.0.1:17890",
