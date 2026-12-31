@@ -5,7 +5,7 @@ const path = require("path");
 const load = (name) => require(require.resolve(name, { paths: [__dirname, path.join(__dirname, "../api")] }));
 const { PutObjectCommand } = load("@aws-sdk/client-s3");
 const { GetCommand, PutCommand } = load("@aws-sdk/lib-dynamodb");
-const { ATTACKS, CHECK_SK, LOW, fileKey, publicModel, modelSk, orderText, owner, refund } = require("../api/models");
+const { ATTACKS, CHECK_SK, LOW, fileKey, publicModel, modelSk, orderText, owner, refund, unwanted } = require("../api/models");
 
 // The address with .com is the one for China and refuses keys made on the international site.
 const TRIPO = "https://openapi.tripo3d.ai/v3";
@@ -187,6 +187,7 @@ async function step(item, deps) {
     try {
       made = await ask(deps, key, "POST", "/generation/text-to-model", {
         prompt: orderText(item), model: MODEL, face_limit: item.faces, texture: true, pbr: true, texture_quality: "standard",
+        ...(unwanted(item) ? { negative_prompt: unwanted(item) } : {}),
       });
     } catch (error) {
       if (error instanceof Problem) throw error;

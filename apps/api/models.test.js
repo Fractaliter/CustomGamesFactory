@@ -225,6 +225,53 @@ describe("3D models", () => {
     assert.equal((await admin("GET", "/" + id)).model.figure.status, "ready");
   });
 
+  it("asks for one figure only", async () => {
+    await admin("POST", "", { prompt: "Ninja", kind: "unit", attack: "melee" });
+    await admin("POST", "", { prompt: "Skrzynia", kind: "other" });
+    await handleJob(world.jobs[0], workDeps());
+    await handleJob(world.jobs[1], workDeps());
+    assert.match(world.orders[0].negative_prompt, /two characters/);
+    assert.ok(world.orders[0].negative_prompt.length <= 255);
+    assert.equal("negative_prompt" in world.orders[1], false);
+  });
+
+  it("sends a lost step again, and nothing is ordered twice", async () => {
+    const { model } = await admin("POST", "", { prompt: "Golem" });
+    const record = () => world.ddb.items.get("USER#ala\tMODEL#" + model.id);
+    const [lost] = world.jobs.splice(0);
+    await admin("GET", "");
+    assert.equal(world.jobs.length, 0);
+    record().updatedAt -= 61 * 1000;
+    // Two pages open at the same time.
+    const [seen] = await Promise.all([admin("GET", ""), admin("GET", "")]);
+    assert.equal(seen.models[0].status, "working");
+    assert.deepEqual(world.jobs, [lost]);
+    await handleJob(world.jobs.shift(), workDeps());
+    await handleJob(lost, workDeps());
+    assert.equal(world.orders.length, 1);
+    await work();
+    assert.equal((await admin("GET", "")).models[0].status, "ready");
+  });
+
+  it("leaves a step that has begun alone, and gives up after three tries", async () => {
+    const { model } = await admin("POST", "", { prompt: "Golem" });
+    const record = () => world.ddb.items.get("USER#ala\tMODEL#" + model.id);
+    world.jobs = [];
+    for (let i = 0; i < 5; i++) {
+      record().updatedAt -= 61 * 1000;
+      await admin("GET", "");
+    }
+    assert.equal(world.jobs.length, 3);
+    record().updatedAt -= 6 * 60 * 1000;
+    assert.match((await admin("GET", "")).models[0].error, /stanęła/);
+    await admin("POST", "/" + model.id + "/retry");
+    world.jobs = [];
+    record().claimed = record().step;
+    record().updatedAt -= 61 * 1000;
+    await admin("GET", "");
+    assert.equal(world.jobs.length, 0);
+  });
+
   it("asks again for a paid model instead of ordering a new one", async () => {
     world.glb = Buffer.from("<html>");
     const id = await make();
