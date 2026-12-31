@@ -23,6 +23,7 @@ describe("3D models", () => {
       if (request.url === "/preview.png") return response.end(PNG);
       if (request.headers.authorization !== "Bearer " + KEY) return send(401, { code: 1002 });
       if (request.url === "/account/balance") return send(200, { code: 0, data: { balance: 120.5 } });
+      if (world.lab && !request.url.startsWith("/generation")) return world.lab(request, send, Buffer.concat(parts).toString());
       if (request.method === "POST") {
         world.orders.push(JSON.parse(Buffer.concat(parts)));
         if (world.drop) return request.socket.destroy();
@@ -38,7 +39,7 @@ describe("3D models", () => {
   beforeEach(() => {
     process.env.UPLOADS_BUCKET = "uploads";
     world = {
-      ddb: fakeDdb(), s3: fakeS3(), key: KEY, glb: GLB, orders: [], jobs: [], logs: [], audit: [],
+      ddb: fakeDdb(), s3: fakeS3(), key: KEY, glb: GLB, orders: [], jobs: [], waits: [], logs: [], audit: [],
       tasks: [
         { status: "running", progress: 40 },
         { status: "success", credits_consumed: 40, output: { model_url: url + "/model.glb", rendered_image_url: url + "/preview.png" } },
@@ -49,7 +50,8 @@ describe("3D models", () => {
   const apiDeps = () => ({ s3: world.s3, link: async (key) => "signed:" + key, queue: async (job) => { world.jobs.push(job); } });
   const workDeps = () => ({
     ddb: world.ddb, s3: world.s3, table: "t", bucket: "uploads", url, allowHttp: true,
-    key: async () => world.key, queue: async (job) => { world.jobs.push(job); }, log: (text) => world.logs.push(text),
+    figure: async (moves) => world.figure(moves),
+    key: async () => world.key, queue: async (job, seconds) => { world.jobs.push(job); world.waits.push(seconds); }, log: (text) => world.logs.push(text),
   });
   const admin = (method, route, body, sub) => handleAdminModels(method, "/api/admin/models" + route, world.ddb, "t", sub || "ala", body || {},
     async (action) => { world.audit.push(action); }, apiDeps());
@@ -112,6 +114,115 @@ describe("3D models", () => {
     await handleJob(job, workDeps());
     assert.equal(world.orders.length, 1);
     assert.equal(world.jobs.length, 1);
+  });
+
+  // Tripo that checks a figure, gives it a skeleton and makes its moves. change(kind, order) may answer in its own way.
+  function figures(change = () => null) {
+    const made = [];
+    world.figure = async (moves) => { world.made = moves; return { bytes: Buffer.from("figure"), triangles: 9, clips: moves.map(({ name }) => ({ name })) }; };
+    world.lab = (request, send, body) => {
+      if (request.method === "POST") {
+        const kind = request.url.split("/").pop();
+        const order = { kind, ...JSON.parse(body) };
+        const own = change(kind, order, made);
+        if (own && own.refuse) return send(own.refuse, { code: 2000 });
+        made.push({ ...order, own });
+        return send(200, { code: 0, data: { task_id: "lab-" + made.length } });
+      }
+      const id = request.url.split("/").pop();
+      if (id === "task-1") return send(200, { code: 0, data: { status: "success", credits_consumed: 40, output: { model_url: url + "/model.glb", rendered_image_url: url + "/preview.png" } } });
+      const { kind, own } = made[Number(id.slice(4)) - 1];
+      const output = kind === "rig-check" ? { riggable: true, rig_type: "biped" } : { model_url: url + "/model.glb" };
+      return send(200, { code: 0, data: own || { status: "success", credits_consumed: { "rig-check": 0, rig: 25, retarget: 10 }[kind], output } });
+    };
+    return made;
+  }
+
+  it("gives a figure a skeleton and four moves, each ordered once", async () => {
+    const made = figures();
+    const { model } = await admin("POST", "", { prompt: "Rycerz", attack: "ranged" });
+    await work();
+    assert.match(world.orders[0].prompt, /two-legged.*no weapon/);
+    assert.deepEqual(made.map((one) => [one.kind, one.input, one.animation]), [
+      ["rig-check", "task-1", undefined], ["rig", "task-1", undefined], ...["idle", "walk", "shoot", "fall"].map((name) => ["retarget", "lab-2", "preset:" + name])]);
+    assert.deepEqual(world.made.map((one) => [one.name, one.preset]), [["idle", "preset:idle"], ["run", "preset:walk"], ["attack", "preset:shoot"], ["death", "preset:fall"]]);
+    const ready = (await admin("GET", "/" + model.id)).model;
+    assert.deepEqual([ready.status, ready.credits, ready.figure.status, ready.figure.credits], ["ready", 40, "ready", 65]);
+    assert.equal(ready.figure.fileUrl, "signed:models/ala/" + model.id + "/figure.glb");
+    assert.ok(world.waits.includes(1) && world.waits.includes(10));
+    await assert.rejects(admin("POST", "/" + model.id + "/animate", { attack: "melee" }), /ma już ruchy/);
+    await admin("POST", "/" + model.id + "/delete");
+    assert.equal(world.s3.objects.size, 0);
+  });
+
+  it("orders again only the move that failed, and the model stays ready", async () => {
+    let bad = true;
+    const made = figures((kind, order) => (bad && order.animation === "preset:slash" ? { status: "failed", error_code: 3 } : null));
+    const id = await make();
+    await assert.rejects(admin("POST", "/" + id + "/animate", { attack: "constructor" }), /walki/);
+    await admin("POST", "/" + id + "/animate", { attack: "melee" });
+    await work();
+    let { model } = await admin("GET", "/" + id);
+    assert.deepEqual([model.status, model.figure.status], ["ready", "error"]);
+    assert.match(model.figure.error, /tylko ten ruch/);
+    assert.ok(model.fileUrl);
+    bad = false;
+    const before = made.length;
+    await admin("POST", "/" + id + "/animate", {});
+    await work();
+    ({ model } = await admin("GET", "/" + id));
+    assert.equal(model.figure.status, "ready");
+    assert.deepEqual(made.slice(before).map((one) => one.animation), ["preset:slash"]);
+    assert.equal(world.orders.length, 1);
+  });
+
+  it("does not pay for a skeleton of something without two legs", async () => {
+    const made = figures((kind) => (kind === "rig-check" ? { status: "success", output: { riggable: true, rig_type: "quadruped" } } : null));
+    const id = await make();
+    await admin("POST", "/" + id + "/animate", { attack: "melee" });
+    await work();
+    assert.match((await admin("GET", "/" + id)).model.figure.error, /dwóch nogach/);
+    assert.deepEqual(made.map((one) => one.kind), ["rig-check"]);
+    const { model } = await admin("POST", "", { prompt: "Wieża", kind: "tower" });
+    await work();
+    await assert.rejects(admin("POST", "/" + model.id + "/animate", { attack: "melee" }), /tylko postać/);
+    await assert.rejects(admin("POST", "", { prompt: "Wieża", kind: "tower", attack: "melee" }), /tylko postać/);
+  });
+
+  it("waits when Tripo is busy and takes a free second try when the file could not be made", async () => {
+    let busy = 2;
+    const made = figures((kind) => (kind === "retarget" && busy-- > 0 ? { refuse: 429 } : null));
+    const good = world.figure;
+    world.figure = async () => { throw new Error("sharp"); };
+    const id = await make();
+    await admin("POST", "/" + id + "/animate", { attack: "melee" });
+    await work();
+    assert.match((await admin("GET", "/" + id)).model.figure.error, /przygotować postaci/);
+    assert.equal(made.length, 6);
+    world.figure = good;
+    await admin("POST", "/" + id + "/animate", {});
+    await work();
+    assert.equal((await admin("GET", "/" + id)).model.figure.status, "ready");
+    assert.equal(made.length, 6);
+  });
+
+  it("does not lose the model when the work on its moves goes silent", async () => {
+    figures();
+    const id = await make();
+    await admin("POST", "/" + id + "/animate", { attack: "melee" });
+    world.jobs = [];
+    world.ddb.items.get("USER#ala\tMODEL#" + id).updatedAt -= 6 * 60 * 1000;
+    const { model } = await admin("GET", "/" + id);
+    assert.deepEqual([model.status, model.figure.status], ["ready", "error"]);
+    await admin("POST", "/" + id + "/publish");
+    assert.equal((await shelf()).models.length, 1);
+    assert.match((await admin("GET", "/" + id)).model.figure.error, /stanęła/);
+    await admin("POST", "/" + id + "/animate", {});
+    const going = (await admin("GET", "")).models[0];
+    assert.deepEqual([going.status, going.previewUrl], ["working", "signed:models/ala/" + id + "/preview"]);
+    await assert.rejects(admin("POST", "/" + id + "/kind", { kind: "other" }), /gotowy/);
+    await work();
+    assert.equal((await admin("GET", "/" + id)).model.figure.status, "ready");
   });
 
   it("asks again for a paid model instead of ordering a new one", async () => {

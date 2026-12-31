@@ -2,7 +2,7 @@
 
 Decyzja właściciela z 23 grudnia 2026. Opis → model 3D z Tripo → zasoby właściciela → publikacja w fabryce. Najpierw dla administratora, na kluczu fabryki. Potem dla graczy, za kredyty.
 
-Stan: krok 1 gotowy w kodzie, sprawdzony lokalnie na udawanym Tripo. Z prawdziwym Tripo jeszcze nie działał.
+Stan: generator jest wdrożony, ale fabryka nie ma jeszcze wpisanego klucza Tripo, więc przez stronę nie powstał żaden prawdziwy model. Postacie z ruchami są gotowe w kodzie i sprawdzone na udawanym Tripo oraz na prawdziwych plikach z wcześniejszych prac. Prawdziwego zlecenia szkieletu przez API jeszcze nie było.
 
 ## Krok 1. Administrator
 
@@ -50,9 +50,26 @@ merge do main                                    API i strona
 
 Push na `main` nie wgrywa funkcji modeli. Po zmianie w `apps/models` albo `apps/api/models.js` trzeba uruchomić drugą komendę.
 
-### Czego jeszcze nie ma
+### Postacie z ruchami, tylko administrator
 
-Model jest nieruchomą figurą. Szkielet, animacje i użycie modelu w mapie to osobny krok.
+```text
+opis → model → sprawdzenie → szkielet → stanie, chód, atak, śmierć → plik do gry
+       40 kr.  bez opłat     25 kr.     10 kr. za ruch              u nas
+```
+
+Ruchy wybiera się przy zamówieniu postaci albo później przyciskiem na karcie gotowego modelu (`POST .../{id}/animate`, `attack`: `melee` albo `ranged`). Gracze tego nie widzą.
+
+| Zasada | Jak |
+|--------|-----|
+| Bez podwójnej opłaty | Jedno zadanie w kolejce zleca jedną rzecz i zapisuje jej numer. Ponowienie zamawia tylko to, czego brakuje |
+| Model nie przepada | Gdy coś pójdzie źle ze szkieletem albo ruchem, zwykły model zostaje gotowy, a karta mówi, co się stało |
+| Tylko dwunożne | Tripo sprawdza to za darmo przed szkieletem. Do opisu dopisujemy: cała postać, ręce od ciała, bez broni |
+| Każdy ruch osobno | Tripo przyjmuje też listę ruchów, ale nie opisuje, jak nazywa je w pliku. Cena jest ta sama |
+| Tripo zajęte | Zlecenie, którego nie przyjęło, idzie jeszcze raz po 10 s |
+
+Plik do gry robi `apps/agent/model/figure.js`: jedna siatka do 15 000 trójkątów, jedna tekstura do 1024 px, bez kompresji, stopy na ziemi, przód w stronę +Z, ruchy `idle`, `run`, `attack`, `death`. Palce i kości pomocnicze znikają, a ich punkty przechodzą na dłoń. Z gotowych ruchów Tripo wycinamy ten sam kawałek co `tools/make-moba-models.py` w CGFClient. Gdy ruch ma inną długość niż zmierzony, zostaje cały.
+
+Postaci nie da się jeszcze użyć w mapie. To etap 2 w `docs/plan-sprzedaz-i-postacie.md`.
 
 ## Krok 2. Kredyty
 
