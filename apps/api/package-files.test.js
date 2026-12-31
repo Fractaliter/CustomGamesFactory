@@ -15,11 +15,13 @@ describe("Files of the lobby function", () => {
 
   it("are all in the package that a deploy sends", () => {
     const line = fs.readFileSync(path.join(root, ".github/workflows/deploy.yml"), "utf8").split("\n").find((one) => one.includes("function.zip index.js"));
+    assert.ok(line.includes(" legal.js "), "the terms for the purchase mail");
     assert.deepEqual([...needed].filter((name) => !line.split(/\s+/).includes(name)), []);
   });
 
   it("are all in the package of the provisioning script", () => {
     const script = fs.readFileSync(path.join(root, "infra/aws/provision-lobby.py"), "utf8");
+    assert.ok(script.includes('"legal.js", "legal.js")'), "the terms for the purchase mail");
     assert.deepEqual([...needed].filter((name) => !script.includes(`archive.write(API_DIR / "${name}"`)), []);
   });
 });

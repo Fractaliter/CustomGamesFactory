@@ -33,7 +33,7 @@ const { handleJob, runHow, runSim } = require("../../apps/agent/worker");
 const { handleAdminModels, handleMyModels, handleShelf } = require("../../apps/api/models");
 const { saveSentry, sentryStatus } = require("../../apps/api/errors");
 const { handleAdminCredits, moneyOf, todoOf } = require("../../apps/api/admin");
-const { checkStripeKey, handleWebhook, readPayments, readWallet, savePaySettings, startCheckout } = require("../../apps/api/payments");
+const { checkStripeKey, handleWebhook, readPayments, readWallet, resendConfirmation, savePaySettings, startCheckout } = require("../../apps/api/payments");
 const { readSettings } = require("../../apps/api/credits");
 const { handleJob: handleModelJob } = require("../../apps/models/worker");
 const { prepareFigure } = require("../../apps/agent/model/figure");
@@ -289,7 +289,7 @@ async function main() {
   let tripoKey = "";
   const localUsers = ["alicja", "bartek"].map((name) => ({ username: name, email: name + "@localhost", status: "CONFIRMED", enabled: true, mfa: name === "alicja", groups: name === "alicja" ? ["admin"] : [] }));
   const localKeys = async () => ({
-    tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false }, stripe: { set: Boolean(stripeKeys.secret) }, "stripe-webhook": { set: Boolean(stripeKeys.webhook) }, sentry: await sentryStatus(deps.ddb, "local"),
+    tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false }, stripe: { set: Boolean(stripeKeys.secret) }, "stripe-webhook": { set: Boolean(stripeKeys.webhook) }, mailjet: { set: false }, sentry: await sentryStatus(deps.ddb, "local"),
   });
   const modelDeps = {
     ddb: deps.ddb, table: "local", bucket: "local", s3: deps.s3, log: deps.log, figure: prepareFigure,
@@ -309,7 +309,7 @@ async function main() {
   }
 
   const stripeKeys = { secret: "", webhook: "" };
-  const payDeps = { keys: async () => stripeKeys, url: "https://api.stripe.com/v1/checkout/sessions", fetch: (...args) => fetch(...args), site: "http://localhost:" + PORT };
+  const payDeps = { keys: async () => stripeKeys, url: "https://api.stripe.com/v1/checkout/sessions", fetch: (...args) => fetch(...args), site: "http://localhost:" + PORT, mail: { ready: async () => true, send: async (to, { subject, text }) => console.log("mail to " + to + ": " + subject + ", " + text.length + " characters") } };
   if (PRETEND) {
     payDeps.pretend = true;
     payDeps.fetch = async (_url, options) => ({ ok: true, json: async () => ({ url: "/pretend-stripe?" + options.body }) });
@@ -323,7 +323,7 @@ async function main() {
       return response.end("<!doctype html><title>Udawany Stripe</title><h1>Udawany Stripe</h1><p>" + (Number(form.get("line_items[0][price_data][unit_amount]")) / 100) + " zł</p><p><a href=\"" + (url.pathname + url.search + "&pay=1").replace(/&/g, "&amp;") + "\">Zapłać</a></p>");
     }
     const order = form.get("metadata[order]");
-    const raw = JSON.stringify({ type: "checkout.session.completed", livemode: false, data: { object: { metadata: { order }, payment_status: "paid", amount_total: Number(form.get("line_items[0][price_data][unit_amount]")), currency: "pln", payment_intent: "pi_" + order } } });
+    const raw = JSON.stringify({ type: "checkout.session.completed", livemode: false, data: { object: { metadata: { order }, payment_status: "paid", amount_total: Number(form.get("line_items[0][price_data][unit_amount]")), currency: "pln", payment_intent: "pi_" + order, customer_details: { email: "gracz@example.com" } } } });
     const time = Math.floor(Date.now() / 1000);
     const mark = crypto.createHmac("sha256", stripeKeys.webhook).update(time + "." + raw).digest("hex");
     setTimeout(() => handleWebhook({ body: raw, headers: { "stripe-signature": "t=" + time + ",v1=" + mark } }, deps.ddb, "local", payDeps).then(() => save(items, objects), (error) => console.error("stripe: " + error.message)), 1500);
@@ -375,7 +375,8 @@ async function main() {
     if (url.pathname === "/api/admin/reports") return { reports: [{ id: "r1", kind: "chat", reason: "insult", who: "Zły Gracz", text: "k*** ale z ciebie noob", place: "Kanał", mapId: "", note: "", by: "Ala", at: Date.now() - 3e6, open: true }, { id: "r2", kind: "map", reason: "sex", who: "Autor", text: "", place: "", mapId: "mapa-legion", note: "zła nazwa", by: "Bartek", at: Date.now() - 9e7, open: false }] };
     if (url.pathname === "/api/admin/usage") return { usage: pretendUsage() };
     if (url.pathname === "/api/admin/payments") {
-      if (request.method === "POST") await savePaySettings(deps.ddb, "local", body, payDeps);
+      if (request.method === "POST" && body.resend) await resendConfirmation(deps.ddb, "local", body.resend, payDeps);
+      else if (request.method === "POST") await savePaySettings(deps.ddb, "local", body, payDeps);
       return readPayments(deps.ddb, "local", payDeps);
     }
     if (url.pathname === "/api/admin/overview") {

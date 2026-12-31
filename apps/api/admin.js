@@ -27,7 +27,8 @@ const { isInactiveMapId } = require("./maps");
 const { handleAdminModels, readLow } = require("./models");
 const { adminHow, askHow, readDrafts, saveHow } = require("./how");
 const { saveSentry, sentryStatus, testSentry } = require("./errors");
-const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, savePaySettings } = require("./payments");
+const { MAIL_SECRETS, checkMailKey } = require("./mail");
+const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, resendConfirmation, savePaySettings } = require("./payments");
 const { readUsage } = require("./usage");
 const { closeReport, listReports } = require("./safety");
 const { grant, readCredits, readSettings, saveSettings } = require("./credits");
@@ -38,6 +39,7 @@ const KEYS = {
   tripo: "customgamesfactory/tripo",
   "ai-agent": "customgamesfactory/ai-agent",
   ...STRIPE_SECRETS,
+  ...MAIL_SECRETS,
 };
 
 const cognito = new CognitoIdentityProviderClient({});
@@ -229,6 +231,7 @@ async function keyStatus(ddb) {
     "ai-agent": { set: await secretSet("ai-agent") },
     stripe: { set: await secretSet("stripe") },
     "stripe-webhook": { set: await secretSet("stripe-webhook") },
+    mailjet: { set: await secretSet("mailjet") },
     sentry: await sentryStatus(ddb, TABLE),
   };
 }
@@ -238,6 +241,7 @@ async function writeKey(name, value) {
   const secret = String(value || "").trim();
   if (secret.length < 8) fail(400, "Klucz jest za krótki.");
   if (secret.length > 4096) fail(400, "Klucz jest za długi.");
+  if (MAIL_SECRETS[name]) checkMailKey(secret);
   if (STRIPE_SECRETS[name]) {
     checkStripeKey(name, secret);
     forgetKeys();
@@ -355,6 +359,9 @@ function todoOf({ users, maps, keys, pay, models, reports = [], low = 0 }) {
   const odd = pay.payments.filter((item) => item.status === "check").length;
   if (disputed) todo.push({ view: "payments", bad: true, text: "Reklamacje wpłat w banku: " + disputed + ". Odpowiedz na nie w Stripe." });
   if (odd) todo.push({ view: "payments", bad: true, text: "Wpłaty z niezgodną kwotą: " + odd + ". Kredyty nie zostały dodane." });
+  const silent = pay.payments.filter((item) => item.live && item.paidAt && !item.mailed).length;
+  if (silent) todo.push({ view: "payments", bad: true, text: "Wpłaty bez e-maila z potwierdzeniem: " + silent + ". Wyślij je ponownie." });
+  if (pay.settings.access === "all" && !pay.mailReady) todo.push({ view: "payments", bad: true, text: "Sprzedaż działa, ale poczta nie wysyła potwierdzeń zakupu." });
   if (low) todo.push({ view: "models", bad: true, text: "Na koncie Tripo zabrakło kredytów. Gracze dostają zwrot zamiast modeli, doładuj konto." });
   if (models.access !== "off" && !keys.tripo.set) todo.push({ view: "keys", bad: true, text: "Generowanie modeli jest włączone, ale nie ma klucza Tripo." });
   if (pay.settings.access !== "off" && !pay.ready) todo.push({ view: "keys", bad: true, text: "Sprzedaż kredytów jest włączona, ale brakuje klucza Stripe." });
@@ -434,7 +441,10 @@ async function handleAdmin(event, ddb, claims, body, reply) {
     return reply(200, await handleAdminCredits(method, path, ddb, TABLE, body, actor.sub, subOf, (action, target) => writeAudit(ddb, actor, action, target)));
   }
   if (path === "/api/admin/payments") {
-    if (method === "POST") {
+    if (method === "POST" && body.resend) {
+      await resendConfirmation(ddb, TABLE, body.resend);
+      await writeAudit(ddb, actor, "payments.mail", String(body.resend));
+    } else if (method === "POST") {
       const saved = await savePaySettings(ddb, TABLE, body);
       await writeAudit(ddb, actor, "payments.settings", saved.access + (saved.tax ? " vat " : " ") + saved.packages.map((item) => item.id).join(" "));
     }

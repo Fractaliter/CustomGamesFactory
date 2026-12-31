@@ -222,6 +222,8 @@ def zip_lambda():
         archive.write(API_DIR / "errors.js", "errors.js")
         archive.write(API_DIR / "usage.js", "usage.js")
         archive.write(API_DIR / "safety.js", "safety.js")
+        archive.write(API_DIR / "mail.js", "mail.js")
+        archive.write(API_DIR.parent / "web" / "legal.js", "legal.js")
         archive.write(API_DIR / "package.json", "package.json")
         for path in (API_DIR / "node_modules").rglob("*"):
             if path.is_file():
