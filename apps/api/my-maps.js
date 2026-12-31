@@ -7,7 +7,7 @@ const { GetCommand, PutCommand, DeleteCommand, QueryCommand } = require("@aws-sd
 
 const { readSettings } = require("./credits");
 const { isClean } = require("./safety");
-const { MAX_WORKING, TRIPO_COST, checkOrder, modelSk, orderForMap, publicModel } = require("./models");
+const { MAX_WORKING, TRIPO_COST, checkOrder, modelSk, orderForMap, publicModel, wakeModel } = require("./models");
 
 const MAX_MAPS = 20;
 const MAX_TEXT = 2000;
@@ -382,7 +382,7 @@ async function openMap(ddb, table, sub, id, deps, admin) {
     map.looks.tripo = admin;
     map.orders = await Promise.all((item.orders || []).map(async (order) => {
       const model = await getItem(ddb, table, sub, modelSk(order.id));
-      const { status, progress, error } = model ? publicModel(model) : { status: "error", progress: 0, error: "Tego modelu już nie ma." };
+      const { status, progress, error } = model ? publicModel(await wakeModel(ddb, table, model, deps.models)) : { status: "error", progress: 0, error: "Tego modelu już nie ma." };
       return { name: order.name, status, progress, error };
     }));
   }

@@ -25,11 +25,16 @@ const KINDS = {
 };
 // Tripo gives a skeleton only to a figure whose arms and legs it can tell apart, and a weapon in the hand spoils it.
 const FIGURE = "Single full-body two-legged game character, whole figure visible, standing upright in a symmetrical A-pose, arms clearly away from the body, legs apart, empty hands, no weapon, no base.";
+// "Single" alone is not enough: Tripo once made two figures next to each other, and they got one skeleton.
+const NOT_IN_FIGURE = "two characters, multiple characters, group, twins, duplicate, second person, front and back views, turnaround, character sheet";
 // How a figure fights. The moves are the ready ones of Tripo.
 const ATTACKS = { melee: "preset:slash", ranged: "preset:shoot" };
 const FACES = [5000, 10000, 20000];
 // A job looks at the task every few seconds, so a record silent for this long has lost its worker.
 const SILENT_MS = 5 * 60 * 1000;
+// A step nobody has begun for this long was lost on the way from the queue. It is sent again, but not for ever.
+const LOST_MS = 60 * 1000;
+const MAX_WAKES = 3;
 const LINK_SEC = 900;
 const SHELF = "FACTORYMODELS";
 const CHECK_SK = "TRIPOCHECK";
@@ -142,6 +147,33 @@ function orderText(item) {
   const text = item.kind ? item.prompt + "\n" + (item.figure ? FIGURE : KINDS[item.kind]) : item.prompt;
   return text.length > MAX_PROMPT ? item.prompt : text;
 }
+
+const unwanted = (item) => (item.kind === "unit" ? NOT_IN_FIGURE : "");
+
+// The page asks about its models all the time, and this is the moment to see that a step was lost. The worker begins
+// a step only once, so a job that comes twice orders nothing twice. A step that has begun is left alone.
+async function wakeModel(ddb, table, item, injected) {
+  const deps = depsOf(injected);
+  if (!deps.queue || item.status !== "working" || item.claimed === item.step || item.updatedAt + LOST_MS > Date.now()) return item;
+  const times = item.woken && item.woken.step === item.step ? item.woken.times : 0;
+  if (times >= MAX_WAKES) return item;
+  // The lost time does not count to the time Tripo has for its work.
+  const lost = Date.now() - item.updatedAt;
+  const next = { ...item, updatedAt: Date.now(), startedAt: item.startedAt + lost, woken: { step: item.step, times: times + 1 } };
+  if (item.figure && item.figure.since) next.figure = { ...item.figure, since: item.figure.since + lost };
+  try {
+    await ddb.send(new PutCommand({ TableName: table, Item: next, ConditionExpression: "step = :step AND updatedAt = :at", ExpressionAttributeValues: { ":step": item.step, ":at": item.updatedAt } }));
+    await deps.queue({ sub: item.ownerSub, id: item.id, step: item.step });
+    console.log("model " + item.id + ": step " + item.step + " sent again");
+    return next;
+  } catch (error) {
+    // Somebody else was faster, or the queue does not answer. The page asks again in a moment.
+    if (error.name !== "ConditionalCheckFailedException") console.error("model wake: " + error.name);
+    return item;
+  }
+}
+
+const listAwake = async (ddb, table, sub, deps) => Promise.all((await listItems(ddb, table, owner(sub))).map((item) => wakeModel(ddb, table, item, deps)));
 
 async function readOwned(ddb, table, sub, id) {
   const item = await getItem(ddb, table, owner(sub), modelSk(id));
@@ -370,7 +402,7 @@ async function startCheck(ddb, table, sub, deps) {
 async function handleAdminModels(method, path, ddb, table, sub, body, audit, injected) {
   const deps = depsOf(injected);
   if (path === "/api/admin/models" && method === "GET") {
-    const items = await listItems(ddb, table, owner(sub));
+    const items = await listAwake(ddb, table, sub, deps);
     return {
       models: await Promise.all(items.map((item) => withPreview(item, deps))),
       check: publicCheck(await getItem(ddb, table, owner(sub), CHECK_SK)),
@@ -417,7 +449,7 @@ async function handleMyModels(method, path, ddb, table, claims, body, injected) 
   }
   const deps = depsOf(injected);
   if (path === "/api/my-models" && method === "GET") {
-    const [items, credits] = await Promise.all([listItems(ddb, table, owner(sub)), readCredits(ddb, table, sub)]);
+    const [items, credits] = await Promise.all([listAwake(ddb, table, sub, deps), readCredits(ddb, table, sub)]);
     return { enabled: true, price: settings.price, ...credits, models: await Promise.all(items.map((item) => withPreview(item, deps))) };
   }
   if (path === "/api/my-models" && method === "POST") {
@@ -463,4 +495,4 @@ async function readLow(ddb, table) {
   return item && item.at > Date.now() - 24 * 3600 * 1000 ? item.at : 0;
 }
 
-module.exports = { ATTACKS, CHECK_SK, LOW, readLow, MAX_WORKING, TRIPO_COST, checkOrder, orderForMap, publicModel, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, orderText, owner, refund, releaseModels };
+module.exports = { ATTACKS, CHECK_SK, LOW, readLow, MAX_WORKING, TRIPO_COST, checkOrder, orderForMap, publicModel, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, orderText, owner, refund, releaseModels, unwanted, wakeModel };

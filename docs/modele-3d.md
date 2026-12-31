@@ -2,7 +2,7 @@
 
 Decyzja właściciela z 23 grudnia 2026. Opis → model 3D z Tripo → zasoby właściciela → publikacja w fabryce. Najpierw dla administratora, na kluczu fabryki. Potem dla graczy, za kredyty.
 
-Stan: generator jest wdrożony, ale fabryka nie ma jeszcze wpisanego klucza Tripo, więc przez stronę nie powstał żaden prawdziwy model. Postacie z ruchami są gotowe w kodzie i sprawdzone na udawanym Tripo oraz na prawdziwych plikach z wcześniejszych prac. Prawdziwego zlecenia szkieletu przez API jeszcze nie było.
+Stan: generator jest wdrożony, a pierwsza prawdziwa postać z ruchami powstała 31 grudnia 2026 (105 kredytów Tripo). Tripo zrobiło w niej dwie postacie obok siebie, stąd zasada „Jedna postać” niżej.
 
 ## Krok 1. Administrator
 
@@ -65,6 +65,8 @@ Ruchy wybiera się przy zamówieniu postaci albo później przyciskiem na karcie
 | Model nie przepada | Gdy coś pójdzie źle ze szkieletem albo ruchem, zwykły model zostaje gotowy, a karta mówi, co się stało |
 | Tylko dwunożne | Tripo sprawdza to za darmo przed szkieletem. Do opisu dopisujemy: cała postać, ręce od ciała, bez broni |
 | Każdy ruch osobno | Tripo przyjmuje też listę ruchów, ale nie opisuje, jak nazywa je w pliku. Cena jest ta sama |
+| Jedna postać | Tripo dostaje też listę tego, czego nie chcemy: drugiej postaci, kopii, widoków z kilku stron. To zmniejsza ryzyko, ale go nie usuwa, więc przed zamówieniem ruchów warto obejrzeć model |
+| Zgubiony krok | Krok, którego funkcja nie zaczęła przez minutę, strona wysyła jeszcze raz przy pytaniu o postęp, najwyżej 3 razy. Krok rozpoczęty nie jest powtarzany |
 | Tripo zajęte | Zlecenie, którego nie przyjęło, idzie jeszcze raz po 10 s |
 
 Plik do gry robi `apps/agent/model/figure.js`: jedna siatka do 15 000 trójkątów, jedna tekstura do 1024 px, bez kompresji, stopy na ziemi, przód w stronę +Z, ruchy `idle`, `run`, `attack`, `death`. Palce i kości pomocnicze znikają, a ich punkty przechodzą na dłoń. Z gotowych ruchów Tripo wycinamy ten sam kawałek co `tools/make-moba-models.py` w CGFClient. Gdy ruch ma inną długość niż zmierzony, zostaje cały.
