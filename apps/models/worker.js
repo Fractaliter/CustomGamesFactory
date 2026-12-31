@@ -7,7 +7,8 @@ const { PutObjectCommand } = load("@aws-sdk/client-s3");
 const { GetCommand, PutCommand } = load("@aws-sdk/lib-dynamodb");
 const { ATTACKS, CHECK_SK, LOW, fileKey, publicModel, modelSk, orderText, owner, refund } = require("../api/models");
 
-const TRIPO = "https://openapi.tripo3d.com/v3";
+// The address with .com is the one for China and refuses keys made on the international site.
+const TRIPO = "https://openapi.tripo3d.ai/v3";
 const MODEL = "v3.5-20261108";
 const RIG = "v3.0-20260909";
 const WAIT_SEC = 10;

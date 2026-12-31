@@ -82,7 +82,7 @@ Od 1 grudnia 2026 Tripo kasuje wygenerowane pliki po 7 dniach. Link w odpowiedzi
 
 Kredyty Tripo są zamrażane przy starcie zadania i ściągane tylko przy sukcesie. Porażka i anulowanie zwracają zamrożenie. To nie zwalnia nas z limitu jobów na autora.
 
-Źródło: [Task Lifecycle](https://developers.tripo3d.com/en/docs/task-lifecycle), [Quick Start](https://developers.tripo3d.com/en/docs/quick-start). Sprawdzone 18 grudnia 2026.
+Źródło: [Task Lifecycle](https://developers.tripo3d.ai/en/docs/task-lifecycle), [Quick Start](https://developers.tripo3d.ai/en/docs/quick-start). Sprawdzone 18 grudnia 2026.
 
 ## Paczka
 
