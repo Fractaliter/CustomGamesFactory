@@ -24,7 +24,7 @@ const {
   GetCommand,
 } = require("@aws-sdk/lib-dynamodb");
 const { isInactiveMapId } = require("./maps");
-const { handleAdminModels } = require("./models");
+const { handleAdminModels, readLow } = require("./models");
 const { adminHow, askHow, readDrafts, saveHow } = require("./how");
 const { saveSentry, sentryStatus, testSentry } = require("./errors");
 const { STRIPE_SECRETS, checkStripeKey, forgetKeys, readPayments, savePaySettings } = require("./payments");
@@ -347,7 +347,7 @@ function moneyOf({ settings, payments, mode }) {
 }
 
 // What waits for the admin. `view` is the page of the panel where it is done.
-function todoOf({ users, maps, keys, pay, models, reports = [] }) {
+function todoOf({ users, maps, keys, pay, models, reports = [], low = 0 }) {
   const todo = [];
   const told = reports.filter((item) => item.open).length;
   if (told) todo.push({ view: "reports", bad: true, text: "Zgłoszenia graczy: " + told + "." });
@@ -355,6 +355,7 @@ function todoOf({ users, maps, keys, pay, models, reports = [] }) {
   const odd = pay.payments.filter((item) => item.status === "check").length;
   if (disputed) todo.push({ view: "payments", bad: true, text: "Reklamacje wpłat w banku: " + disputed + ". Odpowiedz na nie w Stripe." });
   if (odd) todo.push({ view: "payments", bad: true, text: "Wpłaty z niezgodną kwotą: " + odd + ". Kredyty nie zostały dodane." });
+  if (low) todo.push({ view: "models", bad: true, text: "Na koncie Tripo zabrakło kredytów. Gracze dostają zwrot zamiast modeli, doładuj konto." });
   if (models.access !== "off" && !keys.tripo.set) todo.push({ view: "keys", bad: true, text: "Generowanie modeli jest włączone, ale nie ma klucza Tripo." });
   if (pay.settings.access !== "off" && !pay.ready) todo.push({ view: "keys", bad: true, text: "Sprzedaż kredytów jest włączona, ale brakuje klucza Stripe." });
   if (pay.settings.access === "all" && pay.mode === "test") todo.push({ view: "payments", bad: true, text: "Klucz Stripe jest testowy, więc gracze nie kupią kredytów." });
@@ -369,7 +370,7 @@ function todoOf({ users, maps, keys, pay, models, reports = [] }) {
 }
 
 async function overview(ddb) {
-  const [users, maps, rooms, keys, audit, pay, models, reports] = await Promise.all([
+  const [users, maps, rooms, keys, audit, pay, models, reports, low] = await Promise.all([
     listUsers(),
     listAdminMaps(ddb),
     listAdminRooms(ddb),
@@ -378,6 +379,7 @@ async function overview(ddb) {
     readPayments(ddb, TABLE),
     readSettings(ddb, TABLE),
     listReports(ddb, TABLE),
+    readLow(ddb, TABLE),
   ]);
   return {
     users: users.length,
@@ -387,7 +389,7 @@ async function overview(ddb) {
     keys,
     money: moneyOf(pay),
     models: models.access,
-    todo: todoOf({ users, maps, keys, pay, models, reports }),
+    todo: todoOf({ users, maps, keys, pay, models, reports, low }),
     recent: audit.slice(0, 8),
   };
 }
@@ -406,7 +408,7 @@ async function handleAdminCredits(method, path, ddb, table, body, actorSub, sub,
     if (method === "GET") return { settings: await readSettings(ddb, table) };
     if (method !== "POST") fail(400, "Nieznana ścieżka.");
     const settings = await saveSettings(ddb, table, body);
-    await audit("credits.settings", settings.access + " " + settings.price);
+    await audit("credits.settings", settings.access + " " + settings.price + " " + settings.daily);
     return { settings };
   }
   const username = decodeURIComponent(path.slice("/api/admin/credits/".length));

@@ -101,4 +101,6 @@ Płatności są w kodzie i czekają na klucze: `docs/platnosci-stripe.md`. Wła�
 
 Generowanie dla graczy ma wyłącznik w `/admin`, domyślnie wyłączony. Dopóki administrator go nie włączy, na stronie nie ma po nim śladu, a API odmawia także przy wywołaniu z pominięciem strony. Do tego czasu generować może tylko administrator.
 
+Zabezpieczenia kosztów: dzienny limit kredytów Tripo na wszystkich graczy razem (`/admin` → Kredyty graczy, domyślnie 1000), najwyżej 3 modele gracza naraz, zwrot za nieudany model i ostrzeżenie w przeglądzie panelu, gdy na koncie Tripo zabraknie kredytów. Opis z wulgarnym słowem nie przechodzi.
+
 Ten sam ekran w `/resources`: opis, cena w kredytach, model w „Moje zasoby”, publikacja dla innych. Półka oficjalna i półka graczy są osobne. Publikujący zgadza się, że inni użyją modelu w swoich mapach.

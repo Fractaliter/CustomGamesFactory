@@ -5,7 +5,7 @@ const { S3Client, GetObjectCommand, DeleteObjectCommand } = require("@aws-sdk/cl
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 const { GetCommand, PutCommand, DeleteCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
-const { move, readBalance, readCredits, readSettings } = require("./credits");
+const { checkDaily, giveDaily, move, readBalance, readCredits, readSettings, takeDaily } = require("./credits");
 
 const MAX_PROMPT = 1024;
 const MAX_NAME = 48;
@@ -150,10 +150,12 @@ async function readOwned(ddb, table, sub, id) {
 }
 
 // Credits go back together with the record that says so. One order can be paid back once.
-function refund(ddb, table, item, condition, values) {
+async function refund(ddb, table, item, condition, values) {
   item.paid = false;
-  return move(ddb, table, item.ownerSub, { amount: item.price, ref: "refund#" + item.id + "#" + item.order, kind: "refund", note: item.name },
+  const stopped = await move(ddb, table, item.ownerSub, { amount: item.price, ref: "refund#" + item.id + "#" + item.order, kind: "refund", note: item.name },
     { Item: item, ConditionExpression: condition, ExpressionAttributeValues: values });
+  if (!stopped && item.day) await giveDaily(ddb, table, TRIPO_COST, item.day);
+  return stopped;
 }
 
 async function start(ddb, table, item, deps) {
@@ -165,10 +167,12 @@ async function start(ddb, table, item, deps) {
   item.startedAt = Date.now();
   item.updatedAt = Date.now();
   if (item.price && !item.paid) {
+    item.day = await takeDaily(ddb, table, TRIPO_COST);
     item.paid = true;
     item.order = (item.order || 0) + 1;
     const stopped = await move(ddb, table, item.ownerSub, { amount: -item.price, ref: "model#" + item.id + "#" + item.order, kind: "model", note: item.name },
       before ? { Item: item, ConditionExpression: "step = :before", ExpressionAttributeValues: { ":before": before } } : { Item: item, ConditionExpression: "attribute_not_exists(pk)" });
+    if (stopped) await giveDaily(ddb, table, TRIPO_COST, item.day);
     if (stopped === "poor") fail(402, "Masz za mało kredytów. Model kosztuje " + item.price + ".");
     if (stopped) fail(409, "Ten model już powstaje.");
   } else {
@@ -240,6 +244,7 @@ async function checkOrder(ddb, table, sub, count, admin) {
   if (!admin) {
     const balance = await readBalance(ddb, table, sub);
     if (balance < settings.price * count) fail(402, "Masz za mało kredytów: " + balance + ", a nowe modele kosztują " + settings.price * count + ". " + enough(balance, settings.price));
+    await checkDaily(ddb, table, TRIPO_COST * count, settings.daily);
     return settings.price;
   }
   const check = await getItem(ddb, table, owner(sub), CHECK_SK);
@@ -416,6 +421,8 @@ async function handleMyModels(method, path, ddb, table, claims, body, injected) 
     return { enabled: true, price: settings.price, ...credits, models: await Promise.all(items.map((item) => withPreview(item, deps))) };
   }
   if (path === "/api/my-models" && method === "POST") {
+    // Loaded here, because the functions that make models and maps have no such file and take only what was let in.
+    if (!require("./safety").isClean(body.prompt) || !require("./safety").isClean(body.name)) fail(400, "Opis albo nazwa zawiera niedozwolone słowo.");
     // The price seen on the screen. A change made in the meantime must not surprise anyone.
     if (Number(body.price) !== settings.price) fail(409, "Cena się zmieniła. Odśwież stronę.");
     if (await readBalance(ddb, table, sub) < settings.price) fail(402, "Masz za mało kredytów. Model kosztuje " + settings.price + ".");
@@ -449,4 +456,11 @@ async function handleShelf(method, path, ddb, table, claims, injected) {
   };
 }
 
-module.exports = { ATTACKS, CHECK_SK, MAX_WORKING, TRIPO_COST, checkOrder, orderForMap, publicModel, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, orderText, owner, refund, releaseModels };
+// The worker leaves this note when Tripo refuses an order for the lack of credits.
+const LOW = { pk: owner("factory"), sk: "TRIPOLOW" };
+async function readLow(ddb, table) {
+  const item = await getItem(ddb, table, LOW.pk, LOW.sk);
+  return item && item.at > Date.now() - 24 * 3600 * 1000 ? item.at : 0;
+}
+
+module.exports = { ATTACKS, CHECK_SK, LOW, readLow, MAX_WORKING, TRIPO_COST, checkOrder, orderForMap, publicModel, fileKey, handleAdminModels, handleMyModels, handleShelf, modelSk, orderText, owner, refund, releaseModels };

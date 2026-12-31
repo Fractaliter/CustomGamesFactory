@@ -5,7 +5,7 @@ const path = require("path");
 const load = (name) => require(require.resolve(name, { paths: [__dirname, path.join(__dirname, "../api")] }));
 const { PutObjectCommand } = load("@aws-sdk/client-s3");
 const { GetCommand, PutCommand } = load("@aws-sdk/lib-dynamodb");
-const { ATTACKS, CHECK_SK, fileKey, publicModel, modelSk, orderText, owner, refund } = require("../api/models");
+const { ATTACKS, CHECK_SK, LOW, fileKey, publicModel, modelSk, orderText, owner, refund } = require("../api/models");
 
 const TRIPO = "https://openapi.tripo3d.com/v3";
 const MODEL = "v3.5-20261108";
@@ -31,6 +31,7 @@ async function ask(deps, key, method, where, body) {
   if (response.ok && answer.code === 0 && answer.data) return answer.data;
   deps.log("tripo " + method + " " + where.split("/")[1] + ": HTTP " + response.status + ", code " + Number(answer.code));
   if (response.status === 401 || response.status === 403) throw new Problem("Tripo odrzuciło klucz. Sprawdź go w zakładce Klucze.");
+  if (answer.code === 2010) await deps.ddb.send(new PutCommand({ TableName: deps.table, Item: { ...LOW, at: Date.now() } }));
   if (answer.code === 2010) throw new Problem("Na koncie Tripo brakuje kredytów.");
   if (response.status === 429) throw new Busy("Tripo ma teraz za dużo zleceń. Ponów próbę za chwilę.");
   throw new Problem("Tripo zwróciło błąd " + (Number(answer.code) || response.status) + ".");
