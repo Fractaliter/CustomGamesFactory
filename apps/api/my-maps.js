@@ -14,7 +14,7 @@ const MAX_TEXT = 2000;
 const MAX_ENTRIES = 300;
 // One step is one question to the model, at most 15 minutes. After this time the worker is gone.
 const STEP_MS = 20 * 60 * 1000;
-// td: Tower Defense from data. script: a game with its own rules. board: a board game. The last two are only for admins for now.
+// td: Tower Defense from data. script: a game with its own rules. board: a board game. The last one is only for admins for now.
 const KINDS = ["td", "script", "board"];
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"];
@@ -292,7 +292,6 @@ async function createMap(ddb, table, sub, body, deps, admin) {
   const kind = String(body.kind || "td");
   if (!KINDS.includes(kind)) fail(400, "Nieznany rodzaj gry.");
   if (kind === "board" && !admin) fail(403, "Planszówki robi na razie tylko administrator.");
-  if (kind === "script" && !admin) fail(403, "Gry z własnymi zasadami robi na razie tylko administrator.");
   if (!DIFFICULTIES.includes(difficulty)) fail(400, "Nieznana trudność.");
   if (!MODELS.includes(model)) fail(400, "Nieznany model.");
   const looks = kind === "script" ? await readLooks(ddb, table, sub, body.looks, admin) : null;

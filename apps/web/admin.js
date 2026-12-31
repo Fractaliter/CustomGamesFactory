@@ -654,12 +654,16 @@
         price.type = "number";
         price.min = 1;
         price.value = settings.price;
+        const daily = document.createElement("input");
+        daily.type = "number";
+        daily.min = 1;
+        daily.value = settings.daily;
         const saved = el("span", "muted", "");
         const settingsRow = el("div", "admin-key");
-        settingsRow.append(access, field("Cena modelu w kredytach", price), button("Zapisz", () => act(async () => {
+        settingsRow.append(access, field("Cena modelu w kredytach", price), field("Dzienny limit wszystkich graczy, w kredytach Tripo", daily), button("Zapisz", () => act(async () => {
           saved.textContent = "";
           if (access.value() === "all" && !window.confirm("Generowanie zobaczą wszyscy zalogowani gracze. Włączyć?")) return;
-          await api("/admin/credits", { method: "POST", body: { access: access.value(), price: Number(price.value) } });
+          await api("/admin/credits", { method: "POST", body: { access: access.value(), price: Number(price.value), daily: Number(daily.value) } });
           saved.textContent = "Zapisano";
         }), true), saved);
         main.append(settingsRow);

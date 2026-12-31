@@ -91,6 +91,9 @@ export function mountViewer(canvas, url) {
   controls.target.set(0, 0.9, 0);
 
   const loader = new GLTFLoader();
+  const clock = new THREE.Clock();
+  let mixer = null;
+  let clips = [];
   let frame = 0;
   let disposed = false;
 
@@ -104,6 +107,8 @@ export function mountViewer(canvas, url) {
 
   function tick() {
     if (disposed) return;
+    const passed = clock.getDelta();
+    if (mixer) mixer.update(passed);
     controls.update();
     renderer.render(scene, camera);
     frame = requestAnimationFrame(tick);
@@ -117,6 +122,12 @@ export function mountViewer(canvas, url) {
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     root.position.sub(center);
+    clips = gltf.animations;
+    if (clips.length) {
+      mixer = new THREE.AnimationMixer(root);
+      // A move goes outside of the box of the still figure.
+      root.traverse((node) => { node.frustumCulled = false; });
+    }
     const span = Math.max(size.x, size.y, size.z, 0.001);
     camera.position.set(span * 1.1, span * 0.7, span * 1.6);
     controls.target.set(0, 0, 0);
@@ -130,6 +141,13 @@ export function mountViewer(canvas, url) {
 
   return {
     ready,
+    moves: () => clips.map((clip) => clip.name),
+    play(name) {
+      const clip = clips.find((one) => one.name === name);
+      if (!clip) return;
+      mixer.stopAllAction();
+      mixer.clipAction(clip).reset().play();
+    },
     dispose() {
       disposed = true;
       cancelAnimationFrame(frame);

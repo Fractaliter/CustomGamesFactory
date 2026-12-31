@@ -228,14 +228,13 @@ describe("player maps", () => {
     assert.equal((await retry()).status, 400);
   });
 
-  it("makes a game with its own rules only for an admin, and shows the question of the agent", async () => {
+  it("makes a game with its own rules for a player, and shows the question of the agent", async () => {
     const ask = (groups, body) => handleMyMaps({ requestContext: { http: { method: "POST" } }, rawPath: "/api/my-maps" }, world.ddb, "test", { sub: "alice", "cognito:groups": groups }, body,
       (status, value) => ({ status, ...value }), "Ala", { ...world, queue: async (job) => { world.jobs.push(job); }, kmsKey: "k" });
     await call("alice", "POST", "/agent/key", { key: KEY });
-    await assert.rejects(ask("[players]", { text: "Legion", kind: "script" }), { status: 403 });
     await assert.rejects(ask("[admin]", { text: "Legion", kind: "inne" }), { status: 400 });
     plan({ status: "ready", asks: true }, { status: "ready", version: 1, pack: GAME });
-    const made = await ask("[players admin]", { text: "Legion", kind: "script" });
+    const made = await ask("[players]", { text: "Legion", kind: "script" });
     assert.deepEqual([made.status, made.map.kind, made.map.asking], [200, "script", false]);
     await work();
     const asked = (await call("alice", "GET", "/my-maps/" + made.map.id)).map;

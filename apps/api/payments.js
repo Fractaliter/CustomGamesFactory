@@ -22,6 +22,7 @@ const SECRETS_MS = 60000;
 // The version of apps/web/legal.js that the player agrees to when buying.
 const TERMS_VERSION = "1.0";
 const OPEN_DAYS = 30;
+const CHECKOUTS_A_DAY = 10;
 const orderKey = (id) => ({ pk: "PAYMENT#" + id, sk: "META" });
 const intentKey = (id) => ({ pk: "PAYINTENT#" + id, sk: "META" });
 
@@ -120,12 +121,29 @@ async function readWallet(ddb, table, sub, admin, order, deps = defaultDeps) {
   };
 }
 
+// A stolen card is tried many times in a row. Nobody needs so many top-ups in one day.
+async function notTooMany(ddb, table, sub) {
+  const now = Date.now();
+  try {
+    await ddb.send(new UpdateCommand({
+      TableName: table, Key: { pk: "USER#" + sub, sk: "CHECKOUTS#" + new Date(now).toISOString().slice(0, 10) },
+      UpdateExpression: "ADD made :one SET expiresAt = :end",
+      ConditionExpression: "attribute_not_exists(made) OR made < :most",
+      ExpressionAttributeValues: { ":one": 1, ":most": CHECKOUTS_A_DAY, ":end": Math.floor(now / 1000) + 2 * 86400 },
+    }));
+  } catch (error) {
+    if (error.name === "ConditionalCheckFailedException") fail(400, "Za dużo prób zakupu dziś. Spróbuj jutro.");
+    throw error;
+  }
+}
+
 async function startCheckout(ddb, table, sub, admin, body, deps = defaultDeps) {
   const [settings, keys] = await Promise.all([readPaySettings(ddb, table), deps.keys()]);
   if (!mayBuy(settings, keys, admin)) fail(400, "Doładowania są teraz wyłączone.");
   const chosen = settings.packages.find((item) => item.id === body.package);
   if (!chosen) fail(400, "Ten pakiet się zmienił. Odśwież stronę.");
   if (body.agreed !== true) fail(400, "Najpierw zaakceptuj regulamin.");
+  await notTooMany(ddb, table, sub);
   const id = Date.now().toString(36) + "-" + crypto.randomBytes(8).toString("hex");
   const at = Date.now();
   const order = {

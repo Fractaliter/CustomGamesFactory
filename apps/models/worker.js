@@ -5,10 +5,11 @@ const path = require("path");
 const load = (name) => require(require.resolve(name, { paths: [__dirname, path.join(__dirname, "../api")] }));
 const { PutObjectCommand } = load("@aws-sdk/client-s3");
 const { GetCommand, PutCommand } = load("@aws-sdk/lib-dynamodb");
-const { CHECK_SK, fileKey, publicModel, modelSk, orderText, owner, refund } = require("../api/models");
+const { ATTACKS, CHECK_SK, LOW, fileKey, publicModel, modelSk, orderText, owner, refund } = require("../api/models");
 
 const TRIPO = "https://openapi.tripo3d.com/v3";
 const MODEL = "v3.5-20261108";
+const RIG = "v3.0-20260909";
 const WAIT_SEC = 10;
 const LIMIT_MS = 20 * 60 * 1000;
 const MAX_MODEL = 100 * 1024 * 1024;
@@ -16,6 +17,8 @@ const MAX_PREVIEW = 10 * 1024 * 1024;
 
 // Its message is meant for the user. Anything else ends as a general one.
 class Problem extends Error {}
+// Tripo takes only some orders at once. It did not take this one, so it can be sent again.
+class Busy extends Problem {}
 
 async function ask(deps, key, method, where, body) {
   const response = await fetch((deps.url || TRIPO) + where, {
@@ -28,8 +31,9 @@ async function ask(deps, key, method, where, body) {
   if (response.ok && answer.code === 0 && answer.data) return answer.data;
   deps.log("tripo " + method + " " + where.split("/")[1] + ": HTTP " + response.status + ", code " + Number(answer.code));
   if (response.status === 401 || response.status === 403) throw new Problem("Tripo odrzuciło klucz. Sprawdź go w zakładce Klucze.");
+  if (answer.code === 2010) await deps.ddb.send(new PutCommand({ TableName: deps.table, Item: { ...LOW, at: Date.now() } }));
   if (answer.code === 2010) throw new Problem("Na koncie Tripo brakuje kredytów.");
-  if (response.status === 429) throw new Problem("Tripo ma teraz za dużo zleceń. Ponów próbę za chwilę.");
+  if (response.status === 429) throw new Busy("Tripo ma teraz za dużo zleceń. Ponów próbę za chwilę.");
   throw new Problem("Tripo zwróciło błąd " + (Number(answer.code) || response.status) + ".");
 }
 
@@ -78,10 +82,98 @@ async function keep(item, output, deps) {
   }
 }
 
-// Changes the record. True when there is more to do.
+const movesOf = (figure) => ({ idle: "preset:idle", run: "preset:walk", attack: ATTACKS[figure.attack], death: "preset:fall" });
+
+// The skeleton and the moves. One job orders one thing and writes its number down, so nothing is paid for twice.
+async function figureStep(item, deps, key) {
+  const figure = item.figure;
+  const order = async (stage, where, body) => {
+    if (figure.stage !== stage) Object.assign(figure, { stage, since: Date.now() });
+    try {
+      const made = await ask(deps, key, "POST", where, body);
+      if (!made.task_id) throw new Problem("Tripo nie podało numeru zadania.");
+      return made.task_id;
+    } catch (error) {
+      if (error instanceof Busy) return "";
+      if (error instanceof Problem) throw error;
+      deps.log("model " + item.id + ": " + stage + ", " + error.name);
+      throw new Problem("Nie wiadomo, czy Tripo przyjęło zlecenie. Sprawdź tam historię, zanim ponowisz.");
+    }
+  };
+  // The task when it is ready, null when it still runs. forget() drops the number of a task that gave nothing.
+  const look = async (id, forget, file) => {
+    const task = await ask(deps, key, "GET", "/tasks/" + encodeURIComponent(id));
+    if (["failed", "cancelled", "banned", "expired"].includes(task.status) || (task.status === "success" && !(task.output && (!file || task.output.model_url)))) {
+      forget();
+      deps.log("model " + item.id + ": " + figure.stage + " " + task.status + " " + Number(task.error_code));
+      throw new Problem(figure.stage === "moves" ? "Tripo nie zrobiło jednego z ruchów. Ponów próbę, zamówimy tylko ten ruch." : "Tripo nie zrobiło szkieletu. Ponów próbę.");
+    }
+    return task.status === "success" ? task : null;
+  };
+  const wait = () => {
+    if (figure.since + LIMIT_MS < Date.now()) throw new Problem("Tripo pracuje za długo. Ponów próbę, żeby sprawdzić to samo zlecenie.");
+    return true;
+  };
+
+  if (!figure.checked) {
+    if (!figure.check) {
+      figure.check = await order("check", "/animations/rig-check", { input: item.taskId });
+      return wait();
+    }
+    const task = await look(figure.check, () => { delete figure.check; });
+    if (!task) return wait();
+    if (!task.output.riggable || task.output.rig_type !== "biped") {
+      delete figure.check;
+      throw new Problem("Tripo nie rozpoznaje w tym modelu postaci na dwóch nogach, więc nie doda ruchów. Za sprawdzenie nic nie pobrało. Zrób postać z innym opisem.");
+    }
+    figure.checked = true;
+  }
+  if (!figure.rigged) {
+    if (!figure.rig) {
+      figure.rig = await order("rig", "/animations/rig", { input: item.taskId, model: RIG, rig_type: "biped", spec: "tripo", out_format: "glb" });
+      return wait();
+    }
+    const task = await look(figure.rig, () => { delete figure.rig; });
+    if (!task) return wait();
+    figure.rigged = true;
+    figure.rigCredits = Number(task.credits_consumed) || 0;
+    figure.credits = figure.rigCredits;
+  }
+  const moves = movesOf(figure);
+  const names = Object.keys(moves);
+  figure.moves = figure.moves || {};
+  const next = names.find((name) => !figure.moves[name]);
+  if (next) {
+    // Each move apart. From one order for all of them it is not known which clip is which, and the price is the same.
+    figure.moves[next] = await order("moves", "/animations/retarget", { input: figure.rig, animation: moves[next], out_format: "glb", export_with_geometry: true, animate_in_place: true });
+    if (!figure.moves[next]) return wait();
+    return names.every((name) => figure.moves[name]) ? wait() : 1;
+  }
+  const tasks = [];
+  for (const name of names) tasks.push(await look(figure.moves[name], () => { delete figure.moves[name]; }, true));
+  if (tasks.some((task) => !task)) return wait();
+  figure.credits = (figure.rigCredits || 0) + tasks.reduce((sum, task) => sum + (Number(task.credits_consumed) || 0), 0);
+
+  const files = await Promise.all(tasks.map((task) => download(deps, task.output.model_url, MAX_MODEL)));
+  let made;
+  try {
+    made = await deps.figure(names.map((name, i) => ({ name, preset: moves[name], bytes: files[i] })));
+  } catch (error) {
+    deps.log("model " + item.id + ": file, " + error.name + (error.cause ? " " + error.cause.message : ""));
+    throw new Problem(error.constructor.name === "ModelProblem" ? error.message : "Nie udało się przygotować postaci do gry.");
+  }
+  const file = fileKey(item.ownerSub, item.id, "figure.glb");
+  await deps.s3.send(new PutObjectCommand({ Bucket: deps.bucket, Key: file, Body: made.bytes, ContentType: "model/gltf-binary" }));
+  Object.assign(figure, { file, bytes: made.bytes.length, triangles: made.triangles, clips: made.clips.map((clip) => clip.name), hash: crypto.createHash("sha256").update(made.bytes).digest("hex"), stage: "ready" });
+  item.status = "ready";
+  return false;
+}
+
+// Changes the record. True when there is more to do, or the number of seconds to wait for the next step.
 async function step(item, deps) {
   const key = await deps.key();
   if (!key) throw new Problem("Nie ma klucza Tripo. Dodaj go w zakładce Klucze.");
+  if (item.figure && item.file) return figureStep(item, deps, key);
   if (!item.taskId) {
     // Tripo makes only a few models at once, so those of a map go one after another.
     if (item.after) {
@@ -111,6 +203,7 @@ async function step(item, deps) {
     await keep(item, task.output, deps);
     item.credits = Number(task.credits_consumed) || 0;
     item.progress = 100;
+    if (item.figure) return 1;
     item.status = "ready";
     return false;
   }
@@ -125,6 +218,7 @@ async function step(item, deps) {
 }
 
 // dress(job): tells the map agent that a model of a map has ended.
+// figure(moves): makes the file of a figure for the game, apps/agent/model/figure.js
 // deps: ddb, table, bucket, s3, key() -> Tripo key or "", queue(job, seconds), log(text), url and allowHttp for the local trial
 async function handleJob(job, deps) {
   const pk = owner(job.sub);
@@ -165,8 +259,15 @@ async function handleJob(job, deps) {
     more = await step(item, deps);
   } catch (error) {
     if (!(error instanceof Problem)) deps.log("model " + item.id + ": " + error.name);
-    item.status = "error";
-    item.error = error instanceof Problem ? error.message : "Praca nad modelem stanęła. Ponów próbę.";
+    const text = error instanceof Problem ? error.message : "Praca nad modelem stanęła. Ponów próbę.";
+    // The model itself is ready, only its moves are not.
+    if (item.figure && item.file) {
+      item.status = "ready";
+      item.figure.error = text;
+    } else {
+      item.status = "error";
+      item.error = text;
+    }
   }
   if (more) item.step += 1;
   item.updatedAt = Date.now();
@@ -177,12 +278,12 @@ async function handleJob(job, deps) {
     return;
   }
   if (!(await put(item, "claimed = :step AND step = :step", { ":step": job.step }))) return;
-  if (more) await deps.queue({ sub: job.sub, id: item.id, step: item.step }, WAIT_SEC);
+  if (more) await deps.queue({ sub: job.sub, id: item.id, step: item.step }, more === true ? WAIT_SEC : more);
   else await tellMap();
 
   // The map this model was ordered for puts it in once all its models have ended.
   async function tellMap() {
-    if (item.mapId && deps.dress) await deps.dress({ sub: job.sub, id: item.mapId, dress: true });
+    if (item.mapId && !item.figure && deps.dress) await deps.dress({ sub: job.sub, id: item.mapId, dress: true });
   }
 }
 

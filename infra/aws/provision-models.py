@@ -35,7 +35,7 @@ ROUTES = [
     "POST /api/admin/models/{id}/publish", "POST /api/admin/models/{id}/unpublish",
     "GET /api/admin/credits", "POST /api/admin/credits", "GET /api/admin/credits/{username}", "POST /api/admin/credits/{username}",
     "GET /api/my-models", "POST /api/my-models", "GET /api/my-models/{id}", "POST /api/my-models/{id}/retry", "POST /api/my-models/{id}/delete",
-    "POST /api/admin/models/{id}/kind", "POST /api/my-models/{id}/kind",
+    "POST /api/admin/models/{id}/kind", "POST /api/admin/models/{id}/animate", "POST /api/my-models/{id}/kind",
 ]
 
 
@@ -72,11 +72,22 @@ def ensure_role():
 def build(work):
     for name in ("package.json", "package-lock.json"):
         shutil.copy(ROOT / "apps/api" / name, work)
-    subprocess.run(["npm.cmd" if os.name == "nt" else "npm", "ci", "--omit=dev", "--silent"], cwd=work, check=True)
+    npm = "npm.cmd" if os.name == "nt" else "npm"
+    subprocess.run([npm, "ci", "--omit=dev", "--silent"], cwd=work, check=True)
+    # sharp has its own build for every system, and the function runs on Linux.
+    looks = work / "model"
+    looks.mkdir()
+    for name in ("package.json", "package-lock.json", "index.js", "figure.js"):
+        shutil.copy(ROOT / "apps/agent/model" / name, looks)
+    subprocess.run([npm, "ci", "--omit=dev", "--silent", "--os=linux", "--cpu=x64", "--libc=glibc"], cwd=looks, check=True)
     files = {"index.js": ROOT / "apps/models/index.js", "worker.js": ROOT / "apps/models/worker.js", "api/models.js": ROOT / "apps/api/models.js", "api/credits.js": ROOT / "apps/api/credits.js"}
     for path in (work / "node_modules").rglob("*"):
         if path.is_file():
             files["node_modules/" + path.relative_to(work / "node_modules").as_posix()] = path
+    for path in looks.rglob("*"):
+        # npm also brings the build of sharp for another kind of Linux.
+        if path.is_file() and "linuxmusl" not in path.as_posix():
+            files["model/" + path.relative_to(looks).as_posix()] = path
     package = work / "models.zip"
     with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, path in files.items():
@@ -93,7 +104,7 @@ def ensure_function(role_arn, package):
     group = "/aws/lambda/" + NAME
     aws("logs", "create-log-group", "--log-group-name", group, missing="ResourceAlreadyExists")
     aws("logs", "put-retention-policy", "--log-group-name", group, "--retention-in-days", "30")
-    settings = ["--role", role_arn, "--handler", "index.handler", "--runtime", "nodejs22.x", "--timeout", str(TIMEOUT), "--memory-size", "512", "--environment", env]
+    settings = ["--role", role_arn, "--handler", "index.handler", "--runtime", "nodejs22.x", "--timeout", str(TIMEOUT), "--memory-size", "1536", "--environment", env]
     if aws("lambda", "get-function", "--function-name", NAME, missing="ResourceNotFoundException") is None:
         aws("lambda", "create-function", "--function-name", NAME, "--zip-file", f"fileb://{package}", *settings, "--tags", "project=customgamesfactory")
         aws("lambda", "wait", "function-active", "--function-name", NAME)
@@ -103,10 +114,14 @@ def ensure_function(role_arn, package):
         aws("lambda", "update-function-configuration", "--function-name", NAME, *settings)
         aws("lambda", "wait", "function-updated", "--function-name", NAME)
     print("function ready")
-    # The whole account may run 10 functions at once, and the site needs most of them.
-    if not aws("lambda", "list-event-source-mappings", "--function-name", NAME)["EventSourceMappings"]:
+    # The account may run 1000 functions at once since the end of 2026. This keeps the bill and the load on others small.
+    scaling = "MaximumConcurrency=5"
+    links = aws("lambda", "list-event-source-mappings", "--function-name", NAME)["EventSourceMappings"]
+    if links:
+        aws("lambda", "update-event-source-mapping", "--uuid", links[0]["UUID"], "--scaling-config", scaling)
+    else:
         aws("lambda", "create-event-source-mapping", "--function-name", NAME, "--event-source-arn", QUEUE_ARN,
-            "--batch-size", "1", "--scaling-config", "MaximumConcurrency=2")
+            "--batch-size", "1", "--scaling-config", scaling)
         print("queue connected")
 
 

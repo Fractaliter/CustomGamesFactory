@@ -10,6 +10,10 @@
     other: "Opisz przedmiot, np. stara skrzynia okuta żelazem",
   };
 
+  const ATTACKS = [["melee", "Walka wręcz"], ["ranged", "Strzał"]];
+  const STAGES = { model: "model", check: "sprawdzenie, czy da się dodać szkielet", rig: "szkielet", moves: "ruchy i plik do gry" };
+  const MOVES = { idle: "Stanie", run: "Chód", attack: "Atak", death: "Śmierć" };
+
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -37,6 +41,18 @@
     return select;
   }
 
+  function attackSelect(first) {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Ruchy postaci");
+    [...(first ? [["", first]] : []), ...ATTACKS].forEach(([id, label]) => {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = first && id ? "Z ruchami: " + label.toLowerCase() : label;
+      select.append(option);
+    });
+    return select;
+  }
+
   function history(entries) {
     if (!entries.length) return el("p", "muted", "Nie ma jeszcze wpisów.");
     const table = el("table", "admin-table");
@@ -60,6 +76,14 @@
     let timer = 0;
     let price;
     const cost = el("p", "muted", "Według cennika Tripo z grudnia 2026 jeden model kosztuje około 40 kredytów Tripo.");
+    // Only the admin makes figures that move, until the prices for players are known.
+    const attack = attackSelect("Bez ruchu, sama figura");
+    const about = () => {
+      attack.hidden = !admin || kind.value !== "unit";
+      if (admin) cost.textContent = "Według cennika Tripo z grudnia 2026 " + (attack.value && !attack.hidden
+        ? "postać z czterema ruchami kosztuje około 105 kredytów Tripo: model 40, szkielet 25, każdy ruch 10. Ma być dwunożna i bez broni w ręku."
+        : "jeden model kosztuje około 40 kredytów Tripo.");
+    };
     const retryLabel = (model) => (!model.paidRetry ? "Ponów bez opłaty" : model.price ? "Ponów za " + model.price : "Ponów (nowe zlecenie)");
 
     const connection = el("div", "admin-key");
@@ -75,7 +99,10 @@
     const kind = kindSelect("unit");
     const example = () => { prompt.placeholder = EXAMPLES[kind.value]; };
     kind.addEventListener("change", example);
+    kind.addEventListener("change", about);
+    attack.addEventListener("change", about);
     example();
+    about();
     prompt.maxLength = 1024;
     prompt.rows = 4;
     prompt.required = true;
@@ -94,12 +121,12 @@
     });
     const send = el("button", "primary", "Wygeneruj");
     send.type = "submit";
-    form.append(kind, prompt, name, faces, send, cost);
+    form.append(kind, prompt, name, faces, attack, send, cost);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       send.disabled = true;
       act(async () => {
-        await api(path, { method: "POST", body: { prompt: prompt.value, name: name.value, faces: Number(faces.value), kind: kind.value, price } });
+        await api(path, { method: "POST", body: { prompt: prompt.value, name: name.value, faces: Number(faces.value), kind: kind.value, price, ...(attack.value && !attack.hidden ? { attack: attack.value } : {}) } });
         prompt.value = "";
         name.value = "";
       }).finally(() => {
@@ -191,9 +218,11 @@
 
     function costOf(model) {
       if (!admin) return model.refunded ? "0 kredytów (zwrot)" : model.price ? model.price + " kredytów" : "na koszt fabryki";
-      const tripo = model.credits || (model.status === "working" ? 40 : 0);
+      const figure = model.figure;
+      const going = model.status === "working" && Boolean(figure || !model.credits);
+      const tripo = (model.credits || (model.status === "working" ? 40 : 0)) + (figure ? (going ? 65 : figure.credits) : 0);
       if (!tripo) return "bez opłaty";
-      return (model.credits ? "" : "ok. ") + tripo + " kredytów Tripo, ok. " + (tripo / 100).toFixed(2).replace(".", ",") + " USD";
+      return (going ? "ok. " : "") + tripo + " kredytów Tripo, ok. " + (tripo / 100).toFixed(2).replace(".", ",") + " USD";
     }
 
     function facts(model) {
@@ -224,6 +253,13 @@
         const bar = document.createElement("progress");
         bar.max = 100;
         bar.value = model.progress;
+        if (model.figure) card.append(el("span", "", "Teraz: " + STAGES[model.figure.stage]));
+        // The picture and the numbers of Tripo end with the model.
+        if (model.figure && model.figure.stage !== "model") {
+          bar.removeAttribute("value");
+          card.append(bar, el("span", "muted", "Powstaje w tle. Możesz zamknąć stronę i wrócić później."), facts(model));
+          return card;
+        }
         card.append(bar, el("span", "muted", "Powstaje w tle… " + model.progress + "%. Możesz zamknąć stronę i wrócić później."), facts(model));
         return card;
       }
@@ -239,6 +275,23 @@
           await refresh();
         }));
         card.append(type);
+        const figure = model.figure;
+        if (figure && figure.status === "ready") {
+          card.append(el("span", "muted", "Z ruchami, plik do gry " + (figure.bytes / 1048576).toFixed(1).replace(".", ",") + " MB, " + figure.triangles + " trójkątów"));
+        } else if (admin && model.kind === "unit") {
+          if (figure) card.append(el("span", "error", figure.error));
+          const fight = attackSelect();
+          if (!figure) card.append(fight);
+          actions.append(button(figure ? "Ponów szkielet i ruchy" : "Dodaj szkielet i ruchy", (event) => {
+            if (!figure && !window.confirm("Dodać szkielet i cztery ruchy? Tripo pobierze za nie około 65 kredytów.")) return;
+            const pressed = event.currentTarget;
+            pressed.disabled = true;
+            act(async () => {
+              await api(path + "/" + encodeURIComponent(model.id) + "/animate", { method: "POST", body: { attack: fight.value } });
+              await refresh();
+            }).finally(() => { pressed.disabled = false; });
+          }));
+        }
         actions.append(button("Obejrzyj", () => act(() => show(model.id))));
         if (admin) actions.append(button(model.listed ? "Zdejmij z półki" : "Na półkę fabryki", () => post(model.listed ? "unpublish" : "publish"), !model.listed));
       }
@@ -272,10 +325,26 @@
       const status = el("p", "muted", "Wczytuję model…");
       detail.append(el("h2", "", model.name), canvas, status, button("Zamknij podgląd", closeDetail));
       detail.scrollIntoView({ block: "start" });
-      viewer = module.mountViewer(canvas, model.fileUrl);
+      const moving = model.figure && model.figure.fileUrl;
+      viewer = module.mountViewer(canvas, moving || model.fileUrl);
       try {
         await viewer.ready;
         status.textContent = "Przeciągnij, żeby obrócić. Kółko przybliża.";
+        if (moving) {
+          const shown = viewer;
+          const moves = el("div", "admin-model-actions");
+          const play = (name) => {
+            shown.play(name);
+            Array.from(moves.children).forEach((node) => node.setAttribute("aria-pressed", String(node.dataset.move === name)));
+          };
+          shown.moves().forEach((name) => {
+            const node = button(MOVES[name] || name, () => play(name));
+            node.dataset.move = name;
+            moves.append(node);
+          });
+          canvas.after(moves);
+          play(shown.moves()[0]);
+        }
       } catch {
         status.className = "error";
         status.textContent = "Nie udało się wczytać modelu.";

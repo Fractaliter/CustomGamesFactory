@@ -253,6 +253,13 @@ describe("payments", () => {
     await save("admin");
   });
 
+  it("stops after many tries to buy in one day", async () => {
+    await save("admin");
+    for (let i = 0; i < 10; i++) await buy();
+    await assert.rejects(buy(), /jutro/);
+    assert.equal(asked.length, 10);
+  });
+
   it("does not accept another checkout for the same order", async () => {
     await save("admin");
     const order = await buy();
@@ -297,5 +304,7 @@ describe("payments", () => {
     assert.deepEqual(todo.map((item) => item.view), ["payments", "payments", "how"]);
     const late = todoOf({ users: [], maps: [], keys: { tripo: set, stripe: set, "stripe-webhook": set, sentry: set }, pay: { ...pay, mode: "live", mailReady: false, payments: [{ ...paid, mailed: false }] }, models: { access: "off" } });
     assert.equal(late.filter((item) => /potwierdze/.test(item.text)).length, 2);
+    const empty = todoOf({ users: [], maps: [], keys: { tripo: set, stripe: set, "stripe-webhook": set, sentry: set }, pay: { ...pay, payments: [] }, models: { access: "all" }, low: 1 });
+    assert.deepEqual(empty.map((item) => item.view), ["models", "payments"]);
   });
 });

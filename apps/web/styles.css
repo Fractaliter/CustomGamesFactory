@@ -547,6 +547,7 @@ canvas.resources-map-hero {
 .admin-model .admin-model-facts { margin: 0; font-size: 14px; }
 .admin-model progress { width: 100%; }
 .admin-model-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.admin-model-actions [aria-pressed="true"] { border-color: #ff7a2f; }
 .admin-field { display: grid; gap: 4px; }
 .admin-field select { background: var(--field); color: var(--cream); border: 2px solid var(--steel); padding: 6px 14px; font: inherit; }
 .resources-maker:empty { display: none; }

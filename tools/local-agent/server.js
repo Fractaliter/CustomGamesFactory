@@ -36,6 +36,7 @@ const { handleAdminCredits, moneyOf, todoOf } = require("../../apps/api/admin");
 const { checkStripeKey, handleWebhook, readPayments, readWallet, resendConfirmation, savePaySettings, startCheckout } = require("../../apps/api/payments");
 const { readSettings } = require("../../apps/api/credits");
 const { handleJob: handleModelJob } = require("../../apps/models/worker");
+const { prepareFigure } = require("../../apps/agent/model/figure");
 
 function findClient() {
   const near = path.join(ROOT, "../CGFClient");
@@ -187,7 +188,7 @@ function pretendModel(client) {
   });
 }
 
-// Answers like Tripo: the task takes four looks. A description with "zepsuj" fails.
+// Answers like Tripo: the task takes four looks. A description with "zepsuj" fails, and one with "smok" has no two legs.
 function pretendTripo() {
   const tasks = new Map();
   const server = http.createServer(async (request, response) => {
@@ -198,14 +199,22 @@ function pretendTripo() {
     if (request.url === "/account/balance") return json(response, 200, { code: 0, data: { balance: 600, frozen: 0 } });
     if (request.method === "POST") {
       const id = "task-" + (tasks.size + 1);
-      const { prompt } = JSON.parse(await readBody(request));
-      tasks.set(id, { looks: 0, bad: /zepsuj/i.test(prompt), model: /game tower/.test(prompt) ? "moba/demon-wieza" : /game building/.test(prompt) ? "moba/demon-nexus" : "bonebeast" });
+      const { prompt = "", input, animation } = JSON.parse(await readBody(request));
+      const lab = request.url.match(/^\/animations\/(rig-check|rig|retarget)$/);
+      if (lab) {
+        // Every move is the same file of our own figure, and the worker takes from it the clip it needs.
+        const dragon = tasks.has(input) && tasks.get(input).dragon;
+        tasks.set(id, { looks: 2, credits: { "rig-check": 0, rig: 25, retarget: 10 }[lab[1]], output: lab[1] === "rig-check" ? { riggable: true, rig_type: dragon ? "quadruped" : "biped" } : { model_url: here + "/model-siege/ignar.glb" }, animation });
+        return json(response, 200, { code: 0, data: { task_id: id } });
+      }
+      tasks.set(id, { looks: 0, dragon: /smok/i.test(prompt), bad: /zepsuj/i.test(prompt), model: /game tower/.test(prompt) ? "moba/demon-wieza" : /game building/.test(prompt) ? "moba/demon-nexus" : /two-legged/.test(prompt) ? "siege/ignar" : "bonebeast" });
       return json(response, 200, { code: 0, data: { task_id: id } });
     }
     const task = tasks.get(request.url.split("/").pop());
     if (!task) return json(response, 400, { code: 2006, status: "error" });
     task.looks += 1;
     if (task.looks < 4) return json(response, 200, { code: 0, data: { status: "running", progress: task.looks * 25 } });
+    if (task.output) return json(response, 200, { code: 0, data: { status: "success", progress: 100, credits_consumed: task.credits, output: task.output } });
     if (task.bad) return json(response, 200, { code: 0, data: { status: "failed", error_code: 1 } });
     return json(response, 200, { code: 0, data: { status: "success", progress: 100, credits_consumed: 40, output: { model_url: here + "/model-" + task.model + ".glb", rendered_image_url: here + "/preview.png" } } });
   });
@@ -283,7 +292,7 @@ async function main() {
     tripo: { set: Boolean(tripoKey) }, "ai-agent": { set: false }, stripe: { set: Boolean(stripeKeys.secret) }, "stripe-webhook": { set: Boolean(stripeKeys.webhook) }, mailjet: { set: false }, sentry: await sentryStatus(deps.ddb, "local"),
   });
   const modelDeps = {
-    ddb: deps.ddb, table: "local", bucket: "local", s3: deps.s3, log: deps.log,
+    ddb: deps.ddb, table: "local", bucket: "local", s3: deps.s3, log: deps.log, figure: prepareFigure,
     key: async () => tripoKey,
     link: async (key) => "/local-file/" + key,
     queue: async (job, seconds) => {

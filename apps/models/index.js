@@ -5,6 +5,7 @@ const { S3Client } = require("@aws-sdk/client-s3");
 const { SQSClient, SendMessageCommand } = require("@aws-sdk/client-sqs");
 const { SecretsManagerClient, GetSecretValueCommand } = require("@aws-sdk/client-secrets-manager");
 const { handleJob } = require("./worker");
+const { prepareFigure } = require("./model/figure");
 
 const sqs = new SQSClient({});
 const secrets = new SecretsManagerClient({});
@@ -28,6 +29,7 @@ const deps = {
   dress: async (job) => {
     if (process.env.AGENT_QUEUE_URL) await sqs.send(new SendMessageCommand({ QueueUrl: process.env.AGENT_QUEUE_URL, MessageBody: JSON.stringify(job) }));
   },
+  figure: prepareFigure,
   log: (text) => console.log(text),
 };
 

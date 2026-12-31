@@ -392,7 +392,7 @@
     const status = el("p", "error");
     status.setAttribute("role", "alert");
     const price = el("p", "muted");
-    const offered = STARTS.filter((start) => admin || start.kind === "td");
+    const offered = STARTS.filter((start) => admin || start.kind !== "board");
     let chosen = offered.find((start) => start.id === from) || offered[0];
 
     const starts = el("fieldset", "starts");
