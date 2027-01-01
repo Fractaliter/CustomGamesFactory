@@ -2,8 +2,20 @@
 // change it together with the code that keeps the data. docs/regulaminy.md says what comes from where.
 (function () {
   const MAIL = "obsluga@zrobpostep.pl";
-  const VERSION = "Wersja 1.0, obowiązuje od 26 grudnia 2026 r.";
+  const VERSION = "Wersja 1.1, obowiązuje nowe konta od 1 stycznia 2027 r., a konta założone wcześniej od 16 stycznia 2027 r.";
+  // Point 13 of the terms promises word of a change at least 14 days before it. The notice goes away by itself on that day.
+  const CHANGE = {
+    until: Date.parse("2027-01-16T00:00:00+01:00"),
+    link: "Od 16 stycznia 2027 r. zmieniamy regulamin i politykę prywatności",
+    parts: [
+      "Jeśli masz konto założone przed 1 stycznia 2027 r., ta wersja obowiązuje Cię od 16 stycznia 2027 r. Do tego dnia obowiązuje poprzednia, czyli ten sam tekst bez zmian z listy:",
+      ["gra jest też na Maca, iPhone'a i iPada (punkty 2 i 3 regulaminu),", "w App Store wydaje ją w imieniu Operatora appvinio sp. z o.o. (punkt 1 regulaminu),", "grę można pobierać także ze sklepów Apple i Google (punkt 3 regulaminu),", "do gry można wejść przez Apple, a polityka prywatności mówi, jakie dane wtedy dostajemy."],
+      "Jeśli się nie zgadzasz, możesz przed tym dniem usunąć konto.",
+    ],
+  };
   const OWNER = "Krzysztof Wawrzkiewicz, ul. Raciborskiego 21, 44-240 Żory, NIP 6511735289";
+  // The company whose account the game has in the App Store.
+  const PUBLISHER = "appvinio sp. z o.o., ul. Stanisława Konarskiego 18C, 44-100 Gliwice, NIP 6312703105, KRS 0000956068";
 
   // A section is a title and its parts. A text is a paragraph, a list of texts is a list.
   const TERMS = {
@@ -11,11 +23,12 @@
     lead: "Zasady korzystania ze strony customgamesfactory.com i gry CGFClient. Najważniejsze: graj uczciwie, publikuj tylko to, do czego masz prawa, i pisz do nas, gdy coś jest nie tak.",
     parts: [
       ["1. Kto prowadzi serwis", "Custom Games Factory („Serwis”) prowadzi " + OWNER + " („Operator”). Kontakt w każdej sprawie, także po angielsku: " + MAIL + ".",
+        "W App Store grę wydaje w imieniu Operatora " + PUBLISHER + ".",
         "Ten regulamin określa zasady świadczenia usług drogą elektroniczną. Możesz go w każdej chwili przeczytać, zapisać i wydrukować z tej strony."],
-      ["2. Co oferuje Serwis", ["konto gracza z nickiem,", "gry CGFClient na Windows i Androida: solo, z innymi graczami i planszowe,", "pokoje gier i czat,", "Studio, w którym powstają mapy i modele, oraz ich publikowanie dla innych graczy,", "kredyty, którymi płaci się za wybrane funkcje, gdy ich sprzedaż jest włączona."],
+      ["2. Co oferuje Serwis", ["konto gracza z nickiem,", "gry CGFClient na Windows, Maca, iPhone'a, iPada i Androida: solo, z innymi graczami i planszowe,", "pokoje gier i czat,", "Studio, w którym powstają mapy i modele, oraz ich publikowanie dla innych graczy,", "kredyty, którymi płaci się za wybrane funkcje, gdy ich sprzedaż jest włączona."],
         "Część funkcji jest w fazie testów i może być dostępna tylko dla wybranych kont. Granie i konto są bezpłatne."],
-      ["3. Czego potrzebujesz", ["strona: aktualna przeglądarka z włączonym JavaScriptem i dostęp do internetu,", "gra: komputer z Windows albo telefon z Androidem 8.0 lub nowszym,", "konto: działający adres e-mail."],
-        "Gra w sieci wymaga aktualnej wersji CGFClient. Pobieraj ją tylko z naszej strony. Jak przy każdej usłudze w internecie, zagrożeniem mogą być fałszywe strony i złośliwe programy, więc używaj silnego hasła i aktualnego systemu."],
+      ["3. Czego potrzebujesz", ["strona: aktualna przeglądarka z włączonym JavaScriptem i dostęp do internetu,", "gra: komputer z Windows, Mac, iPhone, iPad albo telefon z Androidem 8.0 lub nowszym,", "konto: działający adres e-mail."],
+        "Gra w sieci wymaga aktualnej wersji CGFClient. Pobieraj ją tylko z naszej strony albo ze sklepu Apple lub Google. Jak przy każdej usłudze w internecie, zagrożeniem mogą być fałszywe strony i złośliwe programy, więc używaj silnego hasła i aktualnego systemu."],
       ["4. Konto", "Umowa o prowadzenie konta zaczyna się po rejestracji i potwierdzeniu adresu e-mail, a kończy z usunięciem konta. Zawierasz ją na czas nieokreślony.",
         "Konto może założyć osoba, która ma co najmniej 13 lat. Jeśli nie masz 18 lat, potrzebujesz zgody rodzica albo opiekuna na konto i na każdy zakup.",
         "Nie udostępniaj konta innym i chroń hasło. Nick nie może obrażać, podszywać się pod kogoś ani naruszać cudzych praw.",
@@ -56,6 +69,7 @@
       ["2. Jakie dane mamy", [
         "Konto: adres e-mail, nick, numer konta i daty. Hasło trzyma usługa logowania Amazon Cognito, w postaci, której nie da się odczytać. My go nie widzimy.",
         "Wejście przez Google, jeśli je wybierzesz: Google podaje nam adres e-mail, informację, czy jest potwierdzony, i stały numer Twojego konta Google. Niczego więcej z Google nie zapisujemy.",
+        "Wejście przez Apple, jeśli je wybierzesz: Apple podaje nam adres e-mail albo adres zastępczy, gdy ukryjesz prawdziwy, informację, czy jest potwierdzony, i stały numer Twojego konta. Niczego więcej z Apple nie zapisujemy.",
         "Gra: pokoje, w których jesteś, Twój wybór w pokoju i przebieg meczu potrzebny do jego rozegrania.",
         "Czat: treść wiadomości i nick. Wulgarne słowa zasłaniamy automatycznie.",
         "Zgłoszenia z gry: czego dotyczą, powód, treść i nick osoby, która zgłasza. Trzymamy je najwyżej 12 miesięcy.",
@@ -74,6 +88,7 @@
       ["5. Komu przekazujemy dane", [
         "Amazon Web Services: serwery, logowanie, baza i pliki. Dane trzymamy w regionie Frankfurt w Niemczech.",
         "Google: gdy wchodzisz przez Google, dowiaduje się, że logujesz się w Serwisie. Za te dane odpowiada jako osobny administrator.",
+        "Apple: gdy wchodzisz przez Apple, dowiaduje się, że logujesz się w Serwisie. Za te dane odpowiada jako osobny administrator.",
         "Anthropic: opis mapy i rozmowa z agentem, gdy używasz agenta na swoim kluczu.",
         "Tripo: opis modelu 3D, gdy zlecasz jego wykonanie. Nie przekazujemy e-maila ani nicku.",
         "Stripe: płatności. Od nas dostaje numer zamówienia i kwotę, a resztę podajesz na jego stronie. Stripe odpowiada też za część danych jako osobny administrator.",
@@ -156,7 +171,8 @@
       note.append(link(MAIL, "mailto:" + MAIL));
       article.prepend(note);
     }
-    page.parts.forEach(([title, ...parts]) => {
+    const news = path !== "/delete-account" && Date.now() < CHANGE.until ? [["Co się zmienia", ...CHANGE.parts]] : [];
+    [...news, ...page.parts].forEach(([title, ...parts]) => {
       article.append(el("h2", "", title));
       parts.forEach((part) => {
         if (!Array.isArray(part)) return article.append(paragraph("p", part));
@@ -188,10 +204,15 @@
   function footer() {
     const node = el("footer", "site-footer");
     node.append(el("span", "", "© 2026 Custom Games Factory"), el("span", "", "provided by ZróbPostęp"), link("Regulamin", "/terms"), link("Prywatność", "/privacy"), link("Kontakt i zgłoszenia", "mailto:" + MAIL));
+    if (Date.now() < CHANGE.until) {
+      const change = link(CHANGE.link, "/terms");
+      change.className = "site-footer-news";
+      node.prepend(change);
+    }
     document.body.append(node);
   }
 
-  if (typeof module !== "undefined") module.exports = { MAIL, OWNER, PAGES, VERSION };
+  if (typeof module !== "undefined") module.exports = { CHANGE, MAIL, OWNER, PAGES, VERSION };
   else {
     window.CGFLegal = { has: (path) => Object.hasOwn(PAGES, path), purchaseConsent, render };
     footer();
