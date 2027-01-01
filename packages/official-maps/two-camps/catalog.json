@@ -1348,32 +1348,80 @@
       "texture": "textures/wand.png"
     },
     {
-      "id": "ozdoba-kamien",
-      "texture": "textures/ozdoba-kamien.png"
+      "id": "drzewo-1",
+      "texture": "textures/drzewo-1.png"
     },
     {
-      "id": "ozdoba-kepa",
-      "texture": "textures/ozdoba-kepa.png"
+      "id": "drzewo-2",
+      "texture": "textures/drzewo-2.png"
     },
     {
-      "id": "ozdoba-kwiaty",
-      "texture": "textures/ozdoba-kwiaty.png"
+      "id": "drzewo-3",
+      "texture": "textures/drzewo-3.png"
     },
     {
-      "id": "ozdoba-kwiaty-2",
-      "texture": "textures/ozdoba-kwiaty-2.png"
+      "id": "drzewo-4",
+      "texture": "textures/drzewo-4.png"
     },
     {
-      "id": "ozdoba-kwiaty-3",
-      "texture": "textures/ozdoba-kwiaty-3.png"
+      "id": "teren-0-1",
+      "texture": "textures/teren-0-1.png"
     },
     {
-      "id": "plama-ciemna",
-      "texture": "textures/plama-ciemna.png"
+      "id": "teren-0-2",
+      "texture": "textures/teren-0-2.png"
     },
     {
-      "id": "plama-jasna",
-      "texture": "textures/plama-jasna.png"
+      "id": "teren-1-0",
+      "texture": "textures/teren-1-0.png"
+    },
+    {
+      "id": "teren-1-1",
+      "texture": "textures/teren-1-1.png"
+    },
+    {
+      "id": "teren-1-2",
+      "texture": "textures/teren-1-2.png"
+    },
+    {
+      "id": "teren-2-0",
+      "texture": "textures/teren-2-0.png"
+    },
+    {
+      "id": "teren-2-1",
+      "texture": "textures/teren-2-1.png"
+    },
+    {
+      "id": "teren-2-2",
+      "texture": "textures/teren-2-2.png"
+    },
+    {
+      "id": "teren-3-0",
+      "texture": "textures/teren-3-0.png"
+    },
+    {
+      "id": "teren-3-1",
+      "texture": "textures/teren-3-1.png"
+    },
+    {
+      "id": "teren-3-2",
+      "texture": "textures/teren-3-2.png"
+    },
+    {
+      "id": "teren-4-0",
+      "texture": "textures/teren-4-0.png"
+    },
+    {
+      "id": "teren-4-1",
+      "texture": "textures/teren-4-1.png"
+    },
+    {
+      "id": "teren-5-0",
+      "texture": "textures/teren-5-0.png"
+    },
+    {
+      "id": "teren-5-1",
+      "texture": "textures/teren-5-1.png"
     }
   ]
 }

@@ -29,10 +29,11 @@ const TABLES_CLOSED = "Stoły do gry z ludźmi są teraz zamknięte. Z komputere
 const MATCH_CLIENT = "0.9.0";
 const COUNTDOWN_MS = 5000;
 const SAVE_ATTEMPTS = 4;
+const APPLE_PLATFORMS = ["ios", "macos"];
 const GAME_CLIENT_ID = "pg5rlljpurihvkqkbsoe6don0";
 const CLIENT_MANIFEST_URL = process.env.CGF_CLIENT_MANIFEST_URL || "https://customgamesfactory.com/download/client.json";
-const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "1.5.1";
-const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-1.5.1.exe";
+const CLIENT_REQUIRED_FALLBACK = process.env.CGF_CLIENT_REQUIRED || "1.5.2";
+const INSTALLER_URL = "https://customgamesfactory.com/download/CGFClient-Setup-1.5.2.exe";
 const COLORS = ["#c23b3b", "#2f62d6", "#1aa3a3", "#7a3cc4", "#d6c23a", "#d67a22", "#3aaa45", "#d45b9a"];
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
@@ -94,8 +95,8 @@ exports.handler = async (event) => {
     if (method === "POST" && path === "/api/reports") return reply(200, await sendReport(ddb, TABLE, claims, user.name, body));
     if (method === "POST" && path === "/api/channel") return reply(200, await sayChannel(user, body));
     if (method === "POST" && path === "/api/lobbies") {
-      await requireCurrentGameClient(event, claims);
-      return reply(200, await createLobby(user, body));
+      const client = await requireCurrentGameClient(event, claims);
+      return reply(200, await createLobby(user, body, client));
     }
 
     const roomMatch = path.match(/^\/api\/lobbies\/([^/]+)(?:\/([^/]+))?$/);
@@ -104,13 +105,13 @@ exports.handler = async (event) => {
       const action = roomMatch[2] || "";
       if (method === "GET" && !action) return reply(200, { lobby: await readLobby(id, user) });
       if (method === "POST" && action === "join") {
-        await requireCurrentGameClient(event, claims);
-        return reply(200, { lobby: await joinLobby(id, user) });
+        const client = await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await joinLobby(id, user, client) });
       }
       if (method === "POST" && action === "leave") return reply(200, await leaveLobby(id, user));
       if (method === "POST" && action === "ready") {
-        await requireCurrentGameClient(event, claims);
-        return reply(200, { lobby: await setReady(id, user, body, isAtLeast(header(event, "x-cgf-client-version"), MATCH_CLIENT)) });
+        const client = await requireCurrentGameClient(event, claims);
+        return reply(200, { lobby: await setReady(id, user, body, isAtLeast(header(event, "x-cgf-client-version"), MATCH_CLIENT), client) });
       }
       if (method === "POST" && action === "race") {
         await requireCurrentGameClient(event, claims);
@@ -191,7 +192,7 @@ function isGameClient(claims) {
   return aud === GAME_CLIENT_ID;
 }
 
-let manifestCache = { at: 0, required: "", installer: INSTALLER_URL };
+let manifestCache = { at: 0, required: "", apple: "", installer: INSTALLER_URL };
 
 async function requiredClient() {
   if (Date.now() - manifestCache.at < 30000 && manifestCache.required) return manifestCache;
@@ -202,25 +203,39 @@ async function requiredClient() {
       manifestCache = {
         at: Date.now(),
         required: String(data.required),
+        // The App Store lets a new version in later, so its game has its own number. Without one the common number counts.
+        apple: String(data.apple?.version || ""),
         installer: data.installer || INSTALLER_URL,
       };
       return manifestCache;
     }
   } catch (error) {
   }
-  manifestCache = { at: Date.now(), required: CLIENT_REQUIRED_FALLBACK, installer: INSTALLER_URL };
+  manifestCache = { at: Date.now(), required: CLIENT_REQUIRED_FALLBACK, apple: manifestCache.apple, installer: INSTALLER_URL };
   return manifestCache;
 }
 
+// Returns the version of the game that asks and the common required version, or null for the site.
 async function requireCurrentGameClient(event, claims) {
-  if (!isGameClient(claims)) return;
-  const required = await requiredClient();
+  if (!isGameClient(claims)) return null;
+  const release = await requiredClient();
   const version = header(event, "x-cgf-client-version");
-  if (isAtLeast(version, required.required)) return;
-  const error = new Error("Wymagana jest nowa wersja CGFClient. Pobierz instalator: " + required.installer);
+  const apple = APPLE_PLATFORMS.includes(header(event, "x-cgf-client-platform"));
+  const required = (apple && release.apple) || release.required;
+  if (isAtLeast(version, required)) return { version, required: release.required };
+  const error = new Error(apple
+    ? "Wymagana jest nowa wersja gry. Zaktualizuj ją w App Store."
+    : "Wymagana jest nowa wersja CGFClient. Pobierz instalator: " + release.installer);
   error.status = 426;
-  error.extra = { installer: required.installer, required: required.required };
+  error.extra = apple ? { required } : { installer: release.installer, required };
   throw error;
+}
+
+// Every game in a match counts the same world, so an old game from the App Store plays only with the same version.
+function requireSameGame(lobby, client) {
+  if (!client || !lobby.clientVersion || lobby.clientVersion === client.version) return;
+  if (isAtLeast(client.version, client.required) && isAtLeast(lobby.clientVersion, client.required)) return;
+  fail(400, "Ten pokój gra w innej wersji gry: " + lobby.clientVersion + ". Ty masz " + client.version + ".");
 }
 
 function parseBody(event) {
@@ -333,7 +348,7 @@ async function sayChannel(user, body, quiet) {
   return { chat: item.chat };
 }
 
-async function createLobby(user, body) {
+async function createLobby(user, body, client) {
   const name = normalizeLobbyName(body.name);
   const mapId = String(body.mapId || "");
   const slots = Number(body.slots);
@@ -373,6 +388,7 @@ async function createLobby(user, body) {
     mapPlayers: Number(map.players) || slots,
     hostSub: user.sub,
     hostName: user.name,
+    clientVersion: client?.version,
     slots,
     minPlayers: table ? least : 1,
     nobody: [],
@@ -407,9 +423,10 @@ async function readLobby(id, user) {
   fail(409, "Pokój był zajęty. Spróbuj jeszcze raz.");
 }
 
-async function joinLobby(id, user) {
+async function joinLobby(id, user, client) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Ta gra już nie przyjmuje graczy.");
+    requireSameGame(lobby, client);
     if (lobby.players.some((player) => player.sub === user.sub)) {
       seated(lobby, user);
       return lobby;
@@ -441,10 +458,15 @@ async function leaveLobby(id, user) {
   return { left: true, closed: false, lobby: publicLobby(next) };
 }
 
-async function setReady(id, user, body, net) {
+async function setReady(id, user, body, net, client) {
   return publicLobby(await mutate(id, async (lobby) => {
     if (lobby.status !== "open") fail(400, "Odliczanie już trwa.");
     const player = seated(lobby, user);
+    // A room made on the site gets the version of the first game that is ready.
+    if (body.ready && client) {
+      requireSameGame(lobby, client);
+      lobby.clientVersion = lobby.clientVersion || client.version;
+    }
     player.ready = Boolean(body.ready);
     player.net = net;
     pushChat(lobby, "Gra", user.name + (player.ready ? " jest gotów." : " cofa gotowość."));
