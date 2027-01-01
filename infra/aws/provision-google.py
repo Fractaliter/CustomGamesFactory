@@ -104,14 +104,14 @@ def client_now(pool, client):
     return aws("cognito-idp", "describe-user-pool-client", "--user-pool-id", pool, "--client-id", client)["UserPoolClient"]
 
 
-def let_in(pool, client):
-    """Google next to the password. The call replaces all settings of the client, so it sends the present ones back."""
+def let_in(pool, client, name="Google"):
+    """One more way in, next to those that are there. The call replaces all settings of the client, so it sends the present ones back."""
     now = client_now(pool, client)
-    if "Google" in now["SupportedIdentityProviders"]:
+    if name in now["SupportedIdentityProviders"]:
         return print("client ready:", now["ClientName"])
     login.save("client-" + now["ClientName"], now)
     own = ("LastModifiedDate", "CreationDate", "ClientSecret")
-    aws("cognito-idp", "update-user-pool-client", body={**{key: value for key, value in now.items() if key not in own}, "SupportedIdentityProviders": ["COGNITO", "Google"]})
+    aws("cognito-idp", "update-user-pool-client", body={**{key: value for key, value in now.items() if key not in own}, "SupportedIdentityProviders": [*(now["SupportedIdentityProviders"] or ["COGNITO"]), name]})
     after = client_now(pool, client)
     lost = [key for key in {**now, **after} if key not in (*own, "SupportedIdentityProviders") and now.get(key) != after.get(key)]
     if lost:
