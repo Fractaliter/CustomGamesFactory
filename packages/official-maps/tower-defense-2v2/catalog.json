@@ -23,7 +23,7 @@
       "id": "peasant",
       "label": "Chłop",
       "role": "worker",
-      "texture": "textures/builder.png",
+      "texture": "textures/aniol-budowniczy.png",
       "hp": 40,
       "damage": 0,
       "range": 1,
@@ -39,14 +39,19 @@
       "buildTime": 0,
       "projectileSpeed": 0,
       "bounty": 0,
-      "walkSheet": "textures/builder-walk.png",
+      "walkSheet": "textures/aniol-budowniczy-walk.png",
       "walkFrames": 8,
-      "attackSheet": "textures/builder-attack.png",
+      "attackSheet": "textures/aniol-budowniczy-attack.png",
       "attackFrames": 6,
       "attackType": "Normalny",
       "armorType": "Nieopancerzony",
-      "mineSheet": "textures/builder-mine.png",
-      "mineFrames": 6
+      "mineSheet": "textures/aniol-budowniczy-mine.png",
+      "mineFrames": 6,
+      "builderTexture": "textures/aniol-budowniczy.png",
+      "builderWalkSheet": "textures/aniol-budowniczy-walk.png",
+      "builderWalkFrames": 8,
+      "builderAttackSheet": "textures/aniol-budowniczy-attack.png",
+      "builderAttackFrames": 6
     },
     {
       "id": "pelzacz",
@@ -1379,8 +1384,8 @@
   ],
   "decorations": [
     {
-      "id": "builder-death",
-      "texture": "textures/builder-death.png"
+      "id": "aniol-budowniczy-death",
+      "texture": "textures/aniol-budowniczy-death.png"
     },
     {
       "id": "pelzacz-death",

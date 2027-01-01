@@ -1,16 +1,16 @@
 {
     "app":  "CGFClient",
-    "required":  "1.5.2",
-    "installer":  "/download/CGFClient-Setup-1.5.2.exe",
-    "sha256":  "63f4f7645c2a74646ac227fd0bfbd9d85e4a550e76f23615958df96231ecca71",
-    "size":  90174920,
+    "required":  "1.5.3",
+    "installer":  "/download/CGFClient-Setup-1.5.3.exe",
+    "sha256":  "eefd81c77ce219561d765506848fe0471288df07f96d8c040885babc2a175c77",
+    "size":  90180273,
     "apple":  {
                   "version":  "1.5.2"
               },
     "android":  {
-                    "version":  "1.5.2",
-                    "apk":  "/download/CGF-Android-1.5.2.apk",
-                    "sha256":  "fed843c702bfa0bbaaa88da6640e3f3de355e33ae77f54f99f58083be987eac2",
-                    "size":  115749589
+                    "version":  "1.5.3",
+                    "apk":  "/download/CGF-Android-1.5.3.apk",
+                    "sha256":  "3128bb9203606c14b5b2509776f2d74a6aa617470fb1365ed7bd138af05b161a",
+                    "size":  115756629
                 }
 }

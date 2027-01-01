@@ -9,16 +9,6 @@
   "mode": "two-camps",
   "players": 4,
   "preview": "preview.png",
-  "models": [
-    {
-      "path": "models/aurelion.glb",
-      "tris": 30244
-    },
-    {
-      "path": "models/seraphine.glb",
-      "tris": 14892
-    }
-  ],
-  "hash": "3d0aec8b9c7ce1b1940ccd3b6d0cf904a482d91f5b3bdd2dc2ebf6738ffc26e2",
-  "bytes": 21559178
+  "hash": "6df10d30d58509a274f8b57bf530d0ad2e0ad86fae324559cd97d62a2c25de3f",
+  "bytes": 13199201
 }
