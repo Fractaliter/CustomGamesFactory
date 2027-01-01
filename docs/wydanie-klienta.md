@@ -104,6 +104,14 @@ gh pr merge --merge
 
 Wdrożenie trwa około 3 minut. Dopiero po nim strona daje nowy APK, a telefony proszą o aktualizację.
 
+## Krok 5a. Apple
+
+iPhone, iPad i Mac mają w `downloads/client.json` własny numer: `apple.version`. Zmień go dopiero wtedy, gdy nowa wersja jest już do pobrania w App Store na iPhone'a **i** na Maca. Wcześniej gracze nie mieliby skąd jej wziąć. Skrypty wydania dla Windows i Androida nie ruszają tego wpisu.
+
+Dopóki `apple.version` jest niższe niż `required`, gracz ze starszą wersją z App Store wchodzi tylko do pokoi założonych w tej samej wersji. Inne odrzuca API, bo mecz liczony przez różne wersje by się rozjechał.
+
+Ta różnica nie pomaga, gdy razem z klientem zmieniają się oficjalne mapy, których stara wersja nie umie otworzyć albo pokazać. Wtedy najpierw poczekaj na zgodę Apple, a potem wydaj wszystko naraz.
+
 ## Krok 6. Sprawdź
 
 - `https://customgamesfactory.com/download/client.json` pokazuje nowe numery w `required` i `android.version`.
@@ -111,7 +119,7 @@ Wdrożenie trwa około 3 minut. Dopiero po nim strona daje nowy APK, a telefony 
 
 ## O czym pamiętać
 
-- **Wydawaj Windows i Androida razem.** API sprawdza jeden numer (`required`) dla obu. Jeśli podniesiesz go tylko dla Windows, telefony nie wejdą do pokoi.
+- **Wydawaj Windows i Androida razem.** API sprawdza jeden numer (`required`) dla obu. Apple ma swój, zob. krok 5a. Jeśli podniesiesz go tylko dla Windows, telefony nie wejdą do pokoi.
 - **APK buduj zawsze na tym samym komputerze.** Podpis pliku pochodzi z tego komputera. APK z innym podpisem nie zainstaluje się na starej grze, trzeba ją najpierw odinstalować.
 - **Mapy, serwer meczów i agent mają osobne komendy.** Zob. `docs/serwer-meczu.md` i `docs/mapy-graczy.md`.
 

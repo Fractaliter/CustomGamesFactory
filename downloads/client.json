@@ -9,5 +9,8 @@
                     "apk":  "/download/CGF-Android-1.5.1.apk",
                     "sha256":  "f2b1098ec056e716cf8e9d71af52276fd540607d43b96364b20ef1fbf1ba6344",
                     "size":  115730821
-                }
+                },
+    "apple":  {
+                  "version":  "1.5.1"
+              }
 }
