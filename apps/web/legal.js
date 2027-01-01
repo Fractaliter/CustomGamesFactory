@@ -2,7 +2,17 @@
 // change it together with the code that keeps the data. docs/regulaminy.md says what comes from where.
 (function () {
   const MAIL = "obsluga@zrobpostep.pl";
-  const VERSION = "Wersja 1.1, obowiązuje od 1 stycznia 2027 r.";
+  const VERSION = "Wersja 1.1, obowiązuje nowe konta od 1 stycznia 2027 r., a konta założone wcześniej od 16 stycznia 2027 r.";
+  // Point 13 of the terms promises word of a change at least 14 days before it. The notice goes away by itself on that day.
+  const CHANGE = {
+    until: Date.parse("2027-01-16T00:00:00+01:00"),
+    link: "Od 16 stycznia 2027 r. zmieniamy regulamin i politykę prywatności",
+    parts: [
+      "Jeśli masz konto założone przed 1 stycznia 2027 r., ta wersja obowiązuje Cię od 16 stycznia 2027 r. Do tego dnia obowiązuje poprzednia, czyli ten sam tekst bez zmian z listy:",
+      ["gra jest też na Maca, iPhone'a i iPada (punkty 2 i 3 regulaminu),", "w App Store wydaje ją w imieniu Operatora appvinio sp. z o.o. (punkt 1 regulaminu),", "grę można pobierać także ze sklepów Apple i Google (punkt 3 regulaminu),", "do gry można wejść przez Apple, a polityka prywatności mówi, jakie dane wtedy dostajemy."],
+      "Jeśli się nie zgadzasz, możesz przed tym dniem usunąć konto.",
+    ],
+  };
   const OWNER = "Krzysztof Wawrzkiewicz, ul. Raciborskiego 21, 44-240 Żory, NIP 6511735289";
   // The company whose account the game has in the App Store.
   const PUBLISHER = "appvinio sp. z o.o., ul. Stanisława Konarskiego 18C, 44-100 Gliwice, NIP 6312703105, KRS 0000956068";
@@ -161,7 +171,8 @@
       note.append(link(MAIL, "mailto:" + MAIL));
       article.prepend(note);
     }
-    page.parts.forEach(([title, ...parts]) => {
+    const news = path !== "/delete-account" && Date.now() < CHANGE.until ? [["Co się zmienia", ...CHANGE.parts]] : [];
+    [...news, ...page.parts].forEach(([title, ...parts]) => {
       article.append(el("h2", "", title));
       parts.forEach((part) => {
         if (!Array.isArray(part)) return article.append(paragraph("p", part));
@@ -193,10 +204,15 @@
   function footer() {
     const node = el("footer", "site-footer");
     node.append(el("span", "", "© 2026 Custom Games Factory"), el("span", "", "provided by ZróbPostęp"), link("Regulamin", "/terms"), link("Prywatność", "/privacy"), link("Kontakt i zgłoszenia", "mailto:" + MAIL));
+    if (Date.now() < CHANGE.until) {
+      const change = link(CHANGE.link, "/terms");
+      change.className = "site-footer-news";
+      node.prepend(change);
+    }
     document.body.append(node);
   }
 
-  if (typeof module !== "undefined") module.exports = { MAIL, OWNER, PAGES, VERSION };
+  if (typeof module !== "undefined") module.exports = { CHANGE, MAIL, OWNER, PAGES, VERSION };
   else {
     window.CGFLegal = { has: (path) => Object.hasOwn(PAGES, path), purchaseConsent, render };
     footer();

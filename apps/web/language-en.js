@@ -40,6 +40,8 @@
   "Konto i dane": "Account and data",
   "Konto zapisuje Twój nick, mapy i wyniki. Jeśli wchodzisz przez Google, dostajemy tylko adres e-mail, informację, że jest potwierdzony, i numer konta Google. Używamy ich wyłącznie do logowania i nie przekazujemy ich sztucznej inteligencji.": "The account keeps your nickname, maps and results. If you sign in with Google, we get only your e-mail address, whether it is confirmed, and your Google account number. We use them only for signing in and never pass them to AI.",
 
+  "Od 16 stycznia 2027 r. zmieniamy regulamin i politykę prywatności": "From 16 January 2027 our terms and privacy policy change (in Polish)",
+
   // Signing in
   "Zaloguj się": "Sign in", "Załóż konto": "Create an account", "Wejdź e-mailem": "Sign in with e-mail", "Wejdź przez Google": "Continue with Google", "albo": "or",
   "Połączyliśmy Google z Twoim kontem. Wejdź jeszcze raz.": "Google is now connected to your account. Sign in once more.", "To konto wchodzi tylko e-mailem i hasłem.": "This account signs in only with e-mail and password.",
