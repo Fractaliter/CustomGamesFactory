@@ -96,7 +96,7 @@ describe("schema 2 pack validator", () => {
       assert.equal(logic.builder.move, "own-half");
       const catalog = JSON.parse(fs.readFileSync(path.join(folder, "catalog.json"), "utf8"));
       const peasant = catalog.units.find((item) => item.id === "peasant");
-      assert.equal(peasant.builderTexture, "textures/budowniczy.png");
+      assert.equal(peasant.builderTexture, "textures/aniol-budowniczy.png");
       assert.equal(peasant.attackType, "Normalny");
       assert.equal(peasant.armorType, "Nieopancerzony");
     } finally {
@@ -404,7 +404,7 @@ describe("schema 2 pack validator", () => {
     const folder = copyPack(twoCamps);
     try {
       const original = await reseal(folder);
-      const texturePath = path.join(folder, "textures", "builder.png");
+      const texturePath = path.join(folder, "textures", "aniol-budowniczy.png");
       fs.writeFileSync(texturePath, Buffer.concat([fs.readFileSync(texturePath), Buffer.from([0])]));
       const afterTexture = await reseal(folder);
       assert.notEqual(original, afterTexture);

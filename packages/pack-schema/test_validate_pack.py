@@ -146,14 +146,12 @@ class PackContractTests(unittest.TestCase):
             self.assertEqual(logic["march"]["rule"], "lanes")
             self.assertTrue(logic["mines"]["ownHalf"])
             peasant = next(item for item in catalog["units"] if item["id"] == "peasant")
-            self.assertEqual(peasant["model"], "models/aurelion.glb")
-            self.assertEqual(peasant["model2"], "models/seraphine.glb")
-            self.assertTrue((folder / "textures" / "builder-walk.png").is_file())
-            self.assertTrue((folder / "textures" / "budowniczy.png").is_file())
-            self.assertEqual(peasant.get("builderTexture"), "textures/budowniczy.png")
+            self.assertNotIn("model", peasant)
+            self.assertTrue((folder / "textures" / "aniol-budowniczy-walk.png").is_file())
+            self.assertEqual(peasant.get("builderTexture"), "textures/aniol-budowniczy.png")
             self.assertEqual(peasant.get("attackType"), "Normalny")
             self.assertEqual(peasant.get("armorType"), "Nieopancerzony")
-            self.assertTrue((folder / "models" / "aurelion.glb").is_file())
+            self.assertFalse((folder / "models").exists())
         finally:
             shutil.rmtree(folder)
 
@@ -419,7 +417,7 @@ class PackContractTests(unittest.TestCase):
         folder = copy_pack(TWO_CAMPS)
         try:
             original = reseal(folder)
-            texture = folder / "textures" / "builder.png"
+            texture = folder / "textures" / "aniol-budowniczy.png"
             texture.write_bytes(texture.read_bytes() + b"\x00")
             after_texture = reseal(folder)
             self.assertNotEqual(original, after_texture)
