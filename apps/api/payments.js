@@ -20,7 +20,7 @@ const SIGNATURE_AGE = 300;
 const SECRETS_MS = 60000;
 // An order nobody paid for disappears by itself. A paid one stays for the books, also after the account is gone.
 // The version of apps/web/legal.js that the player agrees to when buying.
-const TERMS_VERSION = "1.0";
+const TERMS_VERSION = "1.1";
 const OPEN_DAYS = 30;
 const CHECKOUTS_A_DAY = 10;
 const orderKey = (id) => ({ pk: "PAYMENT#" + id, sk: "META" });
